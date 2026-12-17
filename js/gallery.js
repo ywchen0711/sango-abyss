@@ -128,10 +128,16 @@
         var c = cv(64, 64); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(S.itemIconCanvas(it), 0, 0, 64, 64);
         g3.appendChild(card(c, '<div class="tt">' + S.itemTooltip(it) + '</div>'));
       });
-      var m = $('main'), h = document.createElement('h2'); h.innerHTML = '傳奇名稱'; m.appendChild(h);
-      var tb = '<table><tr><th>欄位</th><th>傳奇名稱</th></tr>';
-      Object.keys(S.UNIQUE_NAMES).forEach(function (s) { tb += '<tr><td>' + S.SLOTS[s] + '</td><td>' + S.UNIQUE_NAMES[s].join('、') + '</td></tr>'; });
-      m.insertAdjacentHTML('beforeend', tb + '</table>');
+      if (S.Legend) {
+        var gl = section('暗金裝備範例', '每件暗金都依照掉落它的怪物產生（可以在遊戲裡開啟 AI 由 WebLLM 設計）。重新整理會看到不同的', 'wide');
+        var mons = ['wolf', 'iceBear', 'ghost', 'scorpion', 'demonMage', 'warElephant', 'snake', 'fireTiger'];
+        mons.forEach(function (type, i) {
+          var M = S.MONSTERS[type], th = S.THEMES.filter(function (t) { return t.mobs.indexOf(type) >= 0; })[0] || S.THEMES[0];
+          var it = S.Legend.create(10 + i * 9, { ctx: { mon: (i % 3 === 1 ? '勇猛的 ' : '') + M.name, type: type, elem: M.elem, ai: M.ai, poison: M.poison, area: th.name, theme: th.name, affixes: [] } });
+          var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.itemIconCanvas(it), 4, 4, 48, 48);
+          gl.appendChild(card(c, '<div class="tt">' + S.itemTooltip(it) + '</div>'));
+        });
+      }
     }],
     affixes: ['詞綴', function () {
       var m = $('main');

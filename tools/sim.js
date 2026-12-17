@@ -1,7 +1,7 @@
 // 無頭測試：資料完整、地圖可走、每個職業用機器人打幾層。node tools/sim.js [floors] [seconds-per-floor]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 global.window = {};
-for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
+for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
 const S = window.Sango, G = S.G;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 ok(S.CLASS_KEYS.length === 10, '10 classes');
@@ -54,6 +54,86 @@ G.refresh = function () {
   G.st = S.heroStats(h, me); me.maxHp = G.st.lifeMax; me.maxMp = G.st.manaMax; me.hp = Math.max(1, me.maxHp * hpR); me.lvl = h.lvl;
 };
 G.interact = () => {};
+// ---- 暗金裝備引擎 ----
+const Lg = S.Legend;
+function checkLeg(s, ilvl, bad, tag) {
+  if (/[<>"&]/.test(s.name + s.lore)) bad.push(tag + ' html in text');
+  let pos = 0, neg = 0;
+  s.aff.forEach(a => { const c = Lg.cap(a.k, ilvl); if (!Lg.CAP[a.k] || !Number.isFinite(a.v) || a.v > c + 0.01 || a.v < -c - 0.01) bad.push(tag + ' stat ' + a.k + '=' + a.v); if (a.v > 0) pos += a.v / c; else neg -= a.v / c; });
+  if (pos > 3.5 + Math.min(3, ilvl / 20) + neg * 1.2 + 0.8) bad.push(tag + ' budget ' + pos.toFixed(2));
+  s.fx.forEach(f => { if (!Lg.TRIGGERS[f.on] || !Lg.ACTIONS[f.do] || !(f.chance >= 1 && f.chance <= 100) || !(f.cd >= 0.25) || !(f.power >= 1 && f.power <= 300) || !(f.count >= 1 && f.count <= 8) || !(f.radius >= 1 && f.radius <= 6) || !(f.dur >= 1 && f.dur <= 20) || (f.do === 'buff' && !Lg.CAP[f.stat])) bad.push(tag + ' fx ' + JSON.stringify(f)); });
+  s.rules.forEach(r => { if (!Lg.RULES[r.rule] || (r.rule === 'size' && (r.scale < 0.6 || r.scale > 1.6))) bad.push(tag + ' rule ' + JSON.stringify(r)); });
+  s.cond.forEach(c => { if (!Lg.CONDS[c.when] || !Lg.CAP[c.k] || !Number.isFinite(c.v)) bad.push(tag + ' cond'); });
+  if (s.fx.length > 3 || s.rules.length > 3 || s.cond.length > 2 || s.aff.length > 8) bad.push(tag + ' too many');
+  ['metal', 'wood', 'gem'].forEach(k => { const v = s.look[k]; if (v && !/^#[0-9a-f]{6}$/i.test(v)) bad.push(tag + ' color ' + v); });
+}
+{ // 亂丟資料給檢查器 (模擬 AI 胡說八道)
+  const big = { name: '<img src=x onerror=alert(1)>'.repeat(3), lore: 'a"b&c', stats: [{ k: 'str', v: 1e9 }, { k: 'nope', v: 5 }, { k: 'lifePct', v: -1e9 }, { k: 'skillsAll', v: 99 }, { k: 'ias', v: 'abc' }, { k: '__proto__', v: 1 }],
+    effects: [{ on: 'boom', do: 'nuke', chance: 1e9, cd: -5, power: 1e9, count: 1e9, radius: -1 }, { on: 'tick', do: 'storm', cd: 0, power: 300, dur: 999 }, 5, null, {}],
+    rules: [{ rule: 'size', scale: 99 }, { rule: 'size' }, { rule: 'multishot', count: 1e9 }, { rule: '?' }], cond: [{ when: 'night', k: 'str', v: 5 }, { when: 'lowhp', k: 'dmgPct', v: 1e9 }],
+    look: { metal: '#ffffff', wood: 'red', gem: '#123' } };
+  const junk = [null, 42, 'x', [], {}, big, { stats: { str: 5, dex: -3 }, effects: 'no' }, JSON.parse('{"__proto__":{"x":1},"stats":[]}')];
+  const bad = [];
+  for (const raw of junk) for (const ilvl of [1, 30, 90]) {
+    const it = { ilvl, base: '長劍', slot: 'weapon', kind: 'sword', ctx: {} };
+    try { checkLeg(Lg.sanitize(raw, it), ilvl, bad, 'junk'); } catch (e) { bad.push('throw ' + e.message); }
+  }
+  ok(!bad.length, 'legend sanitize survives junk input ' + bad.slice(0, 5).join(' | '));
+}
+{ // 程式隨機器：每種怪 × 菁英種類 × 各部位
+  const bad = [], acts = {}, ex = []; let n = 0;
+  G.hero = S.newHero('necro');
+  for (const type of Object.keys(S.MONSTERS)) for (const elite of ['', 'champion', 'unique', 'boss']) for (let r = 0; r < 10; r++, n++) {
+    const M = S.MONSTERS[type];
+    G.L = { floor: 1 + (n % 30), theme: S.THEMES[n % 6], diff: n % 3 };
+    const src = { name: (elite === 'champion' ? '勇猛的 ' : elite === 'unique' ? '血牙・' : '') + M.name, type, elem: M.elem, ai: M.ai, poison: M.poison, lvl: 1 + n % 90,
+      champion: elite === 'champion', unique: elite === 'unique', boss: elite === 'boss', affixes: elite === 'unique' ? ['fire', 'vamp'] : [] };
+    const it = S.makeItem(1 + n % 90, 'unique', { cls: 'necro', src });
+    if (it.pending || !it.lg) { bad.push('not identified'); continue; }
+    checkLeg({ name: it.uname, lore: it.lg.lore, aff: it.aff, fx: it.lg.fx, rules: it.lg.rules, cond: it.lg.cond, look: it.lg.look }, it.ilvl, bad, type);
+    it.lg.fx.forEach(f => acts[f.do] = (acts[f.do] || 0) + 1);
+    if (n % 97 === 0) ex.push(it.uname + '（' + M.name + '）');
+  }
+  console.log('     ' + n + ' generated uniques, e.g. ' + ex.slice(0, 6).join('、'));
+  console.log('     effect kinds used: ' + Object.keys(acts).length + '/' + Object.keys(Lg.ACTIONS).length);
+  ok(!bad.length, 'procedural uniques all valid ' + bad.slice(0, 5).join(' | '));
+}
+{ // 每種觸發 × 每種效果都在戰鬥中跑一次 (不能丟錯、不能出現 NaN)
+  const errs = [], ACT = Object.keys(Lg.ACTIONS), TRIG = Object.keys(Lg.TRIGGERS), fired = {};
+  const slots = ['weapon', 'armor', 'helm', 'gloves', 'boots', 'amulet'];
+  for (const cls of ['berserker', 'ranger', 'elementalist']) for (let round = 0; round < ACT.length; round += 2) {
+    G.hero = S.newHero(cls); G.hero.lvl = 30; G.deaths = 0;
+    G.me = new S.Ent({ kind: 'hero', side: 0, x: 0, y: 0, hp: 1, maxHp: 1, mp: 1, maxMp: 1, scale: 1, lvl: 30 });
+    const L = S.makeFloor(8, 0, 500 + round); G.L = L; G.pending = null; L.ents.push(G.me); G.me.x = L.start.x + 0.5; G.me.y = L.start.y + 0.5;
+    slots.forEach((slot, si) => {
+      const it = S.makeItem(40, 'normal', { slot, kind: slot === 'weapon' ? S.CLASSES[cls].weapon : undefined, plain: 1 });
+      it.q = 'unique'; it.gen = 1; it.ctx = { type: 'wolf', mon: '野狼', area: '狼穴' };
+      const fx = [0, 1].map(j => ({ on: TRIG[(si * 2 + j + round) % TRIG.length], do: ACT[(round + si + j) % ACT.length], chance: 100, cd: 0.3, power: 150, minion: 'victim', count: 3, radius: 3, dur: 3, stat: 'ias', val: 20 }));
+      Lg.apply(it, { name: '測試' + si, stats: [{ k: 'dmgPct', v: 50 }, { k: 'lifePct', v: -10 }], effects: fx,
+        rules: [{ rule: 'convert', elem: 'cold', pct: 50 }, { rule: 'multishot', count: 3 }, { rule: 'cleave', radius: 2, pct: 50 }].slice(0, si % 3 + 1).concat(si === 0 ? [{ rule: 'execute', pct: 15 }, { rule: 'berserk', pct: 100 }] : si === 1 ? [{ rule: 'size', scale: 1.4 }, { rule: 'pierce' }] : []),
+        cond: [{ when: ['lowhp', 'fullhp', 'moving', 'still', 'crowd', 'alone', 'boss'][(si + round) % 7], k: 'crit', v: 10 }] }, 'proc');
+      G.hero.equip[slot] = it;
+    });
+    learnAll(G.hero); G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
+    for (let k = 0; k < 6; k++) S.spawnMonster(L, 'wolf', G.me.x + 2 + k % 3, G.me.y + (k < 3 ? 1 : -1));
+    try {
+      for (let f = 0; f < 30 * 15; f++) {
+        bot(L, { x: G.me.x, y: G.me.y });
+        if (f % 60 === 0) S.cast(G.hero.bar.find(Boolean) || '', G.me.x + 1, G.me.y);
+        if (f === 200) G.me.hp = G.me.maxHp * 0.2;
+        G.update(1 / 30);
+        if (G.me.dead) { G.me.dead = false; G.me.hp = G.me.maxHp; }
+        if (L.ents.filter(e => e.kind === 'mon' && !e.dead).length < 3) S.spawnMonster(L, 'bandit', G.me.x + 3, G.me.y);
+        if (!Number.isFinite(G.me.hp) || L.ents.some(e => !Number.isFinite(e.hp) || !Number.isFinite(e.x))) throw new Error('NaN');
+      }
+    } catch (e) { errs.push(cls + ' r' + round + ': ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
+    Object.keys(Lg.cd).forEach(k => fired[k] = 1);
+    Lg.reset();
+  }
+  console.log('     legend procs fired: ' + Object.keys(fired).length);
+  ok(!errs.length, 'every trigger × effect runs in combat ' + errs.slice(0, 3).join(' | '));
+}
+G.L = null;
 const FLOORS = +process.argv[2] || 5, SECS = +process.argv[3] || 240;
 function learnAll(h) {
   // 投點：優先主攻技能，再來其他
@@ -100,7 +180,7 @@ function runClass(cls) {
   }
   return { cls, lvl: h.lvl, deaths: G.deaths, floors: floor - 1, time: Math.round(t), log: log.join(' '), gold: h.gold, skills: Object.keys(h.skills).map(id => S.SKILLS[id].name + h.skills[id]).join(',') };
 }
-let pathT = 0;
+var pathT = 0;
 function bot(L, goal) {
   const me = G.me, h = G.hero; if (me.dead || me.busy > 0) return;
   if (me.hp < me.maxHp * 0.35 && h.pots.hp) { h.pots.hp--; me.hp += me.maxHp * 0.4; }

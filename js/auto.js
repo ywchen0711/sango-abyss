@@ -68,12 +68,16 @@
   };
 
   // ---- 自動換裝 ----
-  function itemScore(it) { return it ? S.itemValue(it) + (it.dmg ? (it.dmg[0] + it.dmg[1]) * 15 : 0) + (it.def || 0) * 3 : -1; }
+  function itemScore(it) {
+    if (!it) return -1;
+    var lg = it.lg ? (it.lg.fx.length * 0.25 + it.lg.rules.length * 0.2 + it.lg.cond.length * 0.1) * S.itemValue(it) : 0;
+    return S.itemValue(it) + lg + (it.dmg ? (it.dmg[0] + it.dmg[1]) * 15 : 0) + (it.def || 0) * 3;
+  }
   A.equipBetter = function () {
     var h = G.hero, changed = false;
     for (var i = h.inv.length - 1; i >= 0; i--) {
       var it = h.inv[i];
-      if (it.potion || h.lvl < it.req || !it.slot) continue;
+      if (it.potion || h.lvl < it.req || !it.slot || it.pending) continue;
       var slot = it.slot;
       if (slot === 'ring1') slot = !h.equip.ring1 ? 'ring1' : !h.equip.ring2 ? 'ring2' : itemScore(h.equip.ring1) < itemScore(h.equip.ring2) ? 'ring1' : 'ring2';
       var old = h.equip[slot];

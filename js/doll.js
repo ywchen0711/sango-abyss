@@ -60,9 +60,11 @@
     claw:  { piv: [2, 5],  g: ['.e..e', '.m..m', 'em.em', 'mM.mM', 'MMMMM', '.kKk.'] },
     crossbow: { piv: [2, 6], g: ['..e..', 'KkMkK', 'k.k.k', '..k..', '..k..', '..k..', '..k..', '..K..'] }
   };
-  function weaponPix(kind, tier, q, pull) {
-    var M = METAL[tier], Wd = WOOD[tier], gold = tier >= 2 ? '#d8b040' : M[1];
-    var col = { m: M[0], M: M[1], e: tier >= 2 ? '#c4ccd8' : M[0], k: Wd[0], K: Wd[1], g: gold, r: q === 'unique' ? '#d8a040' : '#a83030', c: GEM[tier], C: '#c8d8f0' };
+  function shade(hex, k) { var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16 & 255) * k), g = Math.round((n >> 8 & 255) * k), b = Math.round((n & 255) * k); return '#' + ((1 << 24) + (Math.min(255, r) << 16) + (Math.min(255, g) << 8) + Math.min(255, b)).toString(16).slice(1); }
+  function weaponPix(kind, tier, q, pull, look) {
+    var M = METAL[tier], Wd = WOOD[tier], gold = tier >= 2 ? '#d8b040' : M[1], gem = GEM[tier];
+    if (look) { if (look.metal) M = [look.metal, shade(look.metal, 0.6)]; if (look.wood) Wd = [look.wood, shade(look.wood, 0.65)]; if (look.gem) { gem = look.gem; gold = look.gem; } }
+    var col = { m: M[0], M: M[1], e: look && look.metal ? shade(M[0], 1.18) : tier >= 2 ? '#c4ccd8' : M[0], k: Wd[0], K: Wd[1], g: gold, r: q === 'unique' ? '#d8a040' : '#a83030', c: gem, C: '#c8d8f0' };
     var grid, piv;
     if (kind === 'bow') {                         // 弓：程式畫，pull = 拉弦距離
       var Hh = 13, mid = 6, wpx = [];
@@ -116,7 +118,8 @@
   var cache = {}, cacheN = 0;
   S.dollSig = function (h) {
     var e = h.equip || {}, w = e.weapon;
-    return [h.cls, w ? w.kind + tierOf(w) + (w.q === 'unique' ? 'u' : '') : '-', tierOf(e.armor), tierOf(e.helm), tierOf(e.offhand), tierOf(e.gloves), tierOf(e.boots)].join(',');
+    var lk = function (it) { return it && it.lg && it.lg.look ? (it.lg.look.metal || '') + (it.lg.look.wood || '') + (it.lg.look.gem || '') : ''; };
+    return [h.cls, w ? w.kind + tierOf(w) + (w.q === 'unique' ? 'u' : '') + lk(w) : '-', lk(e.armor), lk(e.helm), tierOf(e.armor), tierOf(e.helm), tierOf(e.offhand), tierOf(e.gloves), tierOf(e.boots)].join(',');
   };
   // anim: { kind: 'melee'|'ranged'|'cast', p: 0..1 }；回傳 40×40 canvas (面向右)，c.foot = 腳底在畫布的比例
   S.dollImg = function (h, frame, anim, tint) {
@@ -128,7 +131,9 @@
     var B = bodyRows(C.sprite, frame), rows = B.rows.slice();
     var pal = S.mergePal(S.SPRITE_COMMON, S.SIDE_PALETTES[0], C.pal);
     var at = tierOf(e.armor);
-    if (at >= 1) { var AL = ARMOR_LOOK[at]; pal.b = C.pal.a; pal.a = AL[0]; pal.r = AL[0]; pal.R = AL[1]; pal.n = AL[1]; pal.N = AL[0]; }
+    var alk = e.armor && e.armor.lg && e.armor.lg.look && e.armor.lg.look.metal;
+    if (alk) { pal.b = C.pal.a; pal.a = alk; pal.r = alk; pal.R = shade(alk, 0.6); pal.n = shade(alk, 0.6); pal.N = alk; }
+    else if (at >= 1) { var AL = ARMOR_LOOK[at]; pal.b = C.pal.a; pal.a = AL[0]; pal.r = AL[0]; pal.R = AL[1]; pal.n = AL[1]; pal.N = AL[0]; }
     var gt = tierOf(e.gloves), bt = tierOf(e.boots), ht = tierOf(e.helm);
     if (gt >= 0) pal.G = GLOVE[gt];
     if (bt >= 0) pal.B = BOOT[bt];
@@ -144,7 +149,7 @@
     function put(x, y, col) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < CW && y < CH && col) buf[y * CW + x] = col; }
     var p = anim ? anim.p : 0, wk = e.weapon ? e.weapon.kind : null;
     var P = wk ? pose(wk, anim && anim.kind, p) : null;
-    var W = wk ? weaponPix(wk, tierOf(e.weapon), e.weapon.q, P.pull) : null;
+    var W = wk ? weaponPix(wk, tierOf(e.weapon), e.weapon.q, P.pull, e.weapon.lg && e.weapon.lg.look) : null;
     function drawWeapon() {
       if (!W) return;
       var hx = BX + B.hand.x + P.ox, hy = BY + B.hand.y + P.oy, r = P.a * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
@@ -160,7 +165,7 @@
     for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) { var ch = rows[y][x]; if (ch !== '.') put(BX + x, BY + y, pal[ch]); }
     // 頭盔
     if (ht >= 0) {
-      var HL = HELM_LOOK[ht], ty = BY + B.top, cx = Math.round(BX + B.hx);
+      var HL = e.helm.lg && e.helm.lg.look && e.helm.lg.look.metal ? [e.helm.lg.look.metal, e.helm.lg.look.gem || shade(e.helm.lg.look.metal, 0.6)] : HELM_LOOK[ht], ty = BY + B.top, cx = Math.round(BX + B.hx);
       for (y = 0; y < 2; y++) for (x = 0; x < 16; x++) { var c0 = rows[B.top + y][x]; if (c0 !== '.' && c0 !== 's' && c0 !== 'o') put(BX + x, ty + y, HL[0]); }
       if (ht === 0) { put(cx - 3, ty + 1, HL[0]); put(cx - 3, ty + 2, HL[1]); }
       else if (ht === 1) { put(cx, ty - 1, HL[1]); put(cx, ty - 2, HL[0]); put(cx + 2, ty + 2, HL[1]); }

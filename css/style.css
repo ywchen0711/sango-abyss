@@ -147,3 +147,18 @@ table.stats td:first-child { color: var(--muted); }
 .eqwrap { display: flex; gap: 10px; align-items: center; }
 .eqwrap .equip { flex: 1; }
 .dollpic { width: 120px; height: 120px; image-rendering: pixelated; background: radial-gradient(#2a2a34, #16161c); border: 1px solid #3a3a46; border-radius: 4px; flex: none; }
+.tt-fx { color: #e0a050; }
+.tt-cond { color: #c0a0e0; }
+.tt-neg { color: #e06060; }
+.tt-lore { color: #b8a070; font-style: italic; margin-top: 4px; max-width: 280px; }
+.tt-lg { color: #d8a040; }
+.stashbar, .stashpages { display: flex; gap: 4px; margin: 4px 0; align-items: center; flex-wrap: wrap; }
+.stashbar .sp { flex: 1; }
+.stashbar button.on, .stashpages button.on, .aibox button.on { background: #6a5020; border-color: #d8a040; color: #fff0c0; }
+.stashpages button { min-width: 30px; }
+.aibox { background: #1a1a22; border: 1px solid #3a3a46; border-radius: 4px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.aimodels { display: flex; flex-direction: column; gap: 4px; }
+.aistat { color: #d8c080; }
+.aibar { height: 8px; background: #2a2a34; border-radius: 4px; overflow: hidden; }
+.aibar i { display: block; height: 100%; background: #c09030; }
+#btn-ai.on { border-color: #d8a040; color: #f0d080; }

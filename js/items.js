@@ -100,6 +100,7 @@
   // ilvl：物品等級   q：品質 (不給就隨機)   opts: { slot, kind, cls (偏好職業), mf }
   S.makeItem = function (ilvl, q, opts) {
     opts = opts || {};
+    if (q === 'unique' && S.Legend && !opts.plain) return S.Legend.create(ilvl, opts);
     var slot = opts.slot || pick(['weapon', 'weapon', 'offhand', 'helm', 'armor', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring1']);
     if (slot === 'ring2') slot = 'ring1';
     var tier = Math.max(0, Math.min(3, Math.floor(ilvl / 16) + (S.rand() < 0.25 ? 1 : 0) - (S.rand() < 0.2 ? 1 : 0)));
@@ -180,7 +181,8 @@
     if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + '</div>';
     if (it.def) h += '<div>防禦：' + it.def + '</div>';
     if (it.block) h += '<div>格擋：' + it.block + '%</div>';
-    it.aff.forEach(function (a) { h += '<div class="tt-aff">' + S.statLine(a.k, a.v, a) + '</div>'; });
+    it.aff.forEach(function (a) { h += '<div class="tt-aff' + (a.v < 0 ? ' tt-neg' : '') + '">' + S.statLine(a.k, a.v, a) + '</div>'; });
+    if (it.gen && S.Legend) h += S.Legend.tooltip(it);
     var low = hero && hero.lvl < it.req;
     h += '<div class="' + (low ? 'tt-bad' : 'tt-sub') + '">需求等級 ' + it.req + '</div>';
     h += '<div class="tt-sub">價值 ' + S.itemValue(it) + ' 金</div>';

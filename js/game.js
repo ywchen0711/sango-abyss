@@ -95,6 +95,7 @@
     });
     // 身上的增益、光環
     if (ent) ent.buffs.forEach(function (b) { if (b.stats) addStats(st, b.stats); });
+    if (S.Legend) S.Legend.collect(h, st);
     st.str = Math.round(st.str); st.dex = Math.round(st.dex); st.vit = Math.round(st.vit); st.ene = Math.round(st.ene);
     st.lifeMax = Math.round((50 + st.vit * 3 + h.lvl * 4 + st.life) * (1 + st.lifePct / 100));
     st.manaMax = Math.round((20 + st.ene * 2 + h.lvl * 1.5 + st.mana) * (1 + st.manaPct / 100));
@@ -300,11 +301,13 @@
     var L = G.L, total = 0, isHero = t === G.me;
     if (isHero && (o.melee || o.ranged)) {
       var st = G.st;
-      if (Math.random() * 100 < st.dodge) { S.text(t, '閃避', '#c0c0ff'); return 0; }
-      if (Math.random() * 100 < st.block) { S.text(t, '格擋', '#c0c0c0'); t.blockT = 0.2; return 0; }
+      if (Math.random() * 100 < st.dodge) { S.text(t, '閃避', '#c0c0ff'); if (S.Legend) S.Legend.fire('dodge', { target: src }); return 0; }
+      if (Math.random() * 100 < st.block) { S.text(t, '格擋', '#c0c0c0'); t.blockT = 0.2; if (S.Legend) S.Legend.fire('block', { target: src }); return 0; }
     }
     var critHit = o.crit && Math.random() * 100 < o.crit;
     var mul = (critHit ? 2 : 1) * (1 + (src && src.buffSum ? src.buffSum('dmg') / 100 : 0));
+    var LR = src === G.me && G.st && G.st.lg ? G.st.lg.rules : null;
+    if (LR && LR.berserk && G.me.maxHp) mul *= 1 + LR.berserk / 100 * (1 - G.me.hp / G.me.maxHp);
     var defMul = 1 + t.buffSum('def') / 100, resAdd = t.buffSum('res');
     for (var k in pk) {
       var v = pk[k] * mul;
@@ -347,6 +350,11 @@
       if (src.mburn && isHero) t.mp = Math.max(0, t.mp - total * 0.5);
       if (o.melee && isHero && G.st.thorns && src.kind === 'mon') S.hit(t, src, { phys: G.st.thorns * (1 + G.hero.lvl * 0.1) }, { color: '#c0ff60' });
     }
+    if (LR && LR.execute && t.hp > 0 && t.kind === 'mon' && !t.boss && t.hp < t.maxHp * LR.execute / 100) { t.hp = 0; S.text(t, '處決', '#ff5040', true); }
+    if (S.Legend && !o.proc) {
+      if (src === G.me && t.kind === 'mon') { S.Legend.fire('hit', { target: t }); if (critHit) S.Legend.fire('crit', { target: t }); }
+      else if (isHero && src) S.Legend.fire('struck', { target: src.kind === 'mon' ? src : null });
+    }
     if (t.hp <= 0) kill(t, src);
     return total;
   };
@@ -385,6 +393,7 @@
       if (G.st.lifeOnKill) G.me.hp = Math.min(G.me.maxHp, G.me.hp + G.st.lifeOnKill);
       if (G.st.manaOnKill) G.me.mp = Math.min(G.me.maxMp, G.me.mp + G.st.manaOnKill);
       dropLoot(t);
+      if (S.Legend) S.Legend.fire('kill', { at: { x: t.x, y: t.y }, victim: t, victimType: t.type });
       if (t.affixes && t.affixes.indexOf('fire') >= 0) {     // 火焰強化：死亡時爆炸
         S.fx({ kind: 'ring', x: t.x, y: t.y, r: 2, color: '#ff7020', dur: 0.4 });
         if (dist(t, G.me) < 2) S.hit(t, G.me, { fire: t.dmg * 1.2 }, {});
@@ -401,7 +410,7 @@
     else if (t.unique) { n = irnd(2, 3); bonus = 2.2; }
     else if (t.champion) { n = irnd(1, 2); bonus = 1.6; }
     else if (Math.random() < 0.22) n = 1;
-    for (var i = 0; i < n; i++) dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl + irnd(-1, 1)), S.rollQuality(mf, bonus), { cls: G.hero.cls }));
+    for (var i = 0; i < n; i++) dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl + irnd(-1, 1)), S.rollQuality(mf, bonus), { cls: G.hero.cls, src: t }));
     if (Math.random() < (t.boss ? 1 : 0.35)) dropGold(L, t.x, t.y, Math.round(t.lvl * rnd(2, 7) * (1 + G.st.gf / 100) * (t.boss ? 10 : t.unique ? 3 : 1)));
     if (Math.random() < 0.1) dropItem(L, t.x, t.y, { id: S.newId(), potion: Math.random() < 0.6 ? 'hp' : 'mp', aff: [], q: 'normal' });
   }
@@ -453,7 +462,7 @@
     var syn = sk ? synergy(h, sk) : 1;
     var pk = elemAdd({ phys: weaponRoll() * (1 + pct / 100) * syn });
     if (sk && sk.elem) for (var k in sk.elem) pk[k] = (pk[k] || 0) + sk.elem[k] * (1 + 0.15 * h.lvl) * (1 + 0.12 * (lv - 1)) * elemMul(k) * syn;
-    return pk;
+    return S.Legend ? S.Legend.packet(pk) : pk;
   }
   // 法術封包
   function spellPacket(sk, lv, base, elem, weapon) {

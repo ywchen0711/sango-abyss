@@ -6,7 +6,7 @@
   var G = S.G, Rd = S.Render;
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('view');
-  var INV_MAX = 40, STASH_MAX = 80, SLOTS = 3;
+  var INV_MAX = 40, STASH_MAX = 400, STASH_PAGE = 80, SLOTS = 3;
 
   // ======================= 存檔 =======================
   function key(slot) { return 'abyss-slot-' + slot; }
@@ -71,6 +71,11 @@
   function startGame(slot, hero) {
     G.slot = slot; G.hero = hero; G.tree = 0; G.world = {}; if (S.Auto.on) S.Auto.toggle(false);
     fixHero(hero);
+    if (S.Legend) S.Legend.reset();
+    // 還沒鑑定完的暗金 (上次關掉時還在排隊)：重新鑑定
+    if (S.Legend) hero.inv.concat(hero.stash).forEach(function (it) { if (it && it.pending) S.Legend.identify(it); });
+    if (S.LLM && S.LLM.wanted()) S.LLM.start();
+    G.stashPage = 0; G.stashFilter = 'all';
     $('title').hidden = true; $('game').hidden = false;
     G.me = new S.Ent({ kind: 'hero', side: 0, x: 0, y: 0, hp: 1, maxHp: 1, mp: 1, maxMp: 1, scale: 1, lvl: hero.lvl });
     G.town = S.makeTown();
@@ -433,6 +438,7 @@
     else if (openPanel === 'wp') html += wpPanel(h);
     else if (openPanel === 'help') html += helpPanel();
     else if (openPanel === 'auto') html += S.Auto.panel();
+    else if (openPanel === 'ai') html += aiPanel();
     p.className = 'panel panel-' + openPanel;
     p.innerHTML = html;
   }
@@ -599,8 +605,17 @@
     return html + '</div>';
   }
   function stashPanel(h) {
-    var html = '<h2>倉庫　<small>' + h.stash.length + ' / ' + STASH_MAX + '</small></h2><p class="hint">點倉庫的物品＝拿回背包；打開背包時點物品＝裝備，所以要存東西請按這裡的「存入」按鈕。</p><div class="bag">';
-    h.stash.forEach(function (it, i) { html += itemCell(it, 'data-unstash="' + i + '"'); });
+    var F = G.stashFilter || 'all', idx = [];
+    h.stash.forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare')) idx.push(i); });
+    var pages = Math.max(1, Math.ceil(Math.max(idx.length, F === 'all' ? STASH_MAX : 1) / STASH_PAGE));
+    G.stashPage = Math.min(G.stashPage || 0, pages - 1);
+    var html = '<h2>倉庫　<small>' + h.stash.length + ' / ' + STASH_MAX + '</small></h2><p class="hint">點倉庫的物品＝拿回背包；點下面背包的物品＝存入。</p>';
+    html += '<div class="stashbar">' + [['all', '全部'], ['unique', '暗金'], ['rare', '稀有'], ['other', '其他']].map(function (f) { return '<button data-sfilter="' + f[0] + '"' + (F === f[0] ? ' class="on"' : '') + '>' + f[1] + '</button>'; }).join('') +
+            '<span class="sp"></span><button data-ssort>整理</button></div><div class="stashpages">';
+    for (var p = 0; p < pages; p++) html += '<button data-spage="' + p + '"' + (p === G.stashPage ? ' class="on"' : '') + '>' + (p + 1) + '</button>';
+    html += '</div><div class="bag">';
+    idx.slice(G.stashPage * STASH_PAGE, (G.stashPage + 1) * STASH_PAGE).forEach(function (i) { html += itemCell(h.stash[i], 'data-unstash="' + i + '"'); });
+    if (F === 'all') for (var k = Math.max(0, Math.min(STASH_PAGE, h.stash.length - G.stashPage * STASH_PAGE)); k < STASH_PAGE && G.stashPage * STASH_PAGE + k < STASH_MAX; k++) html += '<div class="cell empty"></div>';
     html += '</div><h3>背包</h3><div class="bag">';
     h.inv.forEach(function (it, i) { html += itemCell(it, 'data-stash="' + i + '"'); });
     return html + '</div>';
@@ -641,6 +656,27 @@
     });
     return html;
   }
+  // ---- AI 暗金裝備 (WebLLM) ----
+  function aiPanel() {
+    var L = S.LLM, on = L.wanted(), cur = L.model();
+    var html = '<h2>AI 暗金裝備　<small>WebLLM</small></h2>';
+    html += '<p>打開後，打怪掉落的暗金裝備會交給在你瀏覽器裡執行的語言模型，依照<b>你殺的那隻怪物</b>（種類、元素、詞綴、地區）設計名字、傳說、屬性、觸發特效、特殊規則。' +
+            '每一件都不一樣，可能很瘋狂。數值會經過遊戲的檢查與預算，不會強到破壞遊戲。</p>';
+    html += '<p class="hint">需要支援 WebGPU 的瀏覽器（新版 Chrome / Edge）。第一次會下載模型，之後存在瀏覽器裡。模型在你自己的電腦上跑，不會連到任何 AI 伺服器。' +
+            '沒打開或不支援時，暗金裝備由程式依怪物特性隨機產生（一樣有特效與規則）。</p>';
+    html += '<div class="aibox"><button data-aion="' + (on ? 0 : 1) + '" class="' + (on ? 'on' : '') + '">' + (on ? '✔ 已開啟（點擊關閉）' : '開啟 AI 暗金裝備') + '</button>';
+    html += '<div class="aimodels">' + L.MODELS.map(function (m) { return '<label><input type="radio" name="aimodel" data-aimodel="' + m.id + '"' + (m.id === cur ? ' checked' : '') + '> ' + m.name + '</label>'; }).join('') + '</div>';
+    var stTxt = !L.hasGPU() ? '這個瀏覽器不支援 WebGPU，會改用程式產生' : !on ? '未開啟' : L.text || L.state;
+    html += '<div class="aistat">狀態：' + esc(stTxt) + (L.queue.length ? '　排隊中 ' + L.queue.length + ' 件' : '') + '</div>';
+    if (L.state === 'loading') html += '<div class="aibar"><i style="width:' + Math.round(L.pct * 100) + '%"></i></div>';
+    html += '</div>';
+    return html;
+  }
+  G.onLLM = function () {
+    var b = $('btn-ai'); if (b) { b.classList.toggle('on', S.LLM.wanted() && S.LLM.state === 'ready'); b.textContent = S.LLM.state === 'loading' ? 'AI ' + Math.round(S.LLM.pct * 100) + '%' : S.LLM.busy ? 'AI 設計中…' : 'AI 暗金'; }
+    if (openPanel === 'ai') renderPanel();
+  };
+  G.refreshUI = function () { if (openPanel === 'inv' || openPanel === 'stash') renderPanel(); };
   function helpPanel() {
     return '<h2>操作說明　<small><a class="gal-link" href="gallery.html" target="_blank">🖼 美術圖鑑</a></small></h2><table class="stats">' + [
       ['左鍵', '移動 / 攻擊 / 撿東西 / 跟物件互動（按住可連續攻擊）'], ['Shift + 左鍵', '原地攻擊'],
@@ -648,15 +684,25 @@
       ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['A', '自動練功 開／關'], ['O', '自動練功設定'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
     ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟噩夢、地獄難度。</p>' +
+    '<p>暗金裝備依照掉落它的怪物產生，會有觸發特效、特殊規則、條件屬性，也可能有負面代價；按上方「AI 暗金」可以改由瀏覽器裡的 AI（WebLLM）設計。倉庫可以放 400 件。</p>' +
     '<p>藍色名字是勇猛怪，金色名字是頭目，掉寶比較多。地上的神龕會給增益。每一層都有傳送點，下次可以直接傳送過來。</p>';
   }
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
+    var t = ev.target.closest('[data-aion],[data-aimodel],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
+    if (d.aion != null) { S.LLM.enable(d.aion === '1'); renderPanel(); return; }
+    if (d.aimodel) { var was = S.LLM.wanted(); S.LLM.enable(was, d.aimodel); if (was && S.LLM.state === 'ready') { S.LLM.state = 'off'; S.LLM.start(); } renderPanel(); return; }
+    if (d.sfilter) { G.stashFilter = d.sfilter; G.stashPage = 0; renderPanel(); return; }
+    if (d.spage != null) { G.stashPage = +d.spage; renderPanel(); return; }
+    if (d.ssort != null) {
+      var QR = { unique: 0, rare: 1, magic: 2, normal: 3 };
+      h.stash.sort(function (a, b) { return (a.potion ? 9 : QR[a.q]) - (b.potion ? 9 : QR[b.q]) || S.SLOT_KEYS.indexOf(a.slot) - S.SLOT_KEYS.indexOf(b.slot) || (b.ilvl || 0) - (a.ilvl || 0); });
+      renderPanel(); G.save(); return;
+    }
     if (d.autogo != null) { S.Auto.toggle(); if (S.Auto.on) close(); else renderPanel(); return; }
     if (d.tree != null) { G.tree = +d.tree; renderPanel(); return; }
     if (d.attr != null) { var n = ev.shiftKey ? Math.min(5, h.statPts) : 1; h.attr[+d.attr] += n; h.statPts -= n; G.refresh(); }
@@ -710,6 +756,7 @@
     var h = G.hero, it = h.inv[i];
     if (it.potion) { h.inv.splice(i, 1); h.pots[it.potion]++; return; }
     if (h.lvl < it.req) { G.msg('等級不足（需要 ' + it.req + ' 級）', '#ff8080'); return; }
+    if (it.pending) { G.msg('這件暗金裝備還在鑑定中', '#d8a040'); return; }
     var slot = it.slot;
     if (slot === 'ring1') slot = !h.equip.ring1 ? 'ring1' : !h.equip.ring2 ? 'ring2' : 'ring1';
     var old = h.equip[slot];

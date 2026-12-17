@@ -33,7 +33,7 @@ window.Abyss = window.Sango = window.Sango || {};
     block: '格擋 %', thorns: '反傷', dodge: '閃避 %', minionPct: '召喚物強度 %', mf: '找到魔法物品 %', gf: '金幣掉落 %',
     skillsAll: '所有技能等級', skillsClass: '職業技能等級', lifeOnKill: '殺敵回復生命', manaOnKill: '殺敵回復法力', xpPct: '經驗 %',
     minDmg: '最小傷害', maxDmg: '最大傷害', fireDmg: '附加火焰傷害', coldDmg: '附加冰冷傷害', lightDmg: '附加閃電傷害',
-    poisonDmg: '附加毒素傷害', auraPct: '光環效果 %', pierce: '穿透 %'
+    poisonDmg: '附加毒素傷害', auraPct: '光環效果 %', pierce: '穿透 %', manaShield: '法力護盾 %'
   };
 
   // ---- 職業 ----
