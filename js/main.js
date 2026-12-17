@@ -69,7 +69,7 @@
 
   // ======================= 開始 / 地圖切換 =======================
   function startGame(slot, hero) {
-    G.slot = slot; G.hero = hero; G.tree = 0;
+    G.slot = slot; G.hero = hero; G.tree = 0; if (S.Auto.on) S.Auto.toggle(false);
     fixHero(hero);
     $('title').hidden = true; $('game').hidden = false;
     G.me = new S.Ent({ kind: 'hero', side: 0, x: 0, y: 0, hp: 1, maxHp: 1, mp: 1, maxMp: 1, scale: 1, lvl: hero.lvl });
@@ -156,6 +156,7 @@
     G.msg('你倒下了……失去 ' + lost + ' 金，回到營地。', '#ff6060');
     S.sound('lose');
     G.dead = 2;
+    S.Auto.onDeath();
   };
 
   G.refresh = function () {
@@ -261,6 +262,7 @@
   canvas.addEventListener('mousemove', function (ev) { mouse.x = ev.clientX; mouse.y = ev.clientY; });
   canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
   canvas.addEventListener('mousedown', function (ev) {
+    if (S.Auto.on) G.autoHold = 2;
     mouse.x = ev.clientX; mouse.y = ev.clientY;
     if (!G.me || G.me.dead) return;
     findHover();
@@ -320,6 +322,8 @@
     else if (k === 'h') toggle('help');
     else if (k === 'tab' || k === 'm') { ev.preventDefault(); G.showMap = !G.showMap; }
     else if (k === 'r') townPortal();
+    else if (k === 'a') S.Auto.toggle();
+    else if (k === 'o') toggle('auto');
     else if (k === 'escape' || k === ' ') { if (openPanel) close(); else if (k === ' ') ev.preventDefault(); }
   });
 
@@ -379,6 +383,7 @@
     else if (openPanel === 'gamble') html += gamblePanel(h);
     else if (openPanel === 'wp') html += wpPanel(h);
     else if (openPanel === 'help') html += helpPanel();
+    else if (openPanel === 'auto') html += S.Auto.panel();
     p.className = 'panel panel-' + openPanel;
     p.innerHTML = html;
   }
@@ -572,7 +577,7 @@
     return '<h2>操作說明</h2><table class="stats">' + [
       ['左鍵', '移動 / 攻擊 / 撿東西 / 跟物件互動（按住可連續攻擊）'], ['Shift + 左鍵', '原地攻擊'],
       ['1–8', '在滑鼠位置施放快捷列的技能'], ['右鍵', '施放最近用過的快捷技能'], ['Q / E', '喝生命 / 法力藥水'],
-      ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
+      ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['A', '自動練功 開／關'], ['O', '自動練功設定'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
     ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟噩夢、地獄難度。</p>' +
     '<p>藍色名字是勇猛怪，金色名字是頭目，掉寶比較多。地上的神龕會給增益。每一層都有傳送點，下次可以直接傳送過來。</p>';
@@ -580,10 +585,11 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-close],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
+    var t = ev.target.closest('[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
+    if (d.autogo != null) { S.Auto.toggle(); if (S.Auto.on) close(); else renderPanel(); return; }
     if (d.tree != null) { G.tree = +d.tree; renderPanel(); return; }
     if (d.attr != null) { var n = ev.shiftKey ? Math.min(5, h.statPts) : 1; h.attr[+d.attr] += n; h.statPts -= n; G.refresh(); }
     else if (d.inv != null) equip(+d.inv);
@@ -726,6 +732,7 @@
   var hudT = 0;
   function updateHud() {
     var h = G.hero, me = G.me, st = G.st;
+    var ab = $('btn-auto'); ab.classList.toggle('on', S.Auto.on); ab.textContent = S.Auto.on ? '自動：' + (S.Auto.state || '…') : '自動練功';
     $('hp-fill').style.height = (100 * me.hp / me.maxHp) + '%';
     $('mp-fill').style.height = (100 * me.mp / me.maxMp) + '%';
     $('hp-txt').textContent = Math.max(0, Math.round(me.hp)) + '/' + me.maxHp;
@@ -776,6 +783,7 @@
       if (G.moveT <= 0) { G.moveT = 0.15; var w = worldMouse(); G.me.path = S.findPath(G.L, G.me.x, G.me.y, w.x, w.y, 2500); }
     }
     if (mouse.right && !G.me.busy) castRight();
+    S.Auto.tick(dt);
     G.update(dt);
     Rd.draw(canvas);
     hudT -= dt;
@@ -788,6 +796,14 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   S.startGame = startGame;    // 測試用
+  G.api = { townPortal: townPortal, drink: drink, potPrice: potPrice, INV_MAX: INV_MAX, STASH_MAX: STASH_MAX, open: open };
+  $('panel').addEventListener('change', function (ev) {
+    var t = ev.target.closest('[data-aset]'); if (!t) return;
+    var c = S.Auto.cfg(), k = t.dataset.aset;
+    c[k] = t.type === 'checkbox' ? t.checked : /^\d+$/.test(t.value) ? +t.value : t.value;
+    G.save(); renderPanel();
+  });
+  $('btn-auto').addEventListener('click', function () { toggle('auto'); });
   showTitle();
   requestAnimationFrame(frame);
 })(window.Sango);

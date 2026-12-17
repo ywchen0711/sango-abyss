@@ -131,3 +131,9 @@ table.stats td:first-child { color: var(--muted); }
 .tree-wrap .tree h3 { text-align: left; margin-top: 0; }
 .tree-wrap .tree h3 small { color: var(--muted); font-weight: normal; }
 .skill .sdesc { display: block; font-size: 11px; color: #b0b0c0; margin-top: 2px; }
+#btn-auto.on { background: #2a4a2a; border-color: #80e080; color: #c0ffc0; min-width: 120px; }
+.panel-auto { width: min(560px, 96vw); }
+.auto-grid { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; align-items: center; margin: 10px 0; }
+.auto-grid select { background: #1e1e28; color: #e8e0d0; border: 1px solid #555; padding: 3px; font: inherit; }
+.panel-auto .chk { display: block; margin: 4px 0; }
+.panel-auto .on { color: #80ff80; }

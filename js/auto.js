@@ -1,0 +1,297 @@
+/*
+ * 自動練功：自動打怪、放技能、撿寶、開寶箱、探索地圖、下樓或原地刷
+ * 背包滿 / 沒藥水時自動開傳送門回營地賣東西、補藥水，再傳送回來
+ */
+(function (S) {
+  'use strict';
+  var G = S.G, A = S.Auto = { on: false, state: '', t: 0 };
+
+  var DEF = {
+    mode: 'push',      // push: 清完往下一層；farm: 在同一層反覆刷
+    maxFloor: 30,      // 推進到這層就停下來原地刷
+    pick: 'magic',     // 撿取：all / magic / rare / unique
+    sell: 'magic',     // 回城時賣掉：normal / magic / rare (含以下品質)
+    hpPct: 45,         // 生命低於這個比例喝藥
+    potHp: 10, potMp: 5,
+    points: true,      // 自動配技能點、能力點
+    equip: true,       // 自動換上更好的裝備
+    clear: true        // 清完整層才離開 (false：看到出口就走)
+  };
+  var QRANK = { normal: 0, magic: 1, rare: 2, unique: 3 };
+  A.cfg = function () {
+    var h = G.hero; h.auto = h.auto || {};
+    for (var k in DEF) if (h.auto[k] == null) h.auto[k] = DEF[k];
+    return h.auto;
+  };
+
+  A.toggle = function (v) {
+    A.on = v == null ? !A.on : !!v;
+    A.state = A.on ? '開始' : '';
+    A.floorT = 0; A.deaths = []; A.trip = null; A.stuck = 0;
+    if (G.me) { G.me.path = null; G.pending = null; }
+    G.msg(A.on ? '自動練功：開啟（按 A 關閉）' : '自動練功：關閉', A.on ? '#80ff80' : '#c0c0c0');
+    if (A.on && G.hero) A.cfg();
+  };
+
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function seen(L, o) { return L.town || L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]; }
+  function go(x, y) { var me = G.me; me.path = S.findPath(G.L, me.x, me.y, x, y, 8000); return !!me.path; }
+
+  // ---- 自動配點 ----
+  A.spendPoints = function () {
+    var h = G.hero, C = S.CLASSES[h.cls], any = false;
+    var barTrees = {};
+    h.bar.forEach(function (id) { if (id) barTrees[S.SKILLS[id].tree] = 1; });
+    var TB = { bolt: 5, nova: 3, melee: 5, shot: 5, summon: 5, spin: 3, area: 3, aura: 2, curse: 1, trap: 3, buff: 1, passive: 2, dash: 0, heal: 1 };
+    while (h.skillPts > 0) {
+      var ids = S.CLASS_SKILLS[h.cls].filter(function (id) { return S.canLearn(h, id); });
+      if (!ids.length) break;
+      ids.sort(function (a, b) { return score(b) - score(a); });
+      var id = ids[0], sk = S.SKILLS[id], first = !h.skills[id];
+      h.skills[id] = (h.skills[id] || 0) + 1; h.skillPts--; any = true;
+      if (first && sk.type !== 'passive' && h.bar.indexOf(id) < 0) { var e = h.bar.indexOf(null); if (e >= 0) h.bar[e] = id; }
+      if (first && sk.type !== 'passive') G.msg('自動學會：' + sk.name, '#a0e0ff');
+    }
+    function score(id) {
+      var sk = S.SKILLS[id], has = h.skills[id] || 0, onBar = h.bar.indexOf(id) >= 0, nTrees = Object.keys(barTrees).length;
+      // 1) 主力樹裡剛解鎖的新招先學 1 點  2) 升級快捷列上需求等級最高的攻擊技能  3) 最多開 3 棵樹
+      if (!has && barTrees[sk.tree]) return 1000 + sk.req;
+      if (!has && nTrees < 3 && (TB[sk.type] || 0) >= 3) return 500 + (TB[sk.type] || 0) * 10 - sk.req;
+      if (!has) return -1000;
+      var atk = ['melee', 'shot', 'bolt', 'nova', 'area', 'spin', 'trap', 'summon'].indexOf(sk.type) >= 0;
+      return (onBar && atk ? 300 : 0) + (sk.type === 'passive' ? 150 : 0) + (sk.type === 'aura' ? 120 : 0) + sk.req * 5 - has * 4;
+    }
+    var mi = { str: 0, dex: 1, vit: 2, ene: 3 }[C.main] || 0;
+    while (h.statPts >= 5) { h.attr[mi] += 2; h.attr[2] += 2; h.attr[mi === 3 ? 0 : 3] += 1; h.statPts -= 5; any = true; }
+    if (h.statPts > 0) { h.attr[2] += h.statPts; h.statPts = 0; any = true; }
+    return any;
+  };
+
+  // ---- 自動換裝 ----
+  function itemScore(it) { return it ? S.itemValue(it) + (it.dmg ? (it.dmg[0] + it.dmg[1]) * 15 : 0) + (it.def || 0) * 3 : -1; }
+  A.equipBetter = function () {
+    var h = G.hero, changed = false;
+    for (var i = h.inv.length - 1; i >= 0; i--) {
+      var it = h.inv[i];
+      if (it.potion || h.lvl < it.req || !it.slot) continue;
+      var slot = it.slot;
+      if (slot === 'ring1') slot = !h.equip.ring1 ? 'ring1' : !h.equip.ring2 ? 'ring2' : itemScore(h.equip.ring1) < itemScore(h.equip.ring2) ? 'ring1' : 'ring2';
+      var old = h.equip[slot];
+      // 換武器時不換掉遠近種類 (弓不換成劍)
+      if (old && slot === 'weapon' && S.WEAPONS[old.kind] && S.WEAPONS[it.kind] && !!S.WEAPONS[old.kind].ranged !== !!S.WEAPONS[it.kind].ranged) continue;
+      if (itemScore(it) > itemScore(old) * 1.05) {
+        h.equip[slot] = it; h.inv.splice(i, 1); if (old) h.inv.push(old);
+        G.msg('自動換上：' + S.itemName(it), S.itemColor(it)); changed = true;
+      }
+    }
+    return changed;
+  };
+
+  // ---- 營地：賣東西、補藥水、存倉庫 ----
+  A.townService = function () {
+    var h = G.hero, c = A.cfg(), gain = 0, n = 0;
+    h.inv = h.inv.filter(function (it) {
+      if (!it.potion && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique') { gain += S.itemValue(it); n++; return false; }
+      return true;
+    });
+    h.gold += gain;
+    var price = G.api.potPrice(), bought = 0;
+    while (h.pots.hp < c.potHp && h.gold >= price) { h.gold -= price; h.pots.hp++; bought++; }
+    while (h.pots.mp < c.potMp && h.gold >= price) { h.gold -= price; h.pots.mp++; bought++; }
+    // 背包太滿：好東西放倉庫
+    while (h.inv.length > G.api.INV_MAX - 8 && h.stash.length < G.api.STASH_MAX) h.stash.push(h.inv.shift());
+    G.msg('營地：賣掉 ' + n + ' 件得 ' + gain + ' 金，買了 ' + bought + ' 瓶藥水', '#f8d838');
+    if (n || bought) S.sound('coin');
+    G.save();
+  };
+
+  // ---- 探索：最近的未探索地面 ----
+  function frontier(L, me) {
+    var W = L.w, H = L.h, start = Math.floor(me.y) * W + Math.floor(me.x);
+    var vis = new Uint8Array(W * H), q = [start], head = 0; vis[start] = 1;
+    while (head < q.length) {
+      var i = q[head++];
+      if (!L.seen[i]) return { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 };
+      var x = i % W, y = (i - x) / W;
+      var nb = [i - 1, i + 1, i - W, i + W];
+      for (var k = 0; k < 4; k++) {
+        var j = nb[k];
+        if (j < 0 || j >= W * H || vis[j] || L.tiles[j] === 1) continue;
+        if ((k === 0 && x === 0) || (k === 1 && x === W - 1)) continue;
+        vis[j] = 1; q.push(j);
+      }
+    }
+    return null;
+  }
+
+  function wantItem(g) {
+    if (g.skip) return false;
+    if (g.gold) return true;
+    if (g.it.potion) return G.hero.pots[g.it.potion] < 30;
+    return QRANK[g.it.q] >= QRANK[A.cfg().pick] && G.hero.inv.length < G.api.INV_MAX;
+  }
+
+  // ---- 戰鬥 ----
+  function fight(L, me, h, foe) {
+    var ids = h.bar.filter(Boolean), d = dist(me, foe);
+    var atk = ids.filter(function (id) { var sk = S.SKILLS[id]; return ['melee', 'shot', 'bolt', 'nova', 'area', 'spin', 'trap', 'curse', 'dash'].indexOf(sk.type) >= 0 && !sk.blink; })
+                 .sort(function (a, b) { return S.SKILLS[b].req - S.SKILLS[a].req || S.slvl(h, b) - S.slvl(h, a); });
+    for (var i = 0; i < atk.length; i++) {
+      var id = atk[i], sk = S.SKILLS[id], mp = (sk.mp || 0) + Math.floor(S.slvl(h, id) / 4);
+      if (me.mp < mp || (sk.cd && me.cds[id] > 0)) continue;
+      if ((sk.type === 'nova' || sk.type === 'spin') && d > (sk.radius || 2)) continue;
+      if (sk.type === 'curse' && foe.buffs.some(function (b) { return b.id === 'curse'; })) continue;
+      if (sk.type === 'trap' && L.ents.filter(function (e) { return e.kind === 'trap' && e.skill === id; }).length >= sk.max) continue;
+      if (sk.type === 'dash' && d < 2.5) continue;
+      if (sk.type === 'melee' && d > 1.6) { G.pending = { id: id, target: foe }; return; }
+      if (S.cast(id, foe.x, foe.y, foe)) { me.path = null; return; }
+    }
+    G.pending = { target: foe, keep: true, melee: !G.st.ranged };
+  }
+  function upkeep(L, me, h) {
+    var ids = h.bar.filter(Boolean);
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i], sk = S.SKILLS[id];
+      if (sk.type === 'aura' && h.aura !== id && (!h.aura || S.slvl(h, id) > S.slvl(h, h.aura) || h.bar.indexOf(h.aura) < 0)) { if (S.cast(id, me.x, me.y)) return true; }
+      if (sk.type === 'buff' && !me.buffs.some(function (b) { return b.id === id; }) && me.mp > me.maxMp * 0.4) { if (S.cast(id, me.x, me.y)) return true; }
+      if (sk.type === 'heal' && me.hp < me.maxHp * 0.6 && me.mp > sk.mp) { if (S.cast(id, me.x, me.y)) return true; }
+      if (sk.type === 'summon') {
+        var lv = S.slvl(h, id), cap = Math.min(sk.max || 1, (sk.count || 1) + (sk.per ? Math.floor((lv - 1) / sk.per) : 0));
+        var have = L.ents.filter(function (e) { return e.kind === 'minion' && e.skill === id && !e.dead; }).length;
+        if (have < cap && me.mp > (sk.mp || 0) + 5) { if (S.cast(id, me.x + 1, me.y)) return true; }
+      }
+    }
+    return false;
+  }
+
+  function goTown(reason) {
+    var L = G.L;
+    G.api.townPortal();
+    var p = L.objs.filter(function (o) { return o.kind === 'portal' && o.town; })[0];
+    if (!p) return;
+    A.trip = { back: true, wait: 1.2 };
+    A.state = reason;
+    G.interact(p);
+  }
+
+  A.tick = function (dt) {
+    if (!A.on || !G.hero || !G.L) return;
+    var L = G.L, me = G.me, h = G.hero, c = A.cfg();
+    if (G.dead || me.dead) { A.state = '倒下了'; return; }
+    if (G.autoHold > 0) { G.autoHold -= dt; A.state = '手動操作中'; return; }
+    if (c.points && (h.skillPts || h.statPts >= 1) && A.spendPoints()) G.refresh();
+    A.equipT = (A.equipT || 0) - dt;
+    if (c.equip && A.equipT <= 0) { A.equipT = 2; if (A.equipBetter()) G.refresh(); }
+
+    // ---- 在營地 ----
+    if (L.town) {
+      A.trip = A.trip || { back: false, wait: 1.2 };
+      A.trip.wait -= dt;
+      A.state = '在營地整補';
+      if (A.trip.wait > 0) return;
+      if (!A.trip.done) { A.trip.done = true; A.townService(); A.trip.wait = 0.8; return; }
+      if (h.inv.length >= G.api.INV_MAX - 2 && h.stash.length >= G.api.STASH_MAX) { A.toggle(false); G.msg('背包和倉庫都滿了，自動練功停止', '#ff8080'); return; }
+      var portal = L.objs.filter(function (o) { return o.kind === 'portal'; })[0];
+      A.trip = null;
+      if (portal && G.portal) G.interact(portal);
+      else G.goFloor(Math.max(1, Math.min(c.maxFloor, A.lastFloor || h.wp[h.diff] || 1)));
+      A.floorT = 0;
+      return;
+    }
+
+    // ---- 地城 ----
+    A.lastFloor = L.floor;
+    A.floorT = (A.floorT || 0) + dt;
+    A.potT = (A.potT || 0) - dt; A.mpT = (A.mpT || 0) - dt;
+    if (me.hp < me.maxHp * c.hpPct / 100 && h.pots.hp && A.potT <= 0) { G.api.drink('hp'); A.potT = 1.2; }
+    if (me.mp < me.maxMp * 0.15 && h.pots.mp && A.mpT <= 0) { G.api.drink('mp'); A.mpT = 1.5; }
+    if (me.busy > 0) return;
+
+    var foe = S.nearestEnemy(me, 0, 9);
+    if (foe && !L.los(me.x, me.y, foe.x, foe.y)) foe = null;
+    // 需要回城：背包快滿、沒生命藥水 (而且有錢買)
+    if (!foe) {
+      var full = h.inv.length >= G.api.INV_MAX - 1;
+      var noPots = h.pots.hp === 0 && h.gold >= G.api.potPrice() * 3;
+      if (full || noPots) { goTown(full ? '背包滿了，回城' : '藥水用完，回城'); return; }
+    }
+    if (upkeep(L, me, h)) return;
+    if (foe) { A.state = '戰鬥中'; fight(L, me, h, foe); A.stuck = 0; return; }
+    if (G.pending && G.pending.target && !G.pending.target.dead && dist(me, G.pending.target) < 12) return;
+    if (G.pending && (G.pending.item || G.pending.obj)) {
+      A.pickT = (A.pickT || 0) + dt;
+      if (A.pickT > 6) { var P = G.pending; if (P.item) P.item.skip = 1; if (P.obj) P.obj.autoSkip = 1; G.pending = null; me.path = null; A.pickT = 0; }
+      else { stuckCheck(dt, me); return; }
+    }
+    A.pickT = 0;
+    G.pending = null;
+
+    // 撿寶
+    var best = null, bd = 14;
+    L.items.forEach(function (g) { if (seen(L, g) && wantItem(g)) { var dd = dist(me, g); if (dd < bd) { bd = dd; best = g; } } });
+    if (best) { A.state = '撿東西'; G.pending = { item: best }; if (!go(best.x, best.y)) { best.skip = 1; L.items = L.items.filter(function (x) { return x !== best; }).concat([best]); } return; }
+    // 寶箱、神殿
+    var obj = null; bd = 16;
+    L.objs.forEach(function (o) { if (((o.kind === 'chest' && !o.open) || (o.kind === 'shrine' && !o.used)) && !o.autoSkip && seen(L, o)) { var dd = dist(me, o); if (dd < bd) { bd = dd; obj = o; } } });
+    if (obj) { A.state = obj.kind === 'chest' ? '開寶箱' : '拜神殿'; G.pending = { obj: obj }; if (!go(obj.x, obj.y + 0.6) && !go(obj.x, obj.y)) { obj.autoSkip = 1; G.pending = null; } return; }
+    // 醒著的怪 (附近但看不到)
+    var awake = null; bd = 14;
+    L.ents.forEach(function (e) { if (e.kind === 'mon' && !e.dead && (e.awake || e.boss) && seen(L, e)) { var dd = dist(me, e); if (dd < bd) { bd = dd; awake = e; } } });
+
+    A.pathT = (A.pathT || 0) - dt;
+    if (me.path && me.path.length && A.pathT > 0) { stuckCheck(dt, me); return; }
+    A.pathT = 1.5;
+    if (awake && go(awake.x, awake.y)) { A.state = '追擊'; return; }
+
+    var exit = L.objs.filter(function (o) { return o.kind === 'exit'; })[0];
+    var bossAlive = L.bossFloor && L.ents.some(function (e) { return e.boss && !e.dead; });
+    var target = c.clear || !exit ? frontier(L, me) : null;
+    if (target && A.floorT < 300) { A.state = '探索'; if (!go(target.x, target.y)) L.seen[Math.floor(target.y) * L.w + Math.floor(target.x)] = 1; return; }
+    if ((bossAlive || (L.bossFloor && !exit)) && L.bossAt) { A.state = '前往首領'; go(L.bossAt.x + 0.5, L.bossAt.y + 0.5); return; }
+    // 這層清完了
+    if (c.mode === 'push' && L.floor < c.maxFloor && exit) {
+      A.state = '前往下一層'; G.pending = { obj: exit }; go(exit.x, exit.y);
+      if (dist(me, exit) < 1.3) { G.pending = null; A.floorT = 0; G.interact(exit); }
+      return;
+    }
+    A.state = '重刷本層'; A.floorT = 0;
+    G.goFloor(L.floor);
+  };
+  function stuckCheck(dt, me) {
+    var moved = Math.hypot(me.x - (A.sx || 0), me.y - (A.sy || 0));
+    A.sx = me.x; A.sy = me.y;
+    A.stuck = moved < 0.002 ? (A.stuck || 0) + dt : 0;
+    if (A.stuck > 3) { A.stuck = 0; me.path = null; if (G.pending && G.pending.item) G.pending.item.skip = 1; if (G.pending && G.pending.obj) G.pending.obj.autoSkip = 1; G.pending = null; }
+  }
+
+  // 倒下：記錄，太常死就停
+  A.onDeath = function () {
+    if (!A.on) return;
+    var now = G.time || 0;
+    A.deaths = (A.deaths || []).filter(function (t) { return now - t < 300; }).concat([now]);
+    A.trip = { back: false, wait: 3 };
+    if (A.deaths.length >= 3) { A.toggle(false); G.msg('五分鐘內倒下三次，自動練功先停下來（可以把「最多到第幾層」調低）', '#ff8080'); }
+  };
+
+  // ---- 設定面板 ----
+  A.panel = function () {
+    var c = A.cfg(), h = G.hero, maxWp = h.wp[h.diff] || 1;
+    function sel(k, opts) {
+      return '<select data-aset="' + k + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(c[k]) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+    }
+    function chk(k, label) { return '<label class="chk"><input type="checkbox" data-aset="' + k + '"' + (c[k] ? ' checked' : '') + '> ' + label + '</label>'; }
+    var floors = []; for (var f = 1; f <= S.MAX_FLOOR; f++) floors.push([f, '第 ' + f + ' 層' + (f > maxWp ? '（還沒到過）' : '')]);
+    return '<h2>自動練功　<small>' + (A.on ? '<span class="on">進行中：' + A.state + '</span>' : '關閉') + '</small></h2>' +
+      '<p class="hint">開啟後角色會自己打怪、用快捷列上的技能、開光環與召喚、撿寶、開寶箱、探索整層。背包滿或藥水用完會自動回營地賣東西、補藥水，再傳送回來。點地圖手動操作時會暫停 2 秒。</p>' +
+      '<div class="auto-grid">' +
+      '<span>練功方式</span>' + sel('mode', [['push', '清完一層就往下走'], ['farm', '在目前這層反覆刷']]) +
+      '<span>最多到</span>' + sel('maxFloor', floors) +
+      '<span>撿取</span>' + sel('pick', [['normal', '全部'], ['magic', '藍色以上'], ['rare', '黃色以上'], ['unique', '只撿傳奇']]) +
+      '<span>回城賣掉</span>' + sel('sell', [['normal', '白色'], ['magic', '白色＋藍色'], ['rare', '白色＋藍色＋黃色']]) +
+      '<span>喝生命藥水</span>' + sel('hpPct', [[30, '生命低於 30%'], [45, '生命低於 45%'], [60, '生命低於 60%']]) +
+      '<span>補藥水到</span>' + sel('potHp', [[5, '生命 5 瓶'], [10, '生命 10 瓶'], [20, '生命 20 瓶']]) +
+      '</div>' +
+      chk('clear', '清完整層才離開（不勾：看到出口就走）') + chk('points', '自動配技能點和能力點') + chk('equip', '自動換上更好的裝備') +
+      '<div class="sellrow"><button data-autogo>' + (A.on ? '停止自動練功（A）' : '開始自動練功（A）') + '</button></div>';
+  };
+})(window.Sango);
