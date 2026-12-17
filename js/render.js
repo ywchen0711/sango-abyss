@@ -59,29 +59,18 @@
     var x1 = Math.min(L.w - 1, Math.ceil((W - ox) / T)), y1 = Math.min(L.h - 1, Math.ceil((H - oy) / T));
     var px = Math.max(1, Math.round(T / 16));
     var view = 9;
-    // ---- 地面與牆 ----
+    // ---- 地面與牆 (預先烘焙好的地圖) ----
+    var bake = S.bakeLevel(L);
+    g.drawImage(bake, x0 * 16, y0 * 16, (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 16, sx(x0), sy(y0), (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
+    // 沒探索過的地方是黑的；視野外的稍微暗一點
     for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
       var i = y * L.w + x;
-      if (!L.seen[i]) continue;
-      var X = Math.floor(sx(x)), Y = Math.floor(sy(y)), sz = Math.ceil(T);
-      var hv = hash(x, y);
-      if (L.tiles[i] === 1) {
-        g.fillStyle = th.wallTop; g.fillRect(X, Y, sz, sz);
-        if (y + 1 < L.h && L.tiles[i + L.w] !== 1) { g.fillStyle = th.wall; g.fillRect(X, Y + Math.floor(sz * 0.55), sz, Math.ceil(sz * 0.45)); }
-        // 牆面紋理：幾塊深色石塊 + 一點亮色，跟暗掉的地面分得出來
-        g.fillStyle = 'rgba(0,0,0,0.35)';
-        g.fillRect(X + Math.floor(hv * 8) * px, Y + px * 2, px * 4, px * 3);
-        g.fillRect(X + Math.floor(hv * 53 % 8) * px, Y + px * 8, px * 5, px * 2);
-        g.fillStyle = th.deco; g.globalAlpha = 0.5;
-        g.fillRect(X + Math.floor(hv * 31 % 12) * px + px, Y + Math.floor(hv * 17 % 6) * px + px, px, px);
-        g.globalAlpha = 1;
-      } else {
-        g.fillStyle = hv < 0.5 ? th.floor : th.floor2; g.fillRect(X, Y, sz, sz);
-        if (hv > 0.82) { g.fillStyle = th.deco; g.fillRect(X + Math.floor(hv * 10) * px, Y + Math.floor(hv * 97 % 10) * px, px * 2, px); }
-      }
+      var X = Math.floor(sx(x)), Y = Math.floor(sy(y)), sz = Math.floor(sx(x + 1)) - X, szh = Math.floor(sy(y + 1)) - Y;
+      if (!L.seen[i]) { g.fillStyle = '#000'; g.fillRect(X, Y, sz, szh); continue; }
       if (!L.town) {
         var dx = x + 0.5 - me.x, dy = y + 0.5 - me.y, dd = dx * dx + dy * dy;
-        if (dd > view * view) { g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(X, Y, sz, sz); }
+        if (dd > view * view) { g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(X, Y, sz, szh); }
+        else if (dd > (view - 2) * (view - 2)) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(X, Y, sz, szh); }
       }
     }
     function visible(o) { return L.town || L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]; }
