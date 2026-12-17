@@ -73,7 +73,7 @@ button:hover { background: var(--btn-hover); }
 
 /* ---- 面板 ---- */
 .panel { position: absolute; top: 40px; right: 10px; width: min(560px, 96vw); max-height: calc(100% - 160px); overflow: auto; background: rgba(18,18,26,0.96); border: 3px solid #000; outline: 2px solid #5a4a2a; padding: 12px 14px; font-size: 14px; }
-.panel-skills { width: min(860px, 96vw); }
+.panel-skills { width: min(760px, 96vw); }
 .panel h2 { margin: 0 0 8px; color: var(--gold); font-size: 20px; }
 .panel h2 small { color: var(--fg); font-size: 14px; font-weight: normal; }
 .panel h3 { margin: 10px 0 6px; color: #f0d080; }
@@ -119,3 +119,15 @@ table.stats td:first-child { color: var(--muted); }
 .tt-h { color: #f0d080; margin-top: 4px; }
 .tt-next { color: #b0b0c0; }
 #tip hr { border: 0; border-top: 1px solid #444; }
+.tree-wrap { display: flex; gap: 10px; }
+.tree-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; width: 250px; flex: none; align-content: start; }
+.tree-list button { position: relative; text-align: left; padding: 3px 6px; font-size: 13px; background: #1e1e28; }
+.tree-list button small { display: block; font-size: 10px; color: var(--muted); }
+.tree-list button em { position: absolute; right: 5px; top: 3px; font-style: normal; color: #80ff80; font-size: 12px; }
+.tree-list button.sel { border-color: #f0d080; background: #2e2a20; }
+.tree-list button.used { color: #f0e0b0; }
+.tree-list button.can::after { content: '＋'; position: absolute; right: 5px; bottom: 2px; font-size: 10px; color: #80ff80; }
+.tree-wrap .tree { flex: 1; }
+.tree-wrap .tree h3 { text-align: left; margin-top: 0; }
+.tree-wrap .tree h3 small { color: var(--muted); font-weight: normal; }
+.skill .sdesc { display: block; font-size: 11px; color: #b0b0c0; margin-top: 2px; }

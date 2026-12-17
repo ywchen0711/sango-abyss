@@ -24,15 +24,18 @@ ok(await page.$eval('#game', e => !e.hidden), 'game screen shown');
 await shot('02-town');
 // 學技能
 await page.keyboard.press('k'); await wait(200);
-await page.click('[data-skill="elementalist.fireBolt"]'); await wait(100);
-ok(await page.evaluate(() => Sango.G.hero.skills['elementalist.fireBolt'] === 1 && Sango.G.hero.bar[0] === 'elementalist.fireBolt'), 'learn skill and auto-bind to bar');
+ok(await page.$$eval('[data-tree]', l => l.length) === 20, '20 trees listed');
+await page.click('[data-skill="elementalist.0.0"]'); await wait(100);
+ok(await page.evaluate(() => Sango.G.hero.skills['elementalist.0.0'] === 1 && Sango.G.hero.bar[0] === 'elementalist.0.0'), 'learn skill and auto-bind to bar');
+await page.click('[data-tree="4"]'); await wait(100);
+ok(await page.$$eval('.tree [data-skill]', l => l.length) === 5, 'tree shows 5 skills');
 await shot('03-skills');
 await page.keyboard.press('Escape');
 // 傳送到第 1 層
 await page.evaluate(() => Sango.G.goFloor(1, 0)); await wait(300);
 ok(await page.evaluate(() => Sango.G.L.floor === 1 && !Sango.G.L.town), 'entered floor 1');
 // 讓角色變強一點，打一陣子
-await page.evaluate(() => { const G = Sango.G; G.hero.lvl = 8; G.hero.skillPts = 0; G.hero.skills['elementalist.fireBolt'] = 6; G.hero.skills['elementalist.iceBolt'] = 1; G.hero.skills['elementalist.frostNova'] = 3; G.hero.bar[1] = 'elementalist.frostNova'; G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp; });
+await page.evaluate(() => { const G = Sango.G; G.hero.lvl = 8; G.hero.skillPts = 0; G.hero.skills['elementalist.0.0'] = 6; G.hero.skills['elementalist.2.0'] = 1; G.hero.skills['elementalist.2.1'] = 3; G.hero.bar[1] = 'elementalist.2.1'; G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp; });
 // 自動：找最近的怪，滑鼠移過去按 1
 const box = await page.$eval('#view', e => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height }; });
 let kills0 = await page.evaluate(() => Sango.G.kills || 0);

@@ -1,12 +1,13 @@
 // 無頭測試：資料完整、地圖可走、每個職業用機器人打幾層。node tools/sim.js [floors] [seconds-per-floor]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 global.window = {};
-for (const f of ['data.js', 'items.js', 'world.js', 'game.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
+for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
 const S = window.Sango, G = S.G;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 ok(S.CLASS_KEYS.length === 10, '10 classes');
-ok(S.CLASS_KEYS.every(c => S.CLASS_SKILLS[c].length === 20), 'every class has 20 skills: ' + S.CLASS_KEYS.map(c => S.CLASS_SKILLS[c].length).join(','));
-ok(S.CLASS_KEYS.every(c => [0, 1, 2].every(t => S.CLASS_SKILLS[c].some(id => S.SKILLS[id].tree === t && S.SKILLS[id].req === 1))), 'each tree has a level-1 skill');
+ok(S.CLASS_KEYS.every(c => S.CLASSES[c].trees.length === 20 && S.CLASS_SKILLS[c].length === 100), 'every class has 20 trees / 100 skills: ' + S.CLASS_KEYS.map(c => S.CLASS_SKILLS[c].length).join(','));
+ok(S.CLASS_KEYS.every(c => S.CLASSES[c].trees.map((x, i) => i).every(t => S.CLASS_SKILLS[c].some(id => S.SKILLS[id].tree === t && S.SKILLS[id].req === 1))), 'each tree has a level-1 skill');
+const tn = []; S.CLASS_KEYS.forEach(c => { const seen = {}; S.CLASSES[c].trees.forEach(n => { if (seen[n]) tn.push(c + n); seen[n] = 1; }); }); ok(!tn.length, 'tree names unique ' + tn);
 const names = {}; let dup = []; S.CLASS_KEYS.forEach(c => S.CLASS_SKILLS[c].forEach(id => { const n = S.SKILLS[id].name; if (names[c + n]) dup.push(n); names[c + n] = 1; }));
 ok(!dup.length, 'skill names unique within class ' + dup);
 ok(Object.values(S.SKILLS).every(sk => sk.type !== 'summon' || S.MINIONS[sk.minion]), 'summons exist');

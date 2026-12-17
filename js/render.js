@@ -22,6 +22,10 @@
       var g = f.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
       c = f;
     }
+    // 找出最下面一列有顏色的像素，讓腳踩在影子上
+    var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, foot = c.height;
+    outer: for (var yy = c.height - 1; yy >= 0; yy--) for (var xx = 0; xx < c.width; xx++) if (d[(yy * c.width + xx) * 4 + 3] > 0) { foot = yy + 1; break outer; }
+    c.foot = foot / c.height;
     return (cache[key] = c);
   }
   S.spriteImg = spriteImg;
@@ -166,16 +170,46 @@
       }
       var alpha = e.dead ? Math.max(0, e.deathT / 0.6) : 1;
       g.globalAlpha = alpha;
-      g.fillStyle = 'rgba(0,0,0,0.35)';
-      g.beginPath(); g.ellipse(X, Y + T * 0.32 * sc, T * 0.32 * sc, T * 0.1 * sc, 0, 0, 6.283); g.fill();
-      var frame = (e.atkAnim > 0 || Math.floor(e.anim * 1.5) % 2 === 0) ? 0 : 1;
+      var GY = Y + T * 0.3 * sc;   // 地面 (腳的位置)
+      g.fillStyle = 'rgba(0,0,0,0.38)';
+      g.beginPath(); g.ellipse(X, GY, T * 0.3 * sc, T * 0.09 * sc, 0, 0, 6.283); g.fill();
+      var walking = !e.dead && (Math.abs(e.x - (e.lx == null ? e.x : e.lx)) + Math.abs(e.y - (e.ly == null ? e.y : e.ly)) > 0.0005 || (e.walkT || 0) > 0);
+      if (Math.abs(e.x - (e.lx == null ? e.x : e.lx)) + Math.abs(e.y - (e.ly == null ? e.y : e.ly)) > 0.0005) e.walkT = 0.12; else e.walkT = Math.max(0, (e.walkT || 0) - 0.016);
+      e.lx = e.x; e.ly = e.y;
+      var frame = (e.atkAnim > 0 || !walking || Math.floor(e.anim * 1.5) % 2 === 0) ? 0 : 1;
       var pal = e === me ? S.mergePal(S.SIDE_PALETTES[0], S.CLASSES[G.hero.cls].pal) : e.side === 0 && e.kind === 'minion' && !e.pal ? null : e.pal;
       var sprite = e === me ? S.CLASSES[G.hero.cls].sprite : e.sprite;
       var tint = e.flash > 0 ? '#ff9090' : e.has('chill') ? null : null;
       var img = spriteImg(sprite, pal, frame, e.facing < 0, tint);
-      var lunge = e.atkAnim > 0 ? e.facing * px * 2 : 0;
-      var size = T * sc;
-      g.drawImage(img, X - size / 2 + lunge, Y - size * 0.8, size, size);
+      // 攻擊動作：蓄力往後 → 往前撲；遠程往後震；施法舉高
+      if (e.atkAnim > 0) { if (!e.atkMax || e.atkAnim > e.atkMax) e.atkMax = e.atkAnim; } else e.atkMax = 0;
+      var p = e.atkMax ? 1 - e.atkAnim / e.atkMax : 1, size = T * sc, dx = 0, dy = 0, kind = e.atkKind || 'melee';
+      if (e.atkAnim > 0) {
+        if (kind === 'melee') { dx = p < 0.35 ? -p / 0.35 * 1.5 : (1 - (p - 0.35) / 0.65) * 4; dy = p < 0.35 ? -p / 0.35 : 0; }
+        else if (kind === 'ranged') { dx = p < 0.3 ? 0 : -(1 - (p - 0.3) / 0.7) * 2; }
+        else { dy = -Math.sin(p * Math.PI) * 2.5; }
+        dx *= e.facing * px * sc; dy *= px * sc;
+      } else if (walking && frame === 1) dy = -px * sc;      // 走路的小跳步
+      var foot = img.foot || 1;
+      g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy, size, size);
+      // 近戰：武器揮砍的弧線
+      if (e.atkAnim > 0 && kind === 'melee' && p > 0.3) {
+        var q = (p - 0.3) / 0.7, cx = X + e.facing * size * 0.25, cy = GY - size * 0.45, r = size * 0.55;
+        var a0 = -1.3, a1 = -1.3 + 2.3 * Math.min(1, q * 1.6);
+        g.globalAlpha = alpha * (1 - q * q) * 0.9;
+        g.strokeStyle = e.side === 0 ? '#e8d8b0' : '#d89080'; g.lineWidth = px * 2.5 * Math.min(1.5, sc);
+        g.beginPath();
+        if (e.facing >= 0) g.arc(cx, cy, r, a0, a1); else g.arc(cx, cy, r, Math.PI - a1, Math.PI - a0);
+        g.stroke(); g.globalAlpha = alpha;
+      }
+      // 施法：手上的元素光點
+      if (e.atkAnim > 0 && kind === 'cast') {
+        g.fillStyle = e.castColor || '#a080ff';
+        for (var k = 0; k < 4; k++) {
+          var ang = p * 6 + k * 1.57, rr = size * (0.2 + 0.15 * p);
+          g.fillRect(X + e.facing * size * 0.25 + Math.cos(ang) * rr - px, GY - size * 0.75 + Math.sin(ang) * rr * 0.6 - px, px * 2, px * 2);
+        }
+      }
       if (e.has('chill')) { g.fillStyle = 'rgba(120,200,255,0.35)'; g.fillRect(X - size * 0.3, Y - size * 0.6, size * 0.6, size * 0.75); }
       if (e.has('poison')) { g.fillStyle = '#80e040'; g.fillRect(X + size * 0.3, Y - size * 0.7, px * 2, px * 2); }
       if (e.has('stun')) { g.fillStyle = '#f8e060'; g.fillRect(X - px * 3, Y - size * 0.95, px * 2, px * 2); g.fillRect(X + px, Y - size * 0.9, px * 2, px * 2); }

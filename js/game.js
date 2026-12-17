@@ -14,6 +14,7 @@
   S.dist = dist;
 
   // ======================= 數值曲線 =======================
+  S.SKILL_PER_LVL = 2;
   S.xpNeed = function (lvl) { return Math.round(80 * Math.pow(lvl, 2.4)); };
   S.monHp = function (L) { return 11 * (1 + 0.32 * L) * Math.pow(1.03, L); };
   S.monDmg = function (L) { return (1.6 + 1.0 * L) * Math.pow(1.022, L); };
@@ -23,7 +24,7 @@
   // ======================= 英雄 =======================
   S.newHero = function (cls, name) {
     var C = S.CLASSES[cls];
-    var h = { cls: cls, name: name || C.name, lvl: 1, xp: 0, attr: [0, 0, 0, 0], statPts: 0, skillPts: 1, skills: {},
+    var h = { cls: cls, name: name || C.name, lvl: 1, xp: 0, attr: [0, 0, 0, 0], statPts: 0, skillPts: 2, skills: {},
               bar: [null, null, null, null, null, null, null, null], inv: [], equip: {}, stash: [], gold: 80,
               pots: { hp: 4, mp: 4 }, wp: [1, 0, 0], diff: 0, aura: null, best: 0, v: 1 };
     var w = S.makeItem(1, 'normal', { slot: 'weapon', kind: C.weapon });
@@ -422,12 +423,12 @@
     while (h.xp >= S.xpNeed(h.lvl) && h.lvl < 99) {
       h.xp -= S.xpNeed(h.lvl);
       h.lvl++;
-      h.statPts += 5; h.skillPts += 1;
+      h.statPts += 5; h.skillPts += S.SKILL_PER_LVL;
       G.refresh();
       G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
       sound('levelup');
       S.fx({ kind: 'ring', x: G.me.x, y: G.me.y, r: 2.5, color: '#f8e060', dur: 0.8 });
-      G.msg('升到 ' + h.lvl + ' 級！獲得 5 能力點、1 技能點', '#f8e060');
+      G.msg('升到 ' + h.lvl + ' 級！獲得 5 能力點、' + S.SKILL_PER_LVL + ' 技能點', '#f8e060');
     }
   };
 
@@ -528,7 +529,7 @@
     var crit = st.crit + (sk.crit || 0);
     switch (sk.type) {
       case 'melee': {
-        me.busy = 1 / st.aps; me.atkAnim = 0.2;
+        me.busy = 1 / st.aps; me.atkAnim = 0.25; me.atkKind = 'melee';
         var tg = target, hits = sk.hits || 1;
         for (var i = 0; i < hits; i++) {
           var victims = sk.aoe ? enemiesOf(0).filter(function (e) { return dist(e, tg) <= sk.aoe; }) : [tg];
@@ -540,13 +541,13 @@
         break;
       }
       case 'spin': {
-        me.busy = 1 / st.aps * 1.2; me.atkAnim = 0.3;
+        me.busy = 1 / st.aps * 1.2; me.atkAnim = 0.3; me.atkKind = 'melee';
         for (var s2 = 0; s2 < (sk.hits || 1); s2++) nova(me, sk.radius, function () { return weaponPacket(sk, lv); }, { crit: crit, stun: sk.stun, melee: 1 }, '#f0f0d0');
         sound('skillPhys', me);
         break;
       }
       case 'shot': {
-        me.busy = 1 / st.aps; me.atkAnim = 0.15;
+        me.busy = 1 / st.aps; me.atkAnim = 0.2; me.atkKind = 'ranged';
         var cnt = (sk.count || 1) + (sk.per ? Math.floor((lv - 1) / sk.per) : 0);
         var volley = sk.volley || 1, el = sk.elem ? Object.keys(sk.elem)[0] : 'phys';
         for (var vi = 0; vi < volley; vi++) {
@@ -671,7 +672,11 @@
         break;
       }
     }
-    if (sk.type !== 'melee' && sk.type !== 'shot' && sk.type !== 'spin') me.atkAnim = 0.15;
+    if (sk.type !== 'melee' && sk.type !== 'shot' && sk.type !== 'spin') {
+      me.atkAnim = 0.3; me.atkKind = sk.type === 'dash' ? 'melee' : 'cast';
+      var ce = sk.elem && typeof sk.elem === 'string' ? sk.elem : sk.shot ? sk.shot.elem : sk.storm ? sk.storm.elem : null;
+      me.castColor = ce ? S.ELEM_COLOR[ce] : sk.type === 'heal' ? '#80f080' : sk.type === 'curse' ? '#c060ff' : sk.type === 'summon' ? '#a0a0c0' : '#f0d070';
+    }
     return true;
   };
 
@@ -679,7 +684,7 @@
   S.attack = function (target, tx, ty) {
     var me = G.me, st = G.st;
     if (me.busy > 0 || me.dead) return false;
-    me.busy = 1 / st.aps; me.atkAnim = 0.15;
+    me.busy = 1 / st.aps; me.atkAnim = st.ranged ? 0.2 : 0.25; me.atkKind = st.ranged ? 'ranged' : 'melee';
     var dx = (target ? target.x : tx) - me.x; if (Math.abs(dx) > 0.05) me.facing = dx > 0 ? 1 : -1;
     if (st.ranged) {
       shoot(me, target ? target.x : tx, target ? target.y : ty, { speed: 14, kind: 'arrow', pierce: Math.random() * 100 < st.pierce,
@@ -771,9 +776,10 @@
           b.storm.cd = b.storm.sk.storm.rate;
           var tg = nearestEnemy(e, 0, b.storm.sk.storm.radius);
           if (tg) {
-            S.fx({ kind: 'line', x: tg.x, y: tg.y - 6, x2: tg.x, y2: tg.y, color: '#fff060', dur: 0.2, bolt: 1 });
-            S.hit(e, tg, spellPacket(b.storm.sk, b.storm.lv, b.storm.sk.storm.base, 'light'), {});
-            sound('tac_thunder', tg);
+            var se = b.storm.sk.storm.elem || 'light';
+            S.fx({ kind: 'line', x: tg.x, y: tg.y - 6, x2: tg.x, y2: tg.y, color: S.ELEM_COLOR[se], dur: 0.2, bolt: 1 });
+            S.hit(e, tg, spellPacket(b.storm.sk, b.storm.lv, b.storm.sk.storm.base, se), {});
+            sound(se === 'light' ? 'tac_thunder' : 'magic', tg);
           }
         }
       }
@@ -871,9 +877,10 @@
         }
         if (e.cd <= 0) {
           e.cd = e.atkRate * rnd(0.8, 1.2) * (e.boss ? 0.6 : 1);
-          e.atkAnim = 0.2;
+          e.atkAnim = 0.3;
           e.facing = tgt.x > e.x ? 1 : -1;
           var caster = e.ai === 'caster';
+          e.atkKind = caster ? 'cast' : 'ranged'; e.castColor = S.ELEM_COLOR[e.elem || 'magic'];
           shoot(e, tgt.x, tgt.y, { count: e.multi || e.boss ? 3 : 1, spread: 0.25, speed: caster ? 7 : 11, kind: caster ? 'bolt' : 'arrow',
                                    color: S.ELEM_COLOR[e.elem || 'phys'], packetFn: function () { var p = pk(caster ? 1.1 : 0.9); return p; },
                                    o: { ranged: !caster }, explode: e.boss && caster ? 1.5 : 0 });
@@ -886,7 +893,7 @@
       if (dReal <= reach) {
         if (e.cd <= 0) {
           e.cd = e.atkRate * rnd(0.85, 1.15);
-          e.atkAnim = 0.2;
+          e.atkAnim = 0.25; e.atkKind = 'melee';
           e.facing = tgt.x > e.x ? 1 : -1;
           S.hit(e, tgt, pk(1), { melee: 1, stun: e.boss && Math.random() < 0.2 ? 0.6 : 0 });
           sound('hit', e);
@@ -927,7 +934,8 @@
       if (ranged ? fd < 7 && L.los(e.x, e.y, foe.x, foe.y) : fd <= 1.2 + (foe.scale - 1) * 0.5) {
         if (e.cd <= 0) {
           e.cd = e.atkRate * rnd(0.85, 1.15);
-          e.atkAnim = 0.2; e.facing = foe.x > e.x ? 1 : -1;
+          e.atkAnim = 0.25; e.facing = foe.x > e.x ? 1 : -1;
+          e.atkKind = ranged ? (e.ai === 'caster' ? 'cast' : 'ranged') : 'melee'; e.castColor = S.ELEM_COLOR[e.elem || 'magic'];
           if (ranged) shoot(e, foe.x, foe.y, { speed: 10, kind: e.ai === 'caster' ? 'bolt' : 'arrow', color: S.ELEM_COLOR[e.elem || 'phys'], packetFn: pk, o: {} });
           else { S.hit(e, foe, pk(), { melee: 1, leech: e.leech ? 30 : 0 }); }
         }

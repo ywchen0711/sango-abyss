@@ -48,7 +48,7 @@
     S.CLASS_KEYS.forEach(function (k) {
       var C = S.CLASSES[k];
       h += '<button class="cls" data-cls="' + k + '"><img src="' + iconURL(C.sprite, heroPal(k), 64) + '"><b>' + C.name + '</b><small>' + C.desc +
-           '</small><span>' + C.trees.join('・') + '</span></button>';
+           '</small><span>' + C.trees.slice(0, 6).join('・') + '…共 20 棵技能樹</span></button>';
     });
     h += '</div><label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>';
     var p = $('picker'); p.hidden = false; p.innerHTML = h; p.dataset.slot = slot;
@@ -69,7 +69,7 @@
 
   // ======================= 開始 / 地圖切換 =======================
   function startGame(slot, hero) {
-    G.slot = slot; G.hero = hero;
+    G.slot = slot; G.hero = hero; G.tree = 0;
     fixHero(hero);
     $('title').hidden = true; $('game').hidden = false;
     G.me = new S.Ent({ kind: 'hero', side: 0, x: 0, y: 0, hp: 1, maxHp: 1, mp: 1, maxMp: 1, scale: 1, lvl: hero.lvl });
@@ -84,6 +84,13 @@
     renderAll();
   }
   function fixHero(h) {
+    // 技能樹改版：不存在的技能退回技能點；技能點補到「每級 2 點」
+    var spent = 0;
+    Object.keys(h.skills || {}).forEach(function (id) { if (!S.SKILLS[id]) delete h.skills[id]; else spent += h.skills[id]; });
+    var should = 2 + (h.lvl - 1) * S.SKILL_PER_LVL;
+    if (spent + h.skillPts < should) h.skillPts = should - spent;
+    h.bar = (h.bar || []).map(function (id) { return id && S.SKILLS[id] && h.skills[id] ? id : null; });
+    if (h.aura && !S.SKILLS[h.aura]) h.aura = null;
     h.bar = h.bar || [null, null, null, null, null, null, null, null];
     h.pots = h.pots || { hp: 0, mp: 0 };
     h.wp = h.wp || [1, 0, 0];
@@ -419,21 +426,29 @@
     return html;
   }
 
+  function treePoints(h, ti) { var n = 0; S.CLASS_SKILLS[h.cls].forEach(function (id) { if (S.SKILLS[id].tree === ti) n += h.skills[id] || 0; }); return n; }
   function skillPanel(h) {
-    var C = S.CLASSES[h.cls];
-    var html = '<h2>技能　<small>剩餘技能點：' + h.skillPts + '</small></h2><p class="hint">左鍵學技能；滑鼠指著技能按 1–8 設定快捷鍵（光環、召喚、增益也一樣）。被動技能自動生效。同一棵樹每投 1 點，該樹其他技能傷害 +3%。</p><div class="trees">';
+    var C = S.CLASSES[h.cls], sel = G.tree || 0;
+    var html = '<h2>技能　<small>剩餘技能點：' + h.skillPts + '（每升一級 +' + S.SKILL_PER_LVL + '）</small></h2>' +
+               '<p class="hint">左邊選技能樹（20 棵），右邊左鍵學技能；滑鼠指著技能按 1–8 設定快捷鍵。同一棵樹要依序學；同一棵樹每投 1 點，該樹其他技能傷害 +3%。被動技能自動生效。</p>';
+    html += '<div class="tree-wrap"><div class="tree-list">';
     C.trees.forEach(function (tn, ti) {
-      html += '<div class="tree"><h3>' + tn + '</h3>';
-      S.CLASS_SKILLS[h.cls].filter(function (id) { return S.SKILLS[id].tree === ti; }).sort(function (a, b) { return S.SKILLS[a].req - S.SKILLS[b].req; }).forEach(function (id) {
-        var sk = S.SKILLS[id], pts = h.skills[id] || 0, lv = S.slvl(h, id), can = S.canLearn(h, id);
-        var bar = h.bar.indexOf(id);
-        html += '<button class="skill t-' + sk.type + (pts ? ' learned' : '') + (can ? ' can' : '') + (h.lvl < sk.req ? ' locked' : '') + (h.aura === id ? ' on' : '') + '" data-skill="' + id + '">' +
-                '<b>' + sk.name + '</b><small>' + typeName(sk) + '　需求 ' + sk.req + ' 級</small><em>' + (pts ? lv : '') + '</em>' + (bar >= 0 ? '<kbd>' + (bar + 1) + '</kbd>' : '') + '</button>';
-      });
-      html += '</div>';
+      var pts = treePoints(h, ti), can = S.CLASS_SKILLS[h.cls].some(function (id) { return S.SKILLS[id].tree === ti && S.canLearn(h, id); });
+      html += '<button data-tree="' + ti + '" class="' + (ti === sel ? 'sel' : '') + (pts ? ' used' : '') + (can && h.skillPts ? ' can' : '') + '">' + tn + (pts ? '<em>' + pts + '</em>' : '') + '<small>' + KIND[C.treeKind[ti]] + '</small></button>';
     });
-    return html + '</div>';
+    html += '</div><div class="tree"><h3>' + C.trees[sel] + '　<small>' + KIND[C.treeKind[sel]] + '</small></h3>';
+    S.CLASS_SKILLS[h.cls].filter(function (id) { return S.SKILLS[id].tree === sel; }).forEach(function (id) {
+      var sk = S.SKILLS[id], pts = h.skills[id] || 0, lv = S.slvl(h, id), can = S.canLearn(h, id);
+      var bar = h.bar.indexOf(id);
+      html += '<button class="skill t-' + sk.type + (pts ? ' learned' : '') + (can ? ' can' : '') + (h.lvl < sk.req || (sk.pre && !h.skills[sk.pre]) ? ' locked' : '') + (h.aura === id ? ' on' : '') + '" data-skill="' + id + '">' +
+              '<b>' + sk.name + '</b><small>' + typeName(sk) + '　需求 ' + sk.req + ' 級</small><em>' + (pts ? lv : '') + '</em>' + (bar >= 0 ? '<kbd>' + (bar + 1) + '</kbd>' : '') +
+              '<span class="sdesc">' + S.skillDesc(id, Math.max(1, lv)).slice(0, 2).join('，') + '</span></button>';
+    });
+    return html + '</div></div>';
   }
+  var KIND = { melee: '近戰', heavy: '重擊', blade: '連擊', elemMelee: '元素武技', bow: '射擊', bow2: '連射', elemBow: '元素射擊', spell: '法術', spell2: '大法術',
+               summon: '召喚', army: '統御', curse: '詛咒', aura: '光環', aura2: '光環', cry: '戰吼', holy: '治療', trap: '機關', guard: '防禦', move: '身法',
+               poison: '毒', beast: '化形', crit: '致命', mind: '心法', shadow: '影' };
   function typeName(sk) {
     return { melee: '近戰', shot: '射擊', spin: '範圍攻擊', bolt: '法術', nova: '新星', area: '範圍法術', buff: '增益', aura: '光環', summon: '召喚',
              passive: '被動', dash: '位移', trap: '機關', curse: '詛咒', heal: '治療' }[sk.type];
@@ -565,10 +580,11 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-close],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
+    var t = ev.target.closest('[data-close],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
+    if (d.tree != null) { G.tree = +d.tree; renderPanel(); return; }
     if (d.attr != null) { var n = ev.shiftKey ? Math.min(5, h.statPts) : 1; h.attr[+d.attr] += n; h.statPts -= n; G.refresh(); }
     else if (d.inv != null) equip(+d.inv);
     else if (d.uneq) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.inv.push(h.equip[d.uneq]); h.equip[d.uneq] = null; S.sound('equip'); G.refresh(); } }
