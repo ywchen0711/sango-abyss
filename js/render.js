@@ -43,6 +43,41 @@
     return { x: (sx * Rd.dpr - Rd.cw / 2) / T + Rd.camX, y: (sy * Rd.dpr - Rd.ch / 2) / T + Rd.camY };
   };
 
+  // 畫一個地圖物件 (傳送點、出口、寶箱、神殿、NPC…)；lab 為 null 時不畫名稱
+  function drawObj(g, o, X, Y, T, px, lab) {
+    var label = lab || function () {};
+    function icon(key, pal, w, h, dy) { g.drawImage(S.objIcon(key, pal), X - T * w / 2, Y - T * h * (dy || 0.6), T * w, T * h); }
+    if (o.kind === 'waypoint') {
+      icon('waypoint', { m: '#6a6a74', M: '#9a9aa4', d: '#404048', g: '#3a70d0', G: '#90c0ff' }, 1.6, 1.6, 0.55);
+      label(g, '傳送點', X, Y - T * 0.6, '#a0c8ff');
+    } else if (o.kind === 'exit') {
+      icon('exit', { m: '#5a4a3a', M: '#8a7058', d: '#2a2018' }, 1.1, 1.1, 0.5);
+      label(g, '往下一層', X, Y - T * 0.7, '#f0d080');
+    } else if (o.kind === 'portal') {
+      g.fillStyle = '#14204a'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.38, T * 0.62, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#2a50b0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.32, T * 0.56, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#5a88e0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.2, T * 0.42, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#90b8f0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.08, T * 0.26, 0, 0, 6.283); g.fill();
+      label(g, o.town ? '回到營地' : '傳送門（第 ' + o.floor + ' 層）', X, Y - T, '#a0c8ff');
+    } else if (o.kind === 'chest') {
+      var cp = o.rare ? { w: '#7a2a20', W: '#a04030', d: '#d8a838' } : { w: '#7a5030', W: '#a07040', d: '#5a5a60' };
+      icon(o.open ? 'chestOpen' : 'chest', cp, 1, 1, 0.65);
+    } else if (o.kind === 'shrine') {
+      var sh = S.SHRINES[o.shrine], sc2 = o.used ? '#505058' : sh.color;
+      icon('shrine', { m: '#7a7a84', M: '#a8a8b0', d: '#4a4a52', g: sc2, G: o.used ? '#606068' : sc2 }, 1, 1.3, 0.85);
+      if (!o.used) label(g, sh.name, X, Y - T * 1.1, sh.color);
+    } else if (o.kind === 'npc') {
+      if (o.chest) {
+        g.drawImage(S.objIcon('stash', { d: '#c09030' }), X - T * 0.65, Y - T * 0.75, T * 1.3, T * 1.3);
+      } else {
+        var img = spriteImg(o.sprite, o.pal, 0, false);
+        g.drawImage(img, X - T / 2, Y - T * 0.85, T, T);
+      }
+      label(g, o.name, X, Y - T, '#f0e0a0');
+    }
+  }
+  S.drawObj = drawObj;
+
   Rd.draw = function (canvas) {
     var g = canvas.getContext('2d'), L = G.L, me = G.me;
     if (!L || !me) return;
@@ -93,41 +128,7 @@
     // ---- 物件 ----
     L.objs.forEach(function (o) {
       if (!visible(o)) return;
-      var X = sx(o.x), Y = sy(o.y);
-      if (o.kind === 'waypoint') {
-        g.fillStyle = '#304060'; g.fillRect(X - T * 0.6, Y - T * 0.35, T * 1.2, T * 0.7);
-        g.fillStyle = '#60a0ff'; g.fillRect(X - T * 0.45, Y - T * 0.2, T * 0.9, T * 0.4);
-        g.fillStyle = '#c0e0ff'; g.fillRect(X - px, Y - px, px * 2, px * 2);
-        label(g, '傳送點', X, Y - T * 0.6, '#a0c8ff');
-      } else if (o.kind === 'exit') {
-        g.fillStyle = '#100808'; g.fillRect(X - T * 0.5, Y - T * 0.5, T, T);
-        g.fillStyle = '#806040';
-        for (var s = 0; s < 4; s++) g.fillRect(X - T * 0.5 + s * px * 2, Y - T * 0.5 + s * T / 4, T - s * px * 4, px * 2);
-        label(g, '往下一層', X, Y - T * 0.7, '#f0d080');
-      } else if (o.kind === 'portal') {
-        g.fillStyle = '#2040a0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.35, T * 0.6, 0, 0, 6.283); g.fill();
-        g.fillStyle = '#80b0ff'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.2, T * 0.45, 0, 0, 6.283); g.fill();
-        label(g, o.town ? '回到營地' : '傳送門（第 ' + o.floor + ' 層）', X, Y - T, '#a0c8ff');
-      } else if (o.kind === 'chest') {
-        g.fillStyle = o.open ? '#504030' : o.rare ? '#c08020' : '#8a5a24';
-        g.fillRect(X - T * 0.35, Y - T * 0.25, T * 0.7, T * 0.45);
-        g.fillStyle = o.open ? '#302010' : '#f8d838'; g.fillRect(X - px, Y - T * 0.1, px * 2, px * 2);
-        g.fillStyle = '#301808'; g.fillRect(X - T * 0.35, Y - T * 0.05, T * 0.7, px);
-      } else if (o.kind === 'shrine') {
-        var sh = S.SHRINES[o.shrine];
-        g.fillStyle = '#707078'; g.fillRect(X - T * 0.2, Y - T * 0.7, T * 0.4, T * 0.9);
-        g.fillStyle = o.used ? '#404048' : sh.color; g.fillRect(X - T * 0.28, Y - T * 0.85, T * 0.56, T * 0.25);
-        if (!o.used) label(g, sh.name, X, Y - T * 1.1, sh.color);
-      } else if (o.kind === 'npc') {
-        if (o.chest) {
-          g.fillStyle = '#6a4020'; g.fillRect(X - T * 0.5, Y - T * 0.4, T, T * 0.7);
-          g.fillStyle = '#d0a040'; g.fillRect(X - T * 0.5, Y - T * 0.15, T, px * 2);
-        } else {
-          var img = spriteImg(o.sprite, o.pal, 0, false);
-          g.drawImage(img, X - T / 2, Y - T * 0.85, T, T);
-        }
-        label(g, o.name, X, Y - T, '#f0e0a0');
-      }
+      drawObj(g, o, sx(o.x), sy(o.y), T, px, label);
     });
 
     // ---- 地上的物品 (名稱標籤，可點) ----
@@ -136,13 +137,13 @@
       if (!visible(it)) return;
       var X = sx(it.x), Y = sy(it.y);
       if (it.gold) {
-        g.fillStyle = '#f8d838'; g.fillRect(X - px * 2, Y - px, px * 4, px * 3);
+        g.drawImage(S.itemIconCanvas({ gold: 1 }), X - T * 0.3, Y - T * 0.35, T * 0.6, T * 0.6);
         Rd.labels.push(label(g, it.gold + ' 金', X, Y - T * 0.35, '#f8d838', it));
         return;
       }
       var col = S.itemColor(it.it);
-      g.fillStyle = '#000'; g.fillRect(X - px * 3, Y - px * 3, px * 6, px * 6);
-      g.fillStyle = it.it.q === 'normal' && !it.it.potion ? '#8a7a60' : col; g.fillRect(X - px * 2, Y - px * 2, px * 4, px * 4);
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(X, Y + px * 3, px * 5, px * 1.5, 0, 0, 6.283); g.fill();
+      g.drawImage(S.itemIconCanvas(it.it), X - T * 0.4, Y - T * 0.45, T * 0.8, T * 0.8);
       Rd.labels.push(label(g, S.itemName(it.it), X, Y - T * 0.4, col, it));
     });
 

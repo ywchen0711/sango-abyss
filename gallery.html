@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>霸王之路・魔域 — 美術圖鑑</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { --bg: #14141a; --panel: #1e1e28; --line: #34343e; --text: #e8e0d0; --muted: #9a94a0; --gold: #f0d080; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+    header { position: sticky; top: 0; z-index: 5; background: #101016ee; border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    header h1 { font-size: 20px; margin: 0 12px 0 0; color: var(--gold); }
+    header a { color: var(--muted); font-size: 13px; margin-left: auto; }
+    nav button { background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 6px 12px; font: inherit; cursor: pointer; }
+    nav button.on { border-color: var(--gold); color: var(--gold); background: #2a2618; }
+    main { padding: 16px; max-width: 1400px; margin: 0 auto; }
+    h2 { color: var(--gold); font-size: 18px; margin: 22px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+    h2 small, h3 small { color: var(--muted); font-weight: normal; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .grid.wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    .grid.cls { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); }
+    .card > div { min-width: 0; flex: 1; }
+    .card { background: var(--panel); border: 1px solid var(--line); padding: 10px; display: flex; gap: 10px; align-items: flex-start; }
+    .card canvas { image-rendering: pixelated; flex: none; background: #262632; border: 1px solid #30303a; }
+    .card b { display: block; font-size: 15px; }
+    .card .t { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .card .d { font-size: 12px; margin-top: 4px; line-height: 1.5; }
+    .tag { display: inline-block; font-size: 11px; padding: 0 5px; border: 1px solid #555; margin: 2px 3px 0 0; color: #c8c0b0; }
+    .boss { border-color: #806020; background: #241e14; }
+    .tiers { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tiers div { text-align: center; font-size: 12px; width: 70px; }
+    .tiers canvas { display: block; margin: 0 auto 2px; image-rendering: pixelated; background: #262632; border: 1px solid #30303a; }
+    table { border-collapse: collapse; font-size: 13px; width: 100%; }
+    td, th { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: normal; }
+    .tt { background: #0c0c10; border: 1px solid #444; padding: 8px; font-size: 13px; line-height: 1.5; min-width: 200px; }
+    .tt .tt-name { font-weight: bold; }
+    .region canvas { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--line); display: block; }
+    .region { background: var(--panel); border: 1px solid var(--line); padding: 8px; }
+    .region b { color: var(--gold); }
+    .note { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>霸王之路・魔域　美術圖鑑</h1>
+    <nav id="tabs"></nav>
+    <a href="./">← 回到遊戲</a>
+  </header>
+  <main id="main"></main>
+
+  <script src="js/data.js?v=6"></script>
+  <script src="js/trees.js?v=6"></script>
+  <script src="js/sprites.js?v=6"></script>
+  <script src="js/items.js?v=6"></script>
+  <script src="js/icons.js?v=6"></script>
+  <script src="js/world.js?v=6"></script>
+  <script src="js/game.js?v=6"></script>
+  <script src="js/render.js?v=6"></script>
+  <script src="js/tiles.js?v=6"></script>
+  <script src="js/gallery.js?v=6"></script>
+</body>
+</html>

@@ -414,7 +414,7 @@
   function itemCell(it, attrs) {
     var name = S.itemName(it);
     return '<div class="cell q-' + (it.potion ? 'pot' : it.q) + (G.hero.lvl < (it.req || 0) ? ' low' : '') + '" ' + attrs + ' style="border-color:' + S.itemColor(it) + '">' +
-           '<i>' + (it.potion ? '藥' : it.dmg ? (it.ranged ? '弓' : '兵') : S.SLOTS[it.slot][0]) + '</i><span>' + esc(name) + '</span></div>';
+           '<img class="icon" src="' + S.itemIconURL(it) + '"><span>' + esc(name) + '</span></div>';
   }
   function invPanel(h) {
     var html = '<h2>裝備與背包　<small>金幣 ' + h.gold + '</small></h2><div class="equip">';
@@ -574,7 +574,7 @@
     return html;
   }
   function helpPanel() {
-    return '<h2>操作說明</h2><table class="stats">' + [
+    return '<h2>操作說明　<small><a class="gal-link" href="gallery.html" target="_blank">🖼 美術圖鑑</a></small></h2><table class="stats">' + [
       ['左鍵', '移動 / 攻擊 / 撿東西 / 跟物件互動（按住可連續攻擊）'], ['Shift + 左鍵', '原地攻擊'],
       ['1–8', '在滑鼠位置施放快捷列的技能'], ['右鍵', '施放最近用過的快捷技能'], ['Q / E', '喝生命 / 法力藥水'],
       ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['A', '自動練功 開／關'], ['O', '自動練功設定'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']

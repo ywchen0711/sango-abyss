@@ -137,3 +137,5 @@ table.stats td:first-child { color: var(--muted); }
 .auto-grid select { background: #1e1e28; color: #e8e0d0; border: 1px solid #555; padding: 3px; font: inherit; }
 .panel-auto .chk { display: block; margin: 4px 0; }
 .panel-auto .on { color: #80ff80; }
+.cell img.icon { width: 28px; height: 28px; image-rendering: pixelated; }
+.gal-link { display: inline-block; color: #f0d080; border: 1px solid #806020; padding: 4px 12px; margin: 0 0 10px; text-decoration: none; font-size: 14px; }

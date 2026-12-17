@@ -43,7 +43,7 @@ for (let i = 0; i < 160; i++) {
   const tgt = await page.evaluate(() => {
     const G = Sango.G, me = G.me, R = Sango.Render;
     let best = null, bd = 9; G.L.ents.forEach(e => { if (e.kind === 'mon' && !e.dead) { const d = Sango.dist(e, me); if (d < bd && G.L.los(me.x, me.y, e.x, e.y)) { bd = d; best = e; } } });
-    if (me.hp < me.maxHp * 0.5) { me.hp = me.maxHp; }
+    if (me.hp < me.maxHp * 0.5) { me.hp = me.maxHp; } me.mp = me.maxMp;
     if (!best) { if (!me.path) { const ex = G.L.objs.find(o => o.kind === 'exit') || G.L.objs[0]; me.path = Sango.findPath(G.L, me.x, me.y, ex.x, ex.y); } return null; }
     const T = R.T / R.dpr; return { x: (best.x - R.camX) * T + R.cw / R.dpr / 2, y: (best.y - R.camY) * T + R.ch / R.dpr / 2 };
   });
