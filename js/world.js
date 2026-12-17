@@ -1,6 +1,7 @@
 /*
  * 地圖：城鎮、洞窟 (細胞自動機)、房間 (隨機房間 + 走廊)；放怪物、寶箱、神龕、出口、傳送點
- * tiles: 0 地面  1 牆
+ * tiles: 0 地面  1 牆  2 峭壁 (擋路、不擋視線)  3 高大物件 (樹、石柱…)  5 石階
+ * 野外：每個地區 3 個相連的區域拼成一張大地圖 (S.makeOutdoor)，有高低台地、峭壁與石階
  */
 (function (S) {
   'use strict';
@@ -21,13 +22,21 @@
   Level.prototype.solid = function (x, y) {
     x = Math.floor(x); y = Math.floor(y);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return true;
+    var t = this.tiles[y * this.w + x];
+    return t !== 0 && t !== 5;
+  };
+  // 擋視線 / 擋投射物：只有牆
+  Level.prototype.opaque = function (x, y) {
+    x = Math.floor(x); y = Math.floor(y);
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return true;
     return this.tiles[y * this.w + x] === 1;
   };
+  Level.prototype.walk = function (i) { var t = this.tiles[i]; return t === 0 || t === 5; };
   Level.prototype.set = function (x, y, v) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.tiles[y * this.w + x] = v; };
   // 兩點之間是否看得到 (牆會擋)
   Level.prototype.los = function (x0, y0, x1, y1) {
     var dx = x1 - x0, dy = y1 - y0, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 2);
-    for (var i = 1; i < n; i++) if (this.solid(x0 + dx * i / n, y0 + dy * i / n)) return false;
+    for (var i = 1; i < n; i++) if (this.opaque(x0 + dx * i / n, y0 + dy * i / n)) return false;
     return true;
   };
   // 從某格出發的步數 (BFS)
@@ -40,7 +49,7 @@
         var nx = x + [1, -1, 0, 0][k], ny = y + [0, 0, 1, -1][k];
         if (nx < 0 || ny < 0 || nx >= w || ny >= this.h) continue;
         var j = ny * w + nx;
-        if (d[j] >= 0 || this.tiles[j] === 1) continue;
+        if (d[j] >= 0 || !this.walk(j)) continue;
         d[j] = d[i] + 1; q.push(j);
       }
     }
@@ -49,11 +58,11 @@
   S.Level = Level;
 
   // ---- 洞窟 ----
-  function genCave(L, rnd) {
+  function genCave(L, rnd, fill) {
     var w = L.w, h = L.h, t = new Uint8Array(w * h);
     for (var i = 0; i < w * h; i++) {
       var x = i % w, y = (i / w) | 0;
-      t[i] = (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) ? 1 : rnd() < 0.44 ? 1 : 0;
+      t[i] = (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) ? 1 : rnd() < (fill || 0.44) ? 1 : 0;
     }
     for (var it = 0; it < 5; it++) {
       var n = new Uint8Array(w * h);
@@ -71,9 +80,9 @@
   }
 
   // ---- 房間 + 走廊 ----
-  function genRooms(L, rnd) {
+  function genRooms(L, rnd, maxRooms) {
     var rooms = [], tries = 0;
-    while (rooms.length < 22 && tries++ < 400) {
+    while (rooms.length < (maxRooms || 22) && tries++ < 400) {
       var rw = 5 + Math.floor(rnd() * 9), rh = 4 + Math.floor(rnd() * 7);
       var rx = 2 + Math.floor(rnd() * (L.w - rw - 4)), ry = 2 + Math.floor(rnd() * (L.h - rh - 4));
       if (rooms.some(function (r) { return rx < r.x + r.w + 2 && rx + rw + 2 > r.x && ry < r.y + r.h + 2 && ry + rh + 2 > r.y; })) continue;
@@ -99,7 +108,7 @@
   function keepLargest(L) {
     var seen = new Int32Array(L.w * L.h).fill(-1), best = -1, bestN = 0, id = 0;
     for (var i = 0; i < L.w * L.h; i++) {
-      if (L.tiles[i] || seen[i] >= 0) continue;
+      if (!L.walk(i) || seen[i] >= 0) continue;
       var q = [i], n = 0; seen[i] = id;
       for (var qi = 0; qi < q.length; qi++) {
         var c = q[qi], x = c % L.w, y = (c / L.w) | 0; n++;
@@ -107,13 +116,13 @@
           var nx = x + d[0], ny = y + d[1];
           if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) return;
           var j = ny * L.w + nx;
-          if (!L.tiles[j] && seen[j] < 0) { seen[j] = id; q.push(j); }
+          if (L.walk(j) && seen[j] < 0) { seen[j] = id; q.push(j); }
         });
       }
       if (n > bestN) { bestN = n; best = id; }
       id++;
     }
-    for (var k = 0; k < L.w * L.h; k++) if (!L.tiles[k] && seen[k] !== best) L.tiles[k] = 1;
+    for (var k = 0; k < L.w * L.h; k++) if (L.walk(k) && seen[k] !== best) L.tiles[k] = 1;
   }
 
   function floorTiles(L) { var out = []; for (var i = 0; i < L.w * L.h; i++) if (!L.tiles[i]) out.push(i); return out; }
@@ -148,6 +157,13 @@
     var L = new Level(boss ? 70 : 96, boss ? 56 : 72);
     if (theme.kind === 'rooms') genRooms(L, rnd); else genCave(L, rnd);
     keepLargest(L);
+    L.hgt = new Uint8Array(L.w * L.h);
+    var AA = S.AREAS[floor];
+    if (AA && AA.kind === 'dun') {          // 地下城第一層也有高台
+      if (L.rooms) L.rooms.forEach(function (r) { if (rnd() < 0.35) for (var yy = r.y; yy < r.y + r.h; yy++) for (var xx = r.x; xx < r.x + r.w; xx++) L.hgt[yy * L.w + xx] = 1; });
+      else noiseHeights(L, floor * 17 + diff, null, 2);
+      cliffs(L, rnd); keepLargest(L);
+    }
     L.floor = floor; L.diff = diff; L.theme = theme; L.themeIdx = themeIdx; L.bossFloor = boss;
     L.mlvl = floor + S.DIFFS[diff].mlvl;
     var cells = floorTiles(L);
@@ -161,11 +177,15 @@
     var d = L.dist(start.x, start.y), far = 0, fx = start.x, fy = start.y;
     for (var i = 0; i < d.length; i++) if (d[i] > far && openAround(L, i % L.w, (i / L.w) | 0, 1)) { far = d[i]; fx = i % L.w; fy = (i / L.w) | 0; }
     L.start = start;
-    L.objs.push({ kind: 'waypoint', x: start.x + 0.5, y: start.y + 0.5 });
+    var A = S.AREAS[floor], dun = A && A.kind !== 'out';
+    if (!dun || A.wp) L.objs.push({ kind: 'waypoint', x: start.x + 0.5, y: start.y + 0.5, floor: floor });
+    if (dun) L.objs.push({ kind: 'up', x: start.x + 0.5, y: start.y - 0.5 + (L.solid(start.x, start.y - 1) ? 1.6 : 0), to: floor - 1 });
     L.start = { x: start.x + 1, y: start.y };
     if (boss) L.bossAt = { x: fx, y: fy };
-    else L.objs.push({ kind: 'exit', x: fx + 0.5, y: fy + 0.5 });
+    else L.objs.push({ kind: 'exit', x: fx + 0.5, y: fy + 0.5, to: floor + 1 });
     L.dmap = d;
+    if (A) L.areaName = A.name;
+    if (!boss) addProps(L, rnd, 0.008, [start]);
 
     // 寶箱、神龕
     function freeSpot(minD) {
@@ -197,6 +217,288 @@
     if (boss) L.spawns.push({ x: fx, y: fy, boss: true, n: 1 });
     L.rnd = rnd;
     return L;
+  };
+
+  // ======================= 高低差 =======================
+  function h3(x, y, k) { var h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  function vnoise(x, y, s, k) {
+    var gx = Math.floor(x / s), gy = Math.floor(y / s), fx = x / s - gx, fy = y / s - gy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = h3(gx, gy, k), b = h3(gx + 1, gy, k), c = h3(gx, gy + 1, k), d = h3(gx + 1, gy + 1, k);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+  // L.hgt 已填好高度 (0–2)：比旁邊高的邊緣變成峭壁，再在峭壁上開石階讓所有地方連通
+  function cliffs(L, rnd) {
+    var W = L.w, H = L.h, T = L.tiles, hg = L.hgt, mark = [];
+    for (var i = 0; i < W * H; i++) {
+      if (T[i] !== 0) continue;
+      var x = i % W, y = (i / W) | 0;
+      var nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
+      for (var k = 0; k < 4; k++) { var j = nb[k]; if (j >= 0 && T[j] === 0 && hg[j] < hg[i]) { mark.push(i); break; } }
+    }
+    mark.forEach(function (i) { T[i] = 2; });
+    // 朝南的峭壁做成兩格高 (下面那格是岩壁的下半部)
+    L.faceLow = new Uint8Array(W * H);
+    mark.forEach(function (i) {
+      var j = i + W;
+      if (j < W * H - W && T[j] === 0 && hg[j] < hg[i] && T[j + W] !== 1) { T[j] = 2; L.faceLow[j] = 1; }
+    });
+    // 連通元件
+    var comp = new Int32Array(W * H).fill(-1), nc = 0;
+    for (i = 0; i < W * H; i++) {
+      if (!L.walk(i) || comp[i] >= 0) continue;
+      var q = [i]; comp[i] = nc;
+      for (var qi = 0; qi < q.length; qi++) {
+        var c = q[qi], cx = c % W;
+        [cx > 0 ? c - 1 : -1, cx < W - 1 ? c + 1 : -1, c - W, c + W].forEach(function (j) { if (j >= 0 && j < W * H && L.walk(j) && comp[j] < 0) { comp[j] = nc; q.push(j); } });
+      }
+      nc++;
+    }
+    var par = []; for (i = 0; i < nc; i++) par.push(i);
+    function find(a) { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }
+    // 候選石階：上下 (或左右) 兩邊是不同的區塊
+    var cand = [];
+    for (i = 0; i < W * H; i++) {
+      if (T[i] !== 2) continue;
+      x = i % W; y = (i / W) | 0;
+      if (L.faceLow[i]) continue;
+      var dbl = y < H - 2 && L.faceLow[i + W];
+      var below = dbl ? i + 2 * W : i + W;
+      if (y > 0 && below < W * H && comp[i - W] >= 0 && comp[below] >= 0 && comp[i - W] !== comp[below]) cand.push([i, comp[i - W], comp[below], 1, dbl]);
+      else if (x > 0 && x < W - 1 && comp[i - 1] >= 0 && comp[i + 1] >= 0 && comp[i - 1] !== comp[i + 1]) cand.push([i, comp[i - 1], comp[i + 1], 0]);
+    }
+    for (i = cand.length - 1; i > 0; i--) { var r = Math.floor(rnd() * (i + 1)), tmp = cand[i]; cand[i] = cand[r]; cand[r] = tmp; }
+    L.stairs = [];
+    cand.forEach(function (cd) {
+      var a = find(cd[1]), b = find(cd[2]), extra = a === b && rnd() < 0.04 && L.stairs.length < 60;
+      if (a === b && !extra) return;
+      if (!extra) par[a] = b;
+      var i0 = cd[0];
+      if (T[i0] !== 2) return;
+      T[i0] = 5; L.stairs.push(i0);
+      if (cd[4]) { T[i0 + W] = 5; L.stairs.push(i0 + W); }
+      // 石階做成兩格寬
+      var side = cd[3] ? [i0 - 1, i0 + 1] : [i0 - W, i0 + W];
+      for (var s2 = 0; s2 < 2; s2++) {
+        var j = side[s2], below2 = cd[4] ? j + 2 * W : j + W;
+        if (T[j] === 2 && !L.faceLow[j] && (cd[3] ? comp[j - W] >= 0 && below2 < W * H && comp[below2] >= 0 && (!cd[4] || T[j + W] === 2) : comp[j - 1] >= 0 && comp[j + 1] >= 0)) {
+          T[j] = 5; L.stairs.push(j); if (cd[4]) { T[j + W] = 5; L.stairs.push(j + W); } break;
+        }
+      }
+    });
+    // 還是分開的區塊：穿過峭壁挖一條石階路接到主要區域
+    for (var pass = 0; pass < 300; pass++) {
+      var lab = new Int32Array(W * H).fill(-1), sizes = [], n2 = 0;
+      for (i = 0; i < W * H; i++) {
+        if (!L.walk(i) || lab[i] >= 0) continue;
+        var q2 = [i]; lab[i] = n2;
+        for (var k2 = 0; k2 < q2.length; k2++) {
+          var c2 = q2[k2], x2 = c2 % W;
+          [x2 > 0 ? c2 - 1 : -1, x2 < W - 1 ? c2 + 1 : -1, c2 - W, c2 + W].forEach(function (j) { if (j >= 0 && j < W * H && L.walk(j) && lab[j] < 0) { lab[j] = n2; q2.push(j); } });
+        }
+        sizes.push(q2.length); n2++;
+      }
+      var main = sizes.indexOf(Math.max.apply(null, sizes)), small = -1;
+      for (i = 0; i < n2; i++) if (i !== main && sizes[i] >= 20) { small = i; break; }
+      if (small < 0) break;
+      var from = new Int32Array(W * H).fill(-2), q3 = [];
+      for (i = 0; i < W * H; i++) if (lab[i] === small) { from[i] = -1; q3.push(i); }
+      var hitT = -1;
+      for (var k3 = 0; k3 < q3.length && hitT < 0; k3++) {
+        var c3 = q3[k3], x3 = c3 % W;
+        [x3 > 0 ? c3 - 1 : -1, x3 < W - 1 ? c3 + 1 : -1, c3 - W, c3 + W].forEach(function (j) {
+          var jx = j % W, jy = (j / W) | 0;
+          if (hitT >= 0 || j < 0 || j >= W * H || from[j] !== -2 || T[j] === 3 || jx < 2 || jy < 2 || jx > W - 3 || jy > H - 3) return;
+          from[j] = c3;
+          if (lab[j] === main) hitT = j; else q3.push(j);
+        });
+      }
+      if (hitT < 0) break;
+      for (var p3 = from[hitT]; p3 >= 0 && lab[p3] !== small; p3 = from[p3]) {
+        if (T[p3] === 2) { T[p3] = 5; L.stairs.push(p3); }
+        else if (T[p3] === 1) { T[p3] = 0; [p3 + 1, p3 + W].forEach(function (q) { if (T[q] === 1 && q % W < W - 2 && q < W * (H - 2)) T[q] = 0; }); }
+      }
+    }
+    L.stairDir = {};
+    L.stairs.forEach(function (i) { L.stairDir[i] = (i >= W && i < W * H - W && (L.walk(i - W) || T[i - W] === 5) && (L.walk(i + W) || T[i + W] === 5)) ? 1 : 0; });
+  }
+  function noiseHeights(L, seed, mask, levels) {
+    for (var i = 0; i < L.w * L.h; i++) {
+      if (mask && !mask[i]) continue;
+      var x = i % L.w, y = (i / L.w) | 0, n = vnoise(x, y, 12, seed) * 0.75 + vnoise(x, y, 5, seed + 1) * 0.25;
+      L.hgt[i] = n < 0.5 ? 0 : (n < 0.68 || levels < 3) ? 1 : 2;
+    }
+  }
+
+  // 高大物件 (樹、石柱…)：放在四周都空曠的地面，不會擋住通路
+  var PROPS = { '荒野': ['oak', 'pine', 'oak'], '洞窟': ['stalag', 'column'], '古墓': ['pillar', 'statue', 'tomb'], '沙漠': ['spire', 'cactus', 'palm'], '冰原': ['snowpine', 'icespike', 'snowpine'], '煉獄': ['spike', 'bonepile', 'brazier'] };
+  function addProps(L, rnd, density, avoid) {
+    var kinds = PROPS[L.theme.name]; if (!kinds) return;
+    L.props = L.props || [];
+    for (var i = 0; i < L.w * L.h; i++) {
+      if (L.tiles[i] !== 0 || rnd() > density) continue;
+      var x = i % L.w, y = (i / L.w) | 0;
+      if (!openAround(L, x, y, 1)) continue;
+      var nearStair = false;
+      for (var dy = -2; dy <= 2 && !nearStair; dy++) for (var dx = -2; dx <= 2; dx++) if (L.tiles[i + dy * L.w + dx] === 5) { nearStair = true; break; }
+      if (nearStair) continue;
+      if (avoid.some(function (p) { return Math.abs(p.x - x) < 4 && Math.abs(p.y - y) < 4; })) continue;
+      if (L.objs.some(function (o) { return Math.abs(o.x - x) < 3 && Math.abs(o.y - y) < 3; })) continue;
+      L.tiles[i] = 3;
+      L.props.push({ x: x, y: y, kind: kinds[Math.floor(rnd() * kinds.length)], v: Math.floor(rnd() * 4) });
+    }
+    // 保險：走不到的地面 → 拿掉旁邊的物件；還是走不到就填成牆，怪物生成點也移掉
+    for (var pass = 0; pass < 3; pass++) {
+      var d = L.dist(L.start.x, L.start.y), cut = false;
+      for (i = 0; i < L.w * L.h; i++) {
+        if (!L.walk(i) || d[i] >= 0) continue;
+        [i - 1, i + 1, i - L.w, i + L.w].forEach(function (j) { if (L.tiles[j] === 3) { L.tiles[j] = 0; cut = true; L.props = L.props.filter(function (p) { return p.y * L.w + p.x !== j; }); } });
+      }
+      if (!cut) break;
+    }
+    d = L.dist(L.start.x, L.start.y);
+    for (i = 0; i < L.w * L.h; i++) if (L.walk(i) && d[i] < 0) L.tiles[i] = 1;
+    if (L.spawns) L.spawns = L.spawns.filter(function (s) { return d[Math.floor(s.y) * L.w + Math.floor(s.x)] >= 0; });
+  }
+
+  // ======================= 野外：一個地區 3 個相連區域 =======================
+  var ZW = 64, ZH = 50;
+  var LAYOUTS = [[[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]],
+    [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[0, 1], [0, 0], [1, 0]], [[0, 1], [1, 1], [1, 0]],
+    [[1, 0], [0, 0], [0, 1]], [[1, 1], [0, 1], [0, 0]], [[1, 0], [1, 1], [0, 1]], [[1, 1], [1, 0], [0, 0]]];
+  S.areaName = function (f) { return S.AREAS[f] ? S.AREAS[f].name : '第 ' + f + ' 層'; };
+  S.makeOutdoor = function (act, diff, seed) {
+    var rnd = RNG(seed || (act * 9973 + diff * 104729 + (Date.now() & 0xffff)));
+    var theme = S.THEMES[act], lay = LAYOUTS[Math.floor(rnd() * LAYOUTS.length)];
+    var cw = 1 + Math.max.apply(null, lay.map(function (c) { return c[0]; })), ch = 1 + Math.max.apply(null, lay.map(function (c) { return c[1]; }));
+    var L = new Level(cw * ZW, ch * ZH), W = L.w;
+    L.theme = theme; L.themeIdx = act; L.diff = diff; L.outdoor = true; L.act = act;
+    L.hgt = new Uint8Array(L.w * L.h); L.zoneId = new Uint8Array(L.w * L.h);
+    L.bakeSeed = act * 31 + diff * 7 + 5;
+    var base = act * S.FLOORS_PER_THEME;
+    // 各區域地形
+    lay.forEach(function (c, zi) {
+      var Z = new Level(ZW, ZH);
+      if (theme.kind === 'rooms') genRooms(Z, rnd, 14); else genCave(Z, rnd, 0.41);
+      keepLargest(Z);
+      var ox = c[0] * ZW, oy = c[1] * ZH;
+      for (var y = 0; y < ZH; y++) for (var x = 0; x < ZW; x++) {
+        var i = (oy + y) * W + ox + x;
+        L.tiles[i] = Z.tiles[y * ZW + x]; L.zoneId[i] = zi + 1;
+      }
+      // 房間型：有些房間墊高成高台
+      if (Z.rooms) Z.rooms.forEach(function (r) { if (rnd() < 0.35) for (var yy = r.y; yy < r.y + r.h; yy++) for (var xx = r.x; xx < r.x + r.w; xx++) L.hgt[(oy + yy) * W + ox + xx] = 1; });
+    });
+    if (theme.kind !== 'rooms') noiseHeights(L, L.bakeSeed, null, 3);
+    // 區域之間的通道
+    L.gates = {}; L.entry = {};
+    function dig(x, y) { if (x > 1 && y > 1 && x < L.w - 2 && y < L.h - 2) L.tiles[y * W + x] = 0; }
+    // 從 (px,py) 挖一條 3 格寬的路，接到第 z 區最近的地面
+    function connect(px, py, z) {
+      var best = null, bd = 1e9;
+      for (var i = 0; i < W * L.h; i++) {
+        if (L.tiles[i] !== 0 || L.zoneId[i] !== z) continue;
+        var dd = Math.abs(i % W - px) + Math.abs(((i / W) | 0) - py);
+        if (dd < bd && dd > 2) { bd = dd; best = i; }
+      }
+      if (best === null) return;
+      var tx = best % W, ty = (best / W) | 0, x = px, y = py, hf = rnd() < 0.5;
+      function d3(x, y) { for (var o = -1; o <= 1; o++) for (var o2 = -1; o2 <= 1; o2++) dig(x + o, y + o2); }
+      while (x !== tx || y !== ty) {
+        d3(x, y);
+        if ((hf && x !== tx) || y === ty) x += x < tx ? 1 : -1; else y += y < ty ? 1 : -1;
+      }
+      d3(tx, ty);
+    }
+    for (var zi = 0; zi < 2; zi++) {
+      var A = lay[zi], B = lay[zi + 1], horiz = A[1] === B[1];
+      var g, dir;
+      if (horiz) {
+        var bx = Math.max(A[0], B[0]) * ZW, gy = A[1] * ZH + Math.floor(ZH * (0.3 + rnd() * 0.4));
+        dir = B[0] > A[0] ? 1 : -1;
+        for (var k = -3; k <= 2; k++) for (var o = -1; o <= 1; o++) dig(bx + k, gy + o);
+        connect(bx - 4, gy, A[0] < B[0] ? zi + 1 : zi + 2); connect(bx + 3, gy, A[0] < B[0] ? zi + 2 : zi + 1);
+        g = { x: bx + dir * 4 + (dir < 0 ? -1 : 0) + 0.5, y: gy + 0.5 };
+      } else {
+        var by = Math.max(A[1], B[1]) * ZH, gx = A[0] * ZW + Math.floor(ZW * (0.3 + rnd() * 0.4));
+        dir = B[1] > A[1] ? 1 : -1;
+        for (k = -3; k <= 2; k++) for (o = -1; o <= 1; o++) dig(gx + o, by + k);
+        connect(gx, by - 4, A[1] < B[1] ? zi + 1 : zi + 2); connect(gx, by + 3, A[1] < B[1] ? zi + 2 : zi + 1);
+        g = { x: gx + 0.5, y: by + dir * 4 + (dir < 0 ? -1 : 0) + 0.5 };
+      }
+      L.gates[base + zi + 1] = g;          // 從第 zi+1 區往下一區的入口 (在下一區裡)
+      L.entry[base + zi + 2] = g;
+    }
+    // 通道附近同一個高度，避免出口一出來就是峭壁
+    Object.keys(L.gates).forEach(function (f) {
+      var g = L.gates[f];
+      for (var y = -6; y <= 6; y++) for (var x = -6; x <= 6; x++) { var i = (Math.floor(g.y) + y) * W + Math.floor(g.x) + x; if (i >= 0 && i < W * L.h) L.hgt[i] = 0; }
+    });
+    cliffs(L, rnd);
+    keepLargest(L);
+    var cells = floorTiles(L);
+    // 第 1 區的傳送點 (起點)
+    function zoneCells(z) { return cells.filter(function (c) { return L.zoneId[c] === z; }); }
+    function openSpot(list, far) {
+      for (var t = 0; t < 600; t++) {
+        var c = list[Math.floor(rnd() * list.length)], x = c % W, y = (c / W) | 0;
+        if (openAround(L, x, y, 2) && (!far || far(x, y))) return { x: x, y: y };
+      }
+      var c0 = list[0]; return { x: c0 % W, y: (c0 / W) | 0 };
+    }
+    var z1 = zoneCells(1), start = openSpot(z1, function (x, y) { var g = L.gates[base + 1]; return Math.hypot(x - g.x, y - g.y) > 25; });
+    L.start = { x: start.x + 1, y: start.y };
+    L.wps = {};
+    L.objs.push({ kind: 'waypoint', x: start.x + 0.5, y: start.y + 0.5, floor: base + 1 }); L.wps[base + 1] = { x: start.x + 1, y: start.y };
+    L.entry[base + 1] = { x: start.x + 1.5, y: start.y + 0.5 };
+    var d = L.dist(start.x, start.y);
+    // 第 3 區：傳送點 + 洞穴入口 (最遠的地方)
+    var z3 = zoneCells(3), g3 = L.gates[base + 2];
+    var wp3 = openSpot(z3, function (x, y) { return Math.hypot(x - g3.x, y - g3.y) > 8 && Math.hypot(x - g3.x, y - g3.y) < 22; });
+    L.objs.push({ kind: 'waypoint', x: wp3.x + 0.5, y: wp3.y + 0.5, floor: base + 3 }); L.wps[base + 3] = { x: wp3.x + 1, y: wp3.y };
+    var far = -1, cave = null;
+    if (!z3.length) z3 = zoneCells(2).length ? zoneCells(2) : z1;
+    z3.forEach(function (c) { if (d[c] > far && openAround(L, c % W, (c / W) | 0, 1)) { far = d[c]; cave = { x: c % W, y: (c / W) | 0 }; } });
+    L.objs.push({ kind: 'exit', cave: 1, x: cave.x + 0.5, y: cave.y + 0.5, to: base + 4 });
+    L.caveAt = { x: cave.x + 0.5, y: cave.y + 1.5 };
+    if (L.solid(L.caveAt.x, L.caveAt.y)) L.caveAt = { x: cave.x + 1.5, y: cave.y + 0.5 };
+    L.dmap = d;
+    // 區域名稱、怪物等級
+    L.zones = {}; [1, 2, 3].forEach(function (z) { L.zones[z] = base + z; });
+    L.floor = base + 1; L.mlvl = L.floor + S.DIFFS[diff].mlvl; L.areaName = S.AREAS[L.floor].name;
+    addProps(L, rnd, 0.022, [start, wp3, cave, L.gates[base + 1], L.gates[base + 2]]);
+    // 寶箱、神龕、怪物 (每區)
+    var SHR = Object.keys(S.SHRINES);
+    L.spawns = [];
+    [1, 2, 3].forEach(function (z) {
+      var zc = zoneCells(z), f = base + z;
+      function spot(minD) {
+        for (var t = 0; t < 200; t++) {
+          var c = zc[Math.floor(rnd() * zc.length)], x = c % W, y = (c / W) | 0;
+          if (d[c] < minD || L.tiles[c] !== 0 || !openAround(L, x, y, 1)) continue;
+          if (L.objs.some(function (o) { return Math.abs(o.x - x) < 4 && Math.abs(o.y - y) < 4; })) continue;
+          return { x: x, y: y };
+        }
+        return null;
+      }
+      var n = 3 + Math.floor(rnd() * 3), p, k;
+      for (k = 0; k < n; k++) { p = spot(8); if (p) L.objs.push({ kind: 'chest', x: p.x + 0.5, y: p.y + 0.5, rare: rnd() < 0.15 }); }
+      n = 1 + Math.floor(rnd() * 2);
+      for (k = 0; k < n; k++) { p = spot(8); if (p) L.objs.push({ kind: 'shrine', shrine: SHR[Math.floor(rnd() * SHR.length)], x: p.x + 0.5, y: p.y + 0.5 }); }
+      n = 15 + Math.floor(rnd() * 6);
+      for (k = 0; k < n; k++) {
+        p = spot(12); if (!p) continue;
+        var r = rnd(), elite = r < 0.08 ? 'unique' : r < 0.22 ? 'champion' : null;
+        L.spawns.push({ x: p.x, y: p.y, type: theme.mobs[Math.floor(rnd() * theme.mobs.length)], n: elite === 'champion' ? 3 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 4), elite: elite, mlvl: f + S.DIFFS[diff].mlvl });
+      }
+    });
+    L.rnd = rnd;
+    return L;
+  };
+  // 地區 f 的地圖：野外區域回傳整張野外地圖
+  S.makeArea = function (f, diff, seed) {
+    var A = S.AREAS[f];
+    return A.kind === 'out' ? S.makeOutdoor(A.act, diff, seed) : S.makeFloor(f, diff, seed);
   };
 
   // 神龕

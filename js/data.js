@@ -136,6 +136,23 @@ window.Abyss = window.Sango = window.Sango || {};
       boss: { name: '魔王 焚天', sprite: 'general', pal: { a: '#300808', b: '#ff3010', h: '#200000', H: '#100000' }, hp: 30, dmg: 3.0, ai: 'caster', elem: 'fire', scale: 1.8 } }
   ];
   S.FLOORS_PER_THEME = 5;
+  // 每個地區：3 個相連的野外區域 + 地下城 + 首領巢穴；傳送點在第 1、3 區與地下城
+  var AREA_NAMES = [
+    ['落日荒原', '寒風丘陵', '亂石坡', '狼穴', '黑風寨'],
+    ['幽暗峽谷', '鐘乳石廳', '地底湖畔', '深淵坑道', '熊王巢穴'],
+    ['荒涼墓園', '石像迴廊', '陪葬坑', '地宮', '屍皇墓室'],
+    ['黃沙古道', '枯骨荒漠', '綠洲遺跡', '流沙地窟', '象王殿'],
+    ['雪原', '冰封湖', '寒松林', '冰窟', '寒川冰宮'],
+    ['焦土', '熔岩河', '白骨祭壇', '煉獄深淵', '焚天王座']
+  ];
+  S.AREAS = {};
+  AREA_NAMES.forEach(function (names, act) {
+    names.forEach(function (n, k) {
+      var f = act * 5 + k + 1;
+      S.AREAS[f] = { f: f, act: act, k: k + 1, name: n, kind: k < 3 ? 'out' : k === 3 ? 'dun' : 'lair', wp: k === 0 || k === 2 || k === 3 };
+    });
+  });
+  S.WP_AREAS = Object.keys(S.AREAS).map(Number).filter(function (f) { return S.AREAS[f].wp; });
   S.MAX_FLOOR = S.THEMES.length * S.FLOORS_PER_THEME;   // 30 層
   S.DIFFS = [{ name: '普通', mlvl: 0, res: 0 }, { name: '噩夢', mlvl: 30, res: -30 }, { name: '地獄', mlvl: 60, res: -60 }];
 

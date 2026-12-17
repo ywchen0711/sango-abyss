@@ -139,3 +139,8 @@ table.stats td:first-child { color: var(--muted); }
 .panel-auto .on { color: #80ff80; }
 .cell img.icon { width: 28px; height: 28px; image-rendering: pixelated; }
 .gal-link { display: inline-block; color: #f0d080; border: 1px solid #806020; padding: 4px 12px; margin: 0 0 10px; text-decoration: none; font-size: 14px; }
+.wps { margin: 4px 0; align-items: center; }
+.wps b.act { width: 52px; color: var(--muted); font-size: 13px; }
+.wps button { width: 96px; }
+.wps button.dun { border-color: #6a5030; }
+.wps button[disabled] { opacity: 0.35; }

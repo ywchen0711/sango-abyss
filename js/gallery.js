@@ -153,7 +153,7 @@
         div.innerHTML = '<b>' + r[0] + '</b>' + (r[1] ? ' <small class="note">第 ' + r[1] + '–' + (r[1] + 4) + ' 層</small>' : '');
         gd.appendChild(div);
         setTimeout(function () {   // 一張一張烘焙，避免一次卡住
-          var L = r[1] ? S.makeFloor(r[1], 0, 1234 + n) : S.makeTown();
+          var L = r[1] ? S.makeArea(r[1], 0, 1234 + n) : S.makeTown();
           var bake = S.bakeLevel(L), w = 28, h = 16;
           var x0 = Math.max(0, Math.min(L.w - w, Math.round(L.start.x - w / 2))), y0 = Math.max(0, Math.min(L.h - h, Math.round(L.start.y - h / 2)));
           var c = cv(w * 32, h * 32), g = c.getContext('2d'); g.imageSmoothingEnabled = false;

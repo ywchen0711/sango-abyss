@@ -36,7 +36,7 @@
       h += '<div class="slot">';
       if (d) {
         h += '<img src="' + iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls)) + '"><div><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
-             S.DIFFS[d.diff].name + '・最深第 ' + d.wp[d.diff] + ' 層</div><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button>';
+             S.DIFFS[d.diff].name + '・最遠到 ' + areaName(d.wp[d.diff] || 1) + '</div><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button>';
       } else h += '<div class="empty">空的存檔欄</div><button data-new="' + i + '">建立角色</button>';
       h += '</div>';
     }
@@ -69,7 +69,7 @@
 
   // ======================= 開始 / 地圖切換 =======================
   function startGame(slot, hero) {
-    G.slot = slot; G.hero = hero; G.tree = 0; if (S.Auto.on) S.Auto.toggle(false);
+    G.slot = slot; G.hero = hero; G.tree = 0; G.world = {}; if (S.Auto.on) S.Auto.toggle(false);
     fixHero(hero);
     $('title').hidden = true; $('game').hidden = false;
     G.me = new S.Ent({ kind: 'hero', side: 0, x: 0, y: 0, hp: 1, maxHp: 1, mp: 1, maxMp: 1, scale: 1, lvl: hero.lvl });
@@ -95,7 +95,10 @@
     h.pots = h.pots || { hp: 0, mp: 0 };
     h.wp = h.wp || [1, 0, 0];
     h.stash = h.stash || [];
+    // 傳送點改版：舊存檔「到過第 N 層」→ 啟動 N 以內的所有傳送點
+    if (!h.wps) h.wps = h.wp.map(function (n) { return S.WP_AREAS.filter(function (f) { return f <= n; }).concat(n ? [1] : []).filter(function (f, i, a) { return a.indexOf(f) === i; }); });
   }
+  var areaName = S.areaName;
 
   function enter(L, x, y) {
     var me = G.me, old = G.L;
@@ -118,21 +121,65 @@
   }
   G.enter = enter;
 
-  function goFloor(floor, diff) {
+  // 這次遊戲產生過的地圖 (同一個地區來回走是同一張圖)；換到別的地區就丟掉舊的
+  G.world = {};
+  function areaLevel(f, diff, fresh) {
+    var A = S.AREAS[f], key = diff + ':' + A.act + ':' + (A.kind === 'out' ? 'out' : f);
+    Object.keys(G.world).forEach(function (k) { if (k.split(':')[1] !== String(A.act) || k.split(':')[0] !== String(diff)) delete G.world[k]; });
+    if (fresh || !G.world[key]) G.world[key] = S.makeArea(f, diff);
+    return G.world[key];
+  }
+  // at: 'wp' 傳送點 / 'entry' 區域入口 / 'cave' 洞穴入口 / 'exit' 地下城出口 / {x,y}
+  function goFloor(floor, diff, opts) {
     var h = G.hero;
+    opts = opts || {};
     if (diff == null) diff = h.diff;
     h.diff = diff;
-    var L = S.makeFloor(floor, diff);
+    var A = S.AREAS[floor], L = areaLevel(floor, diff, opts.fresh);
     G.dungeon = L;
     if (G.portal) G.portal = null;
-    h.wp[diff] = Math.max(h.wp[diff] || 0, floor);
-    h.best = Math.max(h.best || 0, floor + diff * S.MAX_FLOOR);
-    enter(L, L.start.x, L.start.y);
+    var pos = null, at = opts.at || 'wp';
+    if (typeof at === 'object') pos = at;
+    else if (L.outdoor) pos = at === 'cave' ? L.caveAt : (at === 'wp' && L.wps[floor]) || L.entry[floor];
+    else if (at === 'exit') { var ex = L.objs.filter(function (o) { return o.kind === 'exit'; })[0]; if (ex) pos = { x: ex.x - 1, y: ex.y }; }
+    pos = pos || L.start;
+    if (L.solid(pos.x, pos.y)) pos = L.start;
+    if (L.outdoor) setZone(L, floor, true);
+    enter(L, Math.floor(pos.x), Math.floor(pos.y));
+    reachArea(floor);
     G.refresh();
-    G.msg((diff ? S.DIFFS[diff].name + '・' : '') + '第 ' + floor + ' 層　' + L.theme.name + (L.bossFloor ? '（首領層）' : ''), '#f0e0a0');
+    if (!L.outdoor) G.msg((diff ? S.DIFFS[diff].name + '・' : '') + A.name + (L.bossFloor ? '（首領）' : ''), '#f0e0a0');
     G.save();
   }
   G.goFloor = goFloor;
+  var _update = G.update;
+  G.update = function (dt) { _update(dt); if (G.hero && G.L) trackZone(); };
+  function reachArea(f) {
+    var h = G.hero;
+    h.wp[h.diff] = Math.max(h.wp[h.diff] || 0, f);
+    h.best = Math.max(h.best || 0, f + h.diff * S.MAX_FLOOR);
+  }
+  // 野外：英雄走到哪一區，就換成那一區的名稱與怪物等級
+  function setZone(L, f, quiet) {
+    L.floor = f; L.mlvl = f + S.DIFFS[L.diff].mlvl; L.areaName = S.AREAS[f].name;
+    if (G.hero && !quiet) { reachArea(f); updateTopbar(); }
+    G.msg('進入 ' + (L.diff ? S.DIFFS[L.diff].name + '・' : '') + S.AREAS[f].name, '#f0e0a0');
+  }
+  function trackZone() {
+    var L = G.L, me = G.me;
+    if (!L || L.town || me.dead) return;
+    if (L.zoneId) {
+      var z = L.zoneId[Math.floor(me.y) * L.w + Math.floor(me.x)];
+      if (z && L.zones[z] !== L.floor) setZone(L, L.zones[z]);
+    }
+    // 靠近傳送點就啟動
+    L.objs.forEach(function (o) {
+      if (o.kind !== 'waypoint' || !o.floor || Math.abs(o.x - me.x) > 2.5 || Math.abs(o.y - me.y) > 2.5) return;
+      G.hero.wps = G.hero.wps || [[], [], []];
+      var list = G.hero.wps[G.hero.diff] = G.hero.wps[G.hero.diff] || [];
+      if (list.indexOf(o.floor) < 0) { list.push(o.floor); G.msg('啟動傳送點：' + areaName(o.floor), '#a0c8ff'); S.sound('shrine', me); G.save(); }
+    });
+  }
 
   G.onBossKilled = function (b) {
     var L = G.L, h = G.hero;
@@ -141,11 +188,12 @@
     if (L.floor >= S.MAX_FLOOR) {
       if (h.diff < S.DIFFS.length - 1) {
         h.wp[h.diff + 1] = Math.max(1, h.wp[h.diff + 1] || 0);
+        h.wps[h.diff + 1] = h.wps[h.diff + 1] || []; if (h.wps[h.diff + 1].indexOf(1) < 0) h.wps[h.diff + 1].push(1);
         G.msg('通關' + S.DIFFS[h.diff].name + '難度！傳送點可以選擇「' + S.DIFFS[h.diff + 1].name + '」難度了。', '#f8d040');
       } else G.msg('你通關了地獄難度，魔域已被平定！', '#f8d040');
       L.objs.push({ kind: 'portal', x: b.x, y: b.y, town: true });
     } else {
-      L.objs.push({ kind: 'exit', x: Math.floor(b.x) + 0.5, y: Math.floor(b.y) + 0.5 });
+      L.objs.push({ kind: 'exit', x: Math.floor(b.x) + 0.5, y: Math.floor(b.y) + 0.5, to: L.floor + 1, next: 1 });
     }
     G.save();
   };
@@ -184,7 +232,8 @@
   G.interact = function (o) {
     var h = G.hero, L = G.L, me = G.me;
     if (o.kind === 'waypoint') { open('wp'); return; }
-    if (o.kind === 'exit') { goFloor(L.floor + 1); return; }
+    if (o.kind === 'exit') { goFloor(o.to || L.floor + 1, null, { at: 'wp' }); return; }
+    if (o.kind === 'up') { goFloor(o.to, null, { at: S.AREAS[o.to].kind === 'out' ? 'cave' : 'exit' }); return; }
     if (o.kind === 'portal') {
       if (o.town) { G.portal = L.town ? null : { L: L, x: o.x, y: o.y }; if (!L.town) { G.portal = null; L.objs = L.objs.filter(function (p) { return p !== o; }); } enter(G.town, G.town.start.x, G.town.start.y); return; }
       var P = G.portal;
@@ -565,11 +614,18 @@
       if (!max) return;
       html += '<h3>' + d.name + '</h3><div class="wps">';
       if (!G.L.town) html += '<button data-wp="town" data-diff="' + di + '">營地</button>';
-      for (var f = 1; f <= max; f++) {
-        var t = S.THEMES[Math.min(S.THEMES.length - 1, Math.floor((f - 1) / S.FLOORS_PER_THEME))];
-        html += '<button data-wp="' + f + '" data-diff="' + di + '"' + (f % S.FLOORS_PER_THEME === 0 ? ' class="boss"' : '') + '>' + f + '<small>' + t.name + '</small></button>';
-      }
       html += '</div>';
+      var on = (h.wps || [])[di] || [];
+      S.THEMES.forEach(function (t, act) {
+        var list = S.WP_AREAS.filter(function (f) { return S.AREAS[f].act === act; });
+        if (!list.some(function (f) { return on.indexOf(f) >= 0; })) return;
+        html += '<div class="wps"><b class="act">' + t.name + '</b>';
+        list.forEach(function (f) {
+          var ok = on.indexOf(f) >= 0;
+          html += '<button ' + (ok ? 'data-wp="' + f + '" data-diff="' + di + '"' : 'disabled') + (S.AREAS[f].kind === 'dun' ? ' class="dun"' : '') + '>' + (ok ? S.AREAS[f].name : '？？？') + '<small>' + (S.AREAS[f].kind === 'dun' ? '地下城' : '野外') + '</small></button>';
+        });
+        html += '</div>';
+      });
     });
     return html;
   }
@@ -727,7 +783,7 @@
   };
   function updateTopbar() {
     var L = G.L, h = G.hero;
-    $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + '第 ' + L.floor + ' 層・' + L.theme.name + (L.bossFloor ? '（首領）' : '');
+    $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + L.theme.name + '・' + areaName(L.floor) + (L.bossFloor ? '（首領）' : '');
   }
   var hudT = 0;
   function updateHud() {

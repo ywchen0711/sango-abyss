@@ -35,7 +35,10 @@ await page.keyboard.press('Escape');
 await page.evaluate(() => Sango.G.goFloor(1, 0)); await wait(300);
 ok(await page.evaluate(() => Sango.G.L.floor === 1 && !Sango.G.L.town), 'entered floor 1');
 // 讓角色變強一點，打一陣子
-await page.evaluate(() => { const G = Sango.G; G.hero.lvl = 8; G.hero.skillPts = 0; G.hero.skills['elementalist.0.0'] = 6; G.hero.skills['elementalist.2.0'] = 1; G.hero.skills['elementalist.2.1'] = 3; G.hero.bar[1] = 'elementalist.2.1'; G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp; });
+await page.evaluate(() => { const G = Sango.G; G.hero.lvl = 8; G.hero.skillPts = 0; G.hero.skills['elementalist.0.0'] = 6; G.hero.skills['elementalist.2.0'] = 1; G.hero.skills['elementalist.2.1'] = 3; G.hero.bar[1] = 'elementalist.2.1'; G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
+  // 野外起點離怪物比較遠：直接站到最近的怪群旁邊
+  const sp = G.L.spawns.slice().sort((a, b) => Math.hypot(a.x - G.me.x, a.y - G.me.y) - Math.hypot(b.x - G.me.x, b.y - G.me.y))[0];
+  if (sp) for (const [dx, dy] of [[0, 4], [4, 0], [-4, 0], [0, -4], [0, 0]]) if (!G.L.solid(sp.x + dx, sp.y + dy)) { G.me.x = sp.x + dx + 0.5; G.me.y = sp.y + dy + 0.5; G.me.path = null; break; } });
 // 自動：找最近的怪，滑鼠移過去按 1
 const box = await page.$eval('#view', e => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height }; });
 let kills0 = await page.evaluate(() => Sango.G.kills || 0);
@@ -44,7 +47,7 @@ for (let i = 0; i < 160; i++) {
     const G = Sango.G, me = G.me, R = Sango.Render;
     let best = null, bd = 9; G.L.ents.forEach(e => { if (e.kind === 'mon' && !e.dead) { const d = Sango.dist(e, me); if (d < bd && G.L.los(me.x, me.y, e.x, e.y)) { bd = d; best = e; } } });
     if (me.hp < me.maxHp * 0.5) { me.hp = me.maxHp; } me.mp = me.maxMp;
-    if (!best) { if (!me.path) { const ex = G.L.objs.find(o => o.kind === 'exit') || G.L.objs[0]; me.path = Sango.findPath(G.L, me.x, me.y, ex.x, ex.y); } return null; }
+    if (!best) { if (!me.path) { let sp = null, sd = 1e9; (G.L.spawns || []).forEach(s => { const d = Math.hypot(s.x - me.x, s.y - me.y); if (d < sd) { sd = d; sp = s; } }); G.L.ents.forEach(e => { if (e.kind === 'mon' && !e.dead) { const d = Sango.dist(e, me); if (d < sd) { sd = d; sp = e; } } }); if (sp) me.path = Sango.findPath(G.L, me.x, me.y, sp.x, sp.y, 20000); } return null; }
     const T = R.T / R.dpr; return { x: (best.x - R.camX) * T + R.cw / R.dpr / 2, y: (best.y - R.camY) * T + R.ch / R.dpr / 2 };
   });
   if (tgt) { await page.mouse.move(tgt.x, tgt.y); await page.keyboard.press(i % 5 === 4 ? '2' : '1'); }
@@ -72,7 +75,7 @@ ok(await page.evaluate(() => Sango.G.L.town && Sango.G.L.objs.some(o => o.kind =
 await page.evaluate(() => { const G = Sango.G; G.interact(G.L.objs.find(o => o.npc === 'shop')); }); await wait(200);
 await shot('09-shop');
 await page.evaluate(() => { const G = Sango.G; G.interact(G.L.objs.find(o => o.kind === 'portal')); }); await wait(300);
-ok(await page.evaluate(() => Sango.G.L.floor === 1), 'portal back to floor 1');
+ok(await page.evaluate(() => !Sango.G.L.town && Sango.G.L === Sango.G.dungeon), 'portal back to the same map');
 // 每個職業都能建立並施放所有主動技能
 const res = await page.evaluate(() => {
   const S = Sango, G = S.G, out = [];

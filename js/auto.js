@@ -107,16 +107,16 @@
 
   // ---- 探索：最近的未探索地面 ----
   function frontier(L, me) {
-    var W = L.w, H = L.h, start = Math.floor(me.y) * W + Math.floor(me.x);
+    var W = L.w, H = L.h, start = Math.floor(me.y) * W + Math.floor(me.x), zone = L.zoneId ? L.zoneId[start] : 0;
     var vis = new Uint8Array(W * H), q = [start], head = 0; vis[start] = 1;
     while (head < q.length) {
       var i = q[head++];
-      if (!L.seen[i]) return { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 };
+      if (!L.seen[i] && (!zone || L.zoneId[i] === zone)) return { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 };
       var x = i % W, y = (i - x) / W;
       var nb = [i - 1, i + 1, i - W, i + W];
       for (var k = 0; k < 4; k++) {
         var j = nb[k];
-        if (j < 0 || j >= W * H || vis[j] || L.tiles[j] === 1) continue;
+        if (j < 0 || j >= W * H || vis[j] || !L.walk(j)) continue;
         if ((k === 0 && x === 0) || (k === 1 && x === W - 1)) continue;
         vis[j] = 1; q.push(j);
       }
@@ -134,6 +134,7 @@
   // ---- 戰鬥 ----
   function fight(L, me, h, foe) {
     var ids = h.bar.filter(Boolean), d = dist(me, foe);
+    if (d > 6.8) { if (!me.path || !me.path.length) go(foe.x, foe.y); return; }
     var atk = ids.filter(function (id) { var sk = S.SKILLS[id]; return ['melee', 'shot', 'bolt', 'nova', 'area', 'spin', 'trap', 'curse', 'dash'].indexOf(sk.type) >= 0 && !sk.blink; })
                  .sort(function (a, b) { return S.SKILLS[b].req - S.SKILLS[a].req || S.slvl(h, b) - S.slvl(h, a); });
     for (var i = 0; i < atk.length; i++) {
@@ -200,6 +201,7 @@
     }
 
     // ---- 地城 ----
+    if (A.lastFloor !== L.floor) A.floorT = 0;
     A.lastFloor = L.floor;
     A.floorT = (A.floorT || 0) + dt;
     A.potT = (A.potT || 0) - dt; A.mpT = (A.mpT || 0) - dt;
@@ -207,8 +209,15 @@
     if (me.mp < me.maxMp * 0.15 && h.pots.mp && A.mpT <= 0) { G.api.drink('mp'); A.mpT = 1.5; }
     if (me.busy > 0) return;
 
-    var foe = S.nearestEnemy(me, 0, 9);
+    A.clock = (A.clock || 0) + dt;
+    var foe = null, fd = 9;
+    L.ents.forEach(function (e) { if (e.dead || e.side === 0 || e.kind === 'trap' || e.autoNoReach > A.clock) return; var dd = dist(me, e); if (dd < fd) { fd = dd; foe = e; } });
     if (foe && !L.los(me.x, me.y, foe.x, foe.y)) foe = null;
+    // 打不到又走不過去 (峭壁上下) 的怪：先忽略幾秒
+    if (foe && dist(me, foe) > (G.st.ranged ? 6.5 : 1.4)) {
+      var pth = S.findPath(L, me.x, me.y, foe.x, foe.y, 4000);
+      if (!pth || pth.length > dist(me, foe) * 3 + 8) { foe.autoNoReach = A.clock + 4; foe = null; }
+    }
     // 需要回城：背包快滿、沒生命藥水 (而且有錢買)
     if (!foe) {
       var full = h.inv.length >= G.api.INV_MAX - 1;
@@ -216,6 +225,7 @@
       if (full || noPots) { goTown(full ? '背包滿了，回城' : '藥水用完，回城'); return; }
     }
     if (upkeep(L, me, h)) return;
+    A.foe = foe;
     if (foe) { A.state = '戰鬥中'; fight(L, me, h, foe); A.stuck = 0; return; }
     if (G.pending && G.pending.target && !G.pending.target.dead && dist(me, G.pending.target) < 12) return;
     if (G.pending && (G.pending.item || G.pending.obj)) {
@@ -244,18 +254,24 @@
     if (awake && go(awake.x, awake.y)) { A.state = '追擊'; return; }
 
     var exit = L.objs.filter(function (o) { return o.kind === 'exit'; })[0];
+    var AR = S.AREAS[L.floor], gate = L.outdoor && AR.k < 3 ? L.gates[L.floor] : null;
     var bossAlive = L.bossFloor && L.ents.some(function (e) { return e.boss && !e.dead; });
-    var target = c.clear || !exit ? frontier(L, me) : null;
+    var target = c.clear || !(exit || gate) ? frontier(L, me) : null;
     if (target && A.floorT < 300) { A.state = '探索'; if (!go(target.x, target.y)) L.seen[Math.floor(target.y) * L.w + Math.floor(target.x)] = 1; return; }
     if ((bossAlive || (L.bossFloor && !exit)) && L.bossAt) { A.state = '前往首領'; go(L.bossAt.x + 0.5, L.bossAt.y + 0.5); return; }
     // 這層清完了
+    if (c.mode === 'push' && L.floor < c.maxFloor && gate) {      // 野外：走到下一個區域
+      A.state = '前往' + S.AREAS[L.floor + 1].name;
+      if (!go(gate.x, gate.y)) { var gx = gate.x + (Math.random() - 0.5) * 4, gy = gate.y + (Math.random() - 0.5) * 4; go(gx, gy); }
+      return;
+    }
     if (c.mode === 'push' && L.floor < c.maxFloor && exit) {
-      A.state = '前往下一層'; G.pending = { obj: exit }; go(exit.x, exit.y);
+      A.state = '前往' + S.areaName(exit.to || L.floor + 1); G.pending = { obj: exit }; go(exit.x, exit.y);
       if (dist(me, exit) < 1.3) { G.pending = null; A.floorT = 0; G.interact(exit); }
       return;
     }
-    A.state = '重刷本層'; A.floorT = 0;
-    G.goFloor(L.floor);
+    A.state = '重刷本區'; A.floorT = 0;
+    G.goFloor(L.floor, null, { fresh: true, at: 'entry' });
   };
   function stuckCheck(dt, me) {
     var moved = Math.hypot(me.x - (A.sx || 0), me.y - (A.sy || 0));

@@ -24,7 +24,7 @@
   // ======================= 英雄 =======================
   S.newHero = function (cls, name) {
     var C = S.CLASSES[cls];
-    var h = { cls: cls, name: name || C.name, lvl: 1, xp: 0, attr: [0, 0, 0, 0], statPts: 0, skillPts: 2, skills: {},
+    var h = { cls: cls, name: name || C.name, lvl: 1, xp: 0, attr: [0, 0, 0, 0], statPts: 0, skillPts: 2, skills: {}, wps: [[], [], []],
               bar: [null, null, null, null, null, null, null, null], inv: [], equip: {}, stash: [], gold: 80,
               pots: { hp: 4, mp: 4 }, wp: [1, 0, 0], diff: 0, aura: null, best: 0, v: 1 };
     var w = S.makeItem(1, 'normal', { slot: 'weapon', kind: C.weapon });
@@ -141,7 +141,7 @@
 
   S.spawnMonster = function (L, type, x, y, opts) {
     opts = opts || {};
-    var M = opts.def || S.MONSTERS[type], lv = L.mlvl + (opts.lvBonus || 0);
+    var M = opts.def || S.MONSTERS[type], lv = (opts.mlvl || L.mlvl) + (opts.lvBonus || 0);
     var hp = S.monHp(lv) * M.hp, dmg = S.monDmg(lv) * M.dmg;
     var e = new Ent({ kind: 'mon', side: 1, type: type, name: M.name, x: x, y: y, lvl: lv, sprite: M.sprite, pal: M.pal, scale: M.scale || 1,
                       ai: M.ai, elem: M.elem, speed: M.speed || 3, poison: M.poison, def: 5 + lv * 4,
@@ -192,8 +192,8 @@
         return false;
       }
       var leader = null;
-      if (sp.elite === 'unique') leader = spawnNear(L, sp.type, sp.x, sp.y, { elite: 'unique' });
-      for (var i = 0; i < sp.n; i++) spawnNear(L, sp.type, sp.x, sp.y, leader ? { minionOf: leader } : { elite: sp.elite });
+      if (sp.elite === 'unique') leader = spawnNear(L, sp.type, sp.x, sp.y, { elite: 'unique', mlvl: sp.mlvl });
+      for (var i = 0; i < sp.n; i++) spawnNear(L, sp.type, sp.x, sp.y, leader ? { minionOf: leader, mlvl: sp.mlvl } : { elite: sp.elite, mlvl: sp.mlvl });
       return false;
     });
   }
@@ -1001,7 +1001,7 @@
       var steps = Math.ceil(Math.hypot(p.vx, p.vy) * dt / 0.25), alive = true;
       for (var s = 0; s < steps && alive; s++) {
         p.x += p.vx * dt / steps; p.y += p.vy * dt / steps;
-        if (L.solid(p.x, p.y)) { if (p.explode) explodeAt(p); alive = false; break; }
+        if (L.opaque(p.x, p.y)) { if (p.explode) explodeAt(p); alive = false; break; }
         for (var i = 0; i < L.ents.length; i++) {
           var e = L.ents[i];
           if (e.dead || e.side === p.side || e.kind === 'trap' || p.hitSet.indexOf(e) >= 0) continue;
@@ -1065,7 +1065,7 @@
   }
 
   function updateFog(L) {
-    var me = G.me, r = 9, cx = Math.floor(me.x), cy = Math.floor(me.y);
+    var me = G.me, r = L.outdoor ? 11 : 9, cx = Math.floor(me.x), cy = Math.floor(me.y);
     if (L.town) return;
     for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
       var x = cx + dx, y = cy + dy;

@@ -32,7 +32,8 @@ for (const cls of CLS) {
     if (r.dead) await wait(2200);
     if (!r.on) break;
   }
-  const res = await page.evaluate(() => { const G = Sango.G, h = G.hero; return { lvl: h.lvl, floor: G.L.floor || 'town', best: h.wp[0], gold: h.gold, inv: h.inv.length, kills: G.kills || 0, pts: h.skillPts,
+  const res = await page.evaluate(() => { const G = Sango.G, h = G.hero; return { area: G.L.town ? 'town' : Sango.areaName(G.L.floor), wps: (h.wps[0] || []).join(','), lvl: h.lvl, floor: G.L.floor || 'town', best: h.wp[0], gold: h.gold, inv: h.inv.length, kills: G.kills || 0, pts: h.skillPts,
+    foe: (() => { const me = G.me, f = Sango.Auto.foe; if (!f) return null; const d = G.L.dist(me.x, me.y); return { n: f.name, d: +Sango.dist(me, f).toFixed(1), reach: d[Math.floor(f.y) * G.L.w + Math.floor(f.x)], hp: f.hp, mhp: f.maxHp, me: [me.x.toFixed(1), me.y.toFixed(1)], f: [f.x.toFixed(1), f.y.toFixed(1)], mp: Math.round(me.mp), pend: !!G.pending, path: me.path ? me.path.length : 0, tile: G.L.tiles[Math.floor(f.y) * G.L.w + Math.floor(f.x)], mt: G.L.tiles[Math.floor(me.y) * G.L.w + Math.floor(me.x)], nreach: Array.from(d).filter(v => v >= 0).length, los: G.L.los(me.x, me.y, f.x, f.y), ranged: !!G.st.ranged, range: G.st.range, busy: me.busy, pendT: G.pending && G.pending.target === f, hgts: [G.L.hgt[Math.floor(me.y) * G.L.w + Math.floor(me.x)], G.L.hgt[Math.floor(f.y) * G.L.w + Math.floor(f.x)]] }; })(),
     skills: Object.keys(h.skills).length, equipped: Object.values(h.equip).filter(Boolean).length, on: Sango.Auto.on, state: Sango.Auto.state, pots: h.pots.hp }; });
   console.log(cls, JSON.stringify(res), 'townTrips', towns, JSON.stringify(await page.evaluate(() => { const r = window.ST; window.ST = {}; return r; })));
   if (shots) await page.screenshot({ path: path.join(shots, 'auto-' + cls + '.png') });

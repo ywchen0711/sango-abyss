@@ -26,6 +26,24 @@ for (let f = 1; f <= 30; f++) {
   if (d[Math.floor(target.y) * L.w + Math.floor(target.x)] < 0) ok(false, 'floor ' + f + ' exit unreachable');
 }
 ok(true, '30 floors generate with reachable exits');
+{ // 野外：每個地區產生 40 張，三個區域都要走得到，傳送點、通道、洞穴都要能到
+  let bad = [], t0 = Date.now(), stairs = 0, props = 0;
+  for (let act = 0; act < S.THEMES.length; act++) for (let seed = 1; seed <= 40; seed++) {
+    let L;
+    try { L = S.makeOutdoor(act, 0, seed * 7919 + act); } catch (e) { bad.push(act + '/' + seed + ' ' + e.message); continue; }
+    const d = L.dist(L.start.x, L.start.y), at = p => d[Math.floor(p.y) * L.w + Math.floor(p.x)] >= 0;
+    const z = [1, 2, 3].map(k => { let n = 0; for (let i = 0; i < L.w * L.h; i++) if (L.zoneId[i] === k && d[i] >= 0) n++; return n; });
+    const cave = L.objs.find(o => o.cave);
+    if (z.some(n => n < 300)) bad.push(act + '/' + seed + ' zone sizes ' + z);
+    if (!cave || !at(cave)) bad.push(act + '/' + seed + ' cave');
+    Object.values(L.gates).concat(Object.values(L.wps)).forEach(p => { if (!at(p)) bad.push(act + '/' + seed + ' gate/wp ' + JSON.stringify(p)); });
+    let pocket = 0; for (let i = 0; i < L.w * L.h; i++) if (L.walk(i) && d[i] < 0) pocket++;
+    if (pocket) bad.push(act + '/' + seed + ' unreachable tiles ' + pocket);
+    stairs += L.stairs.length; props += (L.props || []).length;
+  }
+  console.log('     outdoor maps: 240 in ' + (Date.now() - t0) + ' ms, avg stairs ' + (stairs / 240).toFixed(1) + ', props ' + (props / 240).toFixed(0));
+  ok(!bad.length, 'outdoor maps all connected ' + bad.slice(0, 5).join(' | '));
+}
 
 // ---- 機器人 ----
 G.msg = () => {}; G.onBossKilled = b => { G.bossDead = true; }; G.onHeroDeath = () => { G.deaths++; };

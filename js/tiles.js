@@ -19,7 +19,7 @@
   // ---- 各地區的樣式 ----
   var STY = {
     forest: { floor: ['#4a7634', '#527f3a', '#5a8a40', '#62944a'], patch: ['#6e5638', '#7a6040', '#846a48'], patchT: 0.68,
-              top: ['#1c3a1a', '#224220', '#2a4c26', '#325a2c'], face: 'trunks' },
+              top: ['#1c3a1a', '#224220', '#2a4c26', '#325a2c'], face: 'trunks', cliffC: ['#4a3c2c', '#5a4a36', '#6a5840', '#54442f'] },
     cave:   { floor: ['#524a43', '#5a514a', '#625850', '#6a6058'], patch: ['#433c36', '#4a423b'], patchT: 0.7,
               top: ['#221d19', '#29231e', '#302923', '#372f28'], rocks: ['#16120f', '#3a322b', '#4e443a'], face: 'strata', faceC: ['#3e352e', '#4a4038', '#554a40', '#5e5246'] },
     tomb:   { floor: ['#4e4e58', '#55555f', '#5c5c66', '#63636d'], patch: ['#464650', '#4c4c55'], patchT: 0.74,
@@ -35,6 +35,71 @@
   };
   var BY_NAME = { '荒野': 'forest', '洞窟': 'cave', '古墓': 'tomb', '沙漠': 'desert', '冰原': 'ice', '煉獄': 'hell', '營地': 'town' };
 
+  // ---- 高大物件：32×40 像素，底部中心在 (16, 37) 對齊格子底部 ----
+  var propCache = {};
+  S.propImg = function (kind, v) {
+    var key = kind + v;
+    if (propCache[key]) return propCache[key];
+    var c = document.createElement('canvas'); c.width = 32; c.height = 40;
+    var g = c.getContext('2d');
+    function r(x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); }
+    function circ(x, y, rr, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, rr, 0, 6.283); g.fill(); }
+    function tri(cx, top, bot, half, col) { g.fillStyle = col; g.beginPath(); g.moveTo(cx, top); g.lineTo(cx + half, bot); g.lineTo(cx - half, bot); g.closePath(); g.fill(); }
+    var j = (v % 2) * 2 - 1;
+    if (kind === 'oak') {
+      r(14, 22, 5, 15, '#3a2414'); r(14, 22, 2, 15, '#5a3a20'); r(12, 35, 9, 2, '#2e1c10');
+      circ(16 + j, 15, 13, '#14280f'); circ(10, 17, 8, '#14280f'); circ(23, 17, 8, '#14280f');
+      circ(16 + j, 14, 12, '#2a4c22'); circ(10, 16, 7, '#2a4c22'); circ(23, 16, 7, '#2a4c22');
+      circ(13 + j, 11, 7, '#3e6a30'); circ(21, 13, 5, '#3e6a30'); circ(11, 9, 3, '#5a8a44'); circ(19, 8, 2, '#5a8a44');
+    } else if (kind === 'pine' || kind === 'snowpine') {
+      r(14, 28, 4, 9, '#3a2414');
+      var gc = ['#16301a', '#20402a', '#2c5236'];
+      for (var k = 0; k < 3; k++) { tri(16, 2 + k * 8, 18 + k * 7, 7 + k * 3, '#0e2012'); tri(16, 3 + k * 8, 17 + k * 7, 6 + k * 3, gc[k]); tri(14, 5 + k * 8, 16 + k * 7, 3 + k, '#3a6a44'); }
+      if (kind === 'snowpine') for (k = 0; k < 3; k++) { tri(16, 3 + k * 8, 9 + k * 8, 3 + k, '#e2eaf2'); r(16 - 6 - k * 3, 16 + k * 7, 5, 1, '#d0dcea'); r(16 + 2 + k * 3, 16 + k * 7, 5, 1, '#d0dcea'); }
+    } else if (kind === 'stalag' || kind === 'icespike' || kind === 'spike') {
+      var cols = kind === 'stalag' ? ['#2a241e', '#5a5048', '#7a7064'] : kind === 'icespike' ? ['#3a5a88', '#8ab0d8', '#c8dcf0'] : ['#0c0606', '#2a1414', '#4a2420'];
+      tri(16 + j * 2, 2 + v, 37, 8, cols[0]); tri(16 + j * 2, 4 + v, 36, 7, cols[1]); tri(14 + j * 2, 8 + v, 34, 3, cols[2]);
+      tri(9, 20, 37, 4, cols[0]); tri(9, 21, 36, 3, cols[1]); tri(24, 24, 37, 4, cols[0]); tri(24, 25, 36, 3, cols[1]);
+      if (kind === 'spike') { r(16 + j * 2, 14, 1, 18, '#c04010'); r(17 + j * 2, 20, 1, 6, '#e06a18'); }
+    } else if (kind === 'column' || kind === 'pillar') {
+      var pc = kind === 'column' ? ['#3a322a', '#5e5246', '#7a6c5c'] : ['#3a3a44', '#6a6a76', '#8a8a96'];
+      r(9, 33, 14, 4, pc[0]); r(10, 31, 12, 3, pc[1]);
+      r(11, 7, 10, 25, pc[0]); r(12, 7, 8, 25, pc[1]); r(12, 7, 3, 25, pc[2]);
+      r(9, 3, 14, 5, pc[0]); r(10, 4, 12, 3, pc[2]);
+      if (kind === 'pillar') { r(15, 14, 1, 6, pc[0]); r(16, 19, 1, 4, pc[0]); if (v > 1) { r(9, 2, 6, 3, pc[1]); } }
+      else for (k = 0; k < 3; k++) r(11, 12 + k * 7, 10, 1, pc[0]);
+    } else if (kind === 'statue') {
+      r(8, 30, 16, 7, '#3a3a44'); r(9, 31, 14, 5, '#6a6a76');
+      r(12, 16, 8, 14, '#5a5a66'); r(13, 16, 3, 14, '#7a7a86'); circ(16, 12, 4, '#6a6a76'); circ(15, 11, 2, '#8a8a96');
+      r(9, 17, 3, 9, '#5a5a66'); r(20, 17, 3, 9, '#5a5a66'); r(22, 8, 2, 20, '#4a4a56');
+    } else if (kind === 'tomb') {
+      r(10, 33, 13, 4, '#3a3a44'); r(11, 16, 11, 18, '#4a4a56'); circ(16.5, 17, 5.5, '#4a4a56'); r(12, 16, 9, 17, '#6a6a76'); circ(16.5, 17, 4.5, '#6a6a76');
+      r(15, 19, 3, 1, '#3a3a44'); r(16, 17, 1, 6, '#3a3a44'); r(13, 26, 7, 1, '#4a4a56');
+    } else if (kind === 'spire') {
+      var sc2 = ['#5a3e20', '#8a6236', '#a87a48', '#c09058'];
+      g.fillStyle = sc2[0]; g.beginPath(); g.moveTo(8, 37); g.lineTo(11 + j, 6); g.lineTo(21 + j, 4); g.lineTo(25, 37); g.fill();
+      g.fillStyle = sc2[2]; g.beginPath(); g.moveTo(10, 36); g.lineTo(12 + j, 7); g.lineTo(19 + j, 6); g.lineTo(22, 36); g.fill();
+      for (k = 0; k < 6; k++) r(10, 9 + k * 5, 13, 1, sc2[1]);
+      r(12 + j, 7, 4, 28, sc2[3]);
+    } else if (kind === 'cactus') {
+      r(13, 6, 7, 31, '#2a5a24'); r(14, 7, 5, 30, '#4a8a3a'); r(15, 7, 2, 30, '#6aa850');
+      r(6, 14, 4, 10, '#2a5a24'); r(7, 15, 2, 9, '#4a8a3a'); r(6, 22, 8, 3, '#2a5a24');
+      r(23, 10, 4, 12, '#2a5a24'); r(24, 11, 2, 11, '#4a8a3a'); r(19, 20, 7, 3, '#2a5a24');
+      r(16, 4, 2, 2, '#e8c040');
+    } else if (kind === 'palm') {
+      for (k = 0; k < 9; k++) r(15 + Math.round(Math.sin(k * 0.35) * 3 * j), 12 + k * 3, 4, 3, k % 2 ? '#6a4a24' : '#8a6234');
+      var fr = [[-12, 4], [-8, -2], [0, -4], [8, -2], [12, 4]];
+      fr.forEach(function (f) { g.strokeStyle = '#2a5a24'; g.lineWidth = 3; g.beginPath(); g.moveTo(16, 12); g.quadraticCurveTo(16 + f[0] * 0.6, 4 + f[1], 16 + f[0], 12 + f[1] + 4); g.stroke(); g.strokeStyle = '#4a8a3a'; g.lineWidth = 1; g.stroke(); });
+    } else if (kind === 'bonepile') {
+      circ(16, 32, 9, '#8a8270'); circ(16, 30, 7, '#b8b09c'); circ(16, 22, 5, '#c8c0ac'); r(14, 21, 2, 2, '#302010'); r(18, 21, 2, 2, '#302010'); r(15, 25, 3, 1, '#706858');
+      r(7, 30, 18, 2, '#d8d0bc'); r(10, 26, 2, 8, '#d8d0bc'); r(21, 27, 2, 7, '#d8d0bc');
+    } else if (kind === 'brazier') {
+      r(15, 20, 3, 16, '#3a3a40'); r(11, 34, 11, 3, '#2a2a30'); r(9, 14, 15, 6, '#4a4a52'); r(10, 14, 13, 2, '#6a6a74');
+      r(12, 10, 9, 4, '#c04010'); r(13, 7, 7, 4, '#e06a18'); r(15, 4, 3, 4, '#f0a030');
+    }
+    return (propCache[key] = c);
+  };
+
   S.bakeLevel = function (L) {
     if (L.bake) return L.bake;
     var sty = STY[BY_NAME[L.theme.name]] || STY.cave, key = BY_NAME[L.theme.name] || 'cave';
@@ -43,7 +108,9 @@
     var g = cv.getContext('2d');
     var img = g.createImageData(cv.width, cv.height), D = img.data;
     var fl = sty.floor.map(hex), pa = sty.patch.map(hex), tp = sty.top.map(hex);
-    var seed = (L.floor || 0) * 13 + (L.diff || 0) * 7 + 3;
+    var seed = L.bakeSeed || (L.floor || 0) * 13 + (L.diff || 0) * 7 + 3;
+    var HG = L.hgt;
+    function hgt(x, y) { return HG && x >= 0 && y >= 0 && x < W && y < H ? HG[y * W + x] : 0; }
     function wall(x, y) { return x < 0 || y < 0 || x >= W || y >= H || L.tiles[y * W + x] === 1; }
     // 營地：泥土小路
     function townPath(x, y) { return (Math.abs(y - 14) < 1.2 && x > 3 && x < 32) || (Math.abs(x - 18) < 1.2 && y > 3 && y < 23); }
@@ -79,7 +146,9 @@
         if (pn > sty.patchT) c = pa[Math.min(pa.length - 1, Math.floor(((n * 1.3) % 1) * pa.length))];
         else c = fl[Math.min(fl.length - 1, Math.floor(n * fl.length))];
       }
-      D[o] = c[0]; D[o + 1] = c[1]; D[o + 2] = c[2]; D[o + 3] = 255;
+      // 高的地方亮、低的地方暗
+      var shade = HG && !wall(tx, ty) ? 0.8 + HG[ty * W + tx] * 0.15 : 1;
+      D[o] = Math.min(255, c[0] * shade); D[o + 1] = Math.min(255, c[1] * shade); D[o + 2] = Math.min(255, c[2] * shade); D[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
 
@@ -235,6 +304,69 @@
         px1(X, FY + 3, 16, 1, '#3a2410'); px1(X, FY + 7, 16, 1, '#3a2410');
       }
       px1(X, Y + 15, 16, 1, '#000', 0.45);
+    }
+
+    // ---- 3b. 峭壁、石階、高大物件的影子 ----
+    var CL = sty.cliffC || sty.faceC || ['#4a3c2c', '#5a4a36', '#6a5840', '#7a6848'];
+    var brick = sty.face === 'bricks', icy = sty.face === 'ice';
+    function lower(x, y, h) { return x >= 0 && y >= 0 && x < W && y < H && L.tiles[y * W + x] !== 1 && hgt(x, y) < h; }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var ti = L.tiles[y * W + x];
+      X = x * P; Y = y * P;
+      if (ti === 0 || ti === 3 || ti === 5) {      // 峭壁下方的陰影
+        if (y > 0 && L.tiles[(y - 1) * W + x] === 2 && (hgt(x, y - 1) > hgt(x, y) || (L.faceLow && L.faceLow[(y - 1) * W + x]))) { px1(X, Y, 16, 1, '#000', 0.45); px1(X, Y + 1, 16, 1, '#000', 0.32); px1(X, Y + 2, 16, 2, '#000', 0.2); px1(X, Y + 4, 16, 2, '#000', 0.08); }
+        if (x > 0 && L.tiles[y * W + x - 1] === 2 && hgt(x - 1, y) > hgt(x, y)) px1(X, Y, 3, 16, '#000', 0.22);
+      }
+      if (ti === 3) { g.fillStyle = 'rgba(0,0,0,0.32)'; g.beginPath(); g.ellipse(X + 9, Y + 13, 8, 3, 0, 0, 6.283); g.fill(); }
+      if (ti === 2) {
+        var hh = hgt(x, y), r5 = R(x, y, 400);
+        if (L.faceLow && L.faceLow[y * W + x]) {        // 兩格高岩壁的下半部
+          for (var row3 = 0; row3 < 16; row3++) {
+            var col3 = icy ? CL[0] : CL[(Math.floor((row3 + 11 + Math.floor(R(x, y - 1, 400) * 3)) / 3)) % CL.length];
+            px1(X, Y + row3, 16, 1, col3);
+          }
+          if (brick) { for (row3 = 1; row3 < 16; row3 += 3) { px1(X, Y + row3, 16, 1, '#000', 0.35); for (var bx4 = ((row3 / 3 + x + 1) % 2) * 4; bx4 < 16; bx4 += 8) px1(X + bx4, Y + row3, 1, 3, '#000', 0.35); } }
+          else for (t = 0; t < 3; t++) { var fx6 = X + 1 + Math.floor(R(x, y - 1, 410 + t) * 14); px1(fx6, Y, 1, 12, '#000', 0.28); px1(fx6 + 1, Y, 1, 11, '#ffffff', 0.07); }
+          px1(X, Y, 16, 16, '#000', 0.12);
+          px1(X, Y + 14, 16, 2, '#000', 0.45);
+          if (icy) for (t = 0; t < 4; t++) px1(X + 1 + t * 4, Y + 14, 2, 2, '#8aaccc');
+          if (L.tiles[y * W + x - 1] !== 2 && x > 0) px1(X, Y, 1, 16, '#000', 0.4);
+          if (L.tiles[y * W + x + 1] !== 2 && x < W - 1) px1(X + 15, Y, 1, 16, '#000', 0.4);
+          continue;
+        }
+        var dS = lower(x, y + 1, hh), dN = lower(x, y - 1, hh), dW = lower(x - 1, y, hh), dE = lower(x + 1, y, hh);
+        if (dS) {                                   // 朝南的峭壁：畫出岩壁立面
+          var top = hh - hgt(x, y + 1) >= 2 ? 2 : 5, fh2 = 16 - top;
+          for (var row2 = 0; row2 < fh2; row2++) {
+            var col2 = icy ? CL[Math.max(0, CL.length - 1 - (row2 >> 2))] : CL[(Math.floor((row2 + Math.floor(r5 * 3)) / 3)) % CL.length];
+            px1(X, Y + top + row2, 16, 1, col2);
+          }
+          if (brick) { for (row2 = 0; row2 < fh2; row2 += 3) { px1(X, Y + top + row2, 16, 1, '#000', 0.35); for (var bx3 = ((row2 / 3 + x) % 2) * 4; bx3 < 16; bx3 += 8) px1(X + bx3, Y + top + row2, 1, 3, '#000', 0.35); } }
+          else {
+            for (t = 0; t < 3; t++) { var fx5 = X + 1 + Math.floor(R(x, y, 410 + t) * 14); px1(fx5, Y + top + 1, 1, fh2 - 2, '#000', 0.28); px1(fx5 + 1, Y + top + 1, 1, fh2 - 3, '#ffffff', 0.07); }
+            if (icy) for (t = 0; t < 4; t++) px1(X + 1 + t * 4, Y + 15, 2, 1 + Math.floor(R(x, y, 420 + t) * 2), '#8aaccc');
+          }
+          px1(X, Y + top, 16, 1, '#ffffff', 0.18);      // 台地邊緣的亮邊
+          px1(X, Y + top - 1, 16, 1, '#000', 0.25);
+          if (!(L.faceLow && L.faceLow[(y + 1) * W + x])) px1(X, Y + 15, 16, 1, '#000', 0.4);
+          if (key === 'forest' || key === 'town') for (t = 0; t < 4; t++) { var gx5 = X + Math.floor(R(x, y, 430 + t) * 15); px1(gx5, Y + top, 1, 2 + Math.floor(R(x, y, 440 + t) * 2), '#3e6a2c'); }
+        }
+        if (dN) { px1(X, Y, 16, 2, '#000', 0.35); px1(X, Y + 2, 16, 1, '#ffffff', 0.12); for (t = 0; t < 3; t++) px1(X + Math.floor(R(x, y, 450 + t) * 13), Y, 3, 2, CL[1]); }
+        if (dW) { px1(X, Y, 2, 16, '#000', 0.35); px1(X + 2, Y, 1, 16, '#ffffff', 0.1); for (t = 0; t < 2; t++) px1(X, Y + Math.floor(R(x, y, 460 + t) * 13), 2, 3, CL[1]); }
+        if (dE) { px1(X + 14, Y, 2, 16, '#000', 0.35); px1(X + 13, Y, 1, 16, '#000', 0.15); for (t = 0; t < 2; t++) px1(X + 14, Y + Math.floor(R(x, y, 470 + t) * 13), 2, 3, CL[1]); }
+        if (!dS && !dN && !dW && !dE) px1(X + 3, Y + 3, 10, 10, CL[1], 0.5);
+      }
+      if (ti === 5) {                                 // 石階
+        var vert = L.stairDir ? L.stairDir[y * W + x] : 1;
+        var sc = [CL[CL.length - 1], CL[Math.max(0, CL.length - 2)]];
+        if (vert) {
+          for (var st2 = 0; st2 < 4; st2++) { px1(X + 1, Y + st2 * 4, 14, 4, sc[st2 % 2]); px1(X + 1, Y + st2 * 4, 14, 1, '#ffffff', 0.18); px1(X + 1, Y + st2 * 4 + 3, 14, 1, '#000', 0.3); }
+          px1(X, Y, 1, 16, '#000', 0.5); px1(X + 15, Y, 1, 16, '#000', 0.5);
+        } else {
+          for (st2 = 0; st2 < 4; st2++) { px1(X + st2 * 4, Y + 1, 4, 14, sc[st2 % 2]); px1(X + st2 * 4, Y + 1, 1, 14, '#ffffff', 0.18); px1(X + st2 * 4 + 3, Y + 1, 1, 14, '#000', 0.3); }
+          px1(X, Y, 16, 1, '#000', 0.5); px1(X, Y + 15, 16, 1, '#000', 0.5);
+        }
+      }
     }
 
     // ---- 4. 營地：帳篷、營火、木箱 ----

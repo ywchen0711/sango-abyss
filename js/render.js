@@ -50,15 +50,21 @@
     if (o.kind === 'waypoint') {
       icon('waypoint', { m: '#6a6a74', M: '#9a9aa4', d: '#404048', g: '#3a70d0', G: '#90c0ff' }, 1.6, 1.6, 0.55);
       label(g, '傳送點', X, Y - T * 0.6, '#a0c8ff');
-    } else if (o.kind === 'exit') {
+    } else if (o.kind === 'exit' && o.cave) {         // 洞穴入口：岩石拱門
+      g.fillStyle = '#2a2420'; g.beginPath(); g.ellipse(X, Y - T * 0.1, T * 0.95, T * 0.85, 0, Math.PI, 0); g.fill(); g.fillRect(X - T * 0.95, Y - T * 0.1, T * 1.9, T * 0.5);
+      g.fillStyle = '#5a5048'; g.beginPath(); g.ellipse(X, Y - T * 0.1, T * 0.8, T * 0.7, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#7a7064'; g.fillRect(X - T * 0.8, Y - T * 0.5, T * 0.25, T * 0.12); g.fillRect(X + T * 0.35, Y - T * 0.65, T * 0.3, T * 0.12);
+      g.fillStyle = '#060404'; g.beginPath(); g.ellipse(X, Y + T * 0.05, T * 0.5, T * 0.55, 0, Math.PI, 0); g.fill(); g.fillRect(X - T * 0.5, Y + T * 0.05, T, T * 0.35);
+      label(g, '洞穴入口：' + S.areaName(o.to), X, Y - T * 1.05, '#f0d080');
+    } else if (o.kind === 'exit' || o.kind === 'up') {
       icon('exit', { m: '#5a4a3a', M: '#8a7058', d: '#2a2018' }, 1.1, 1.1, 0.5);
-      label(g, '往下一層', X, Y - T * 0.7, '#f0d080');
+      label(g, o.kind === 'up' ? '往上：' + S.areaName(o.to) : o.next ? '前往下一個地區：' + S.areaName(o.to) : '往下：' + S.areaName(o.to || 0), X, Y - T * 0.7, '#f0d080');
     } else if (o.kind === 'portal') {
       g.fillStyle = '#14204a'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.38, T * 0.62, 0, 0, 6.283); g.fill();
       g.fillStyle = '#2a50b0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.32, T * 0.56, 0, 0, 6.283); g.fill();
       g.fillStyle = '#5a88e0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.2, T * 0.42, 0, 0, 6.283); g.fill();
       g.fillStyle = '#90b8f0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.08, T * 0.26, 0, 0, 6.283); g.fill();
-      label(g, o.town ? '回到營地' : '傳送門（第 ' + o.floor + ' 層）', X, Y - T, '#a0c8ff');
+      label(g, o.town ? '回到營地' : '傳送門（' + S.areaName(o.floor) + '）', X, Y - T, '#a0c8ff');
     } else if (o.kind === 'chest') {
       var cp = o.rare ? { w: '#7a2a20', W: '#a04030', d: '#d8a838' } : { w: '#7a5030', W: '#a07040', d: '#5a5a60' };
       icon(o.open ? 'chestOpen' : 'chest', cp, 1, 1, 0.65);
@@ -93,7 +99,7 @@
     var x0 = Math.max(0, Math.floor(-ox / T)), y0 = Math.max(0, Math.floor(-oy / T));
     var x1 = Math.min(L.w - 1, Math.ceil((W - ox) / T)), y1 = Math.min(L.h - 1, Math.ceil((H - oy) / T));
     var px = Math.max(1, Math.round(T / 16));
-    var view = 9;
+    var view = L.outdoor ? 11 : 9;
     // ---- 地面與牆 (預先烘焙好的地圖) ----
     var bake = S.bakeLevel(L);
     g.drawImage(bake, x0 * 16, y0 * 16, (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 16, sx(x0), sy(y0), (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
@@ -149,8 +155,20 @@
 
     // ---- 單位 ----
     var list = L.ents.filter(function (e) { return visible(e) && (e.kind !== 'mon' || inView(e)); });
+    // 高大物件 (樹、石柱…) 跟人物一起依前後排序；人走到後面時變半透明
+    (L.props || []).forEach(function (p) {
+      if (p.x < x0 - 2 || p.x > x1 + 2 || p.y < y0 - 1 || p.y > y1 + 3 || !L.seen[p.y * L.w + p.x]) return;
+      list.push({ prop: p, y: p.y + 0.9 });
+    });
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (e) {
+      if (e.prop) {
+        var p = e.prop, behind = L.ents.some(function (u) { return (u === me || u.kind === 'mon' || u.kind === 'minion') && !u.dead && u.y < p.y + 0.8 && u.y > p.y - 1.6 && Math.abs(u.x - p.x - 0.5) < 1.1; });
+        g.globalAlpha = behind ? 0.5 : 1;
+        g.drawImage(S.propImg(p.kind, p.v), sx(p.x + 0.5) - T, sy(p.y + 1) - T * 2.3, T * 2, T * 2.5);
+        g.globalAlpha = 1;
+        return;
+      }
       var X = sx(e.x), Y = sy(e.y), sc = e.scale || 1;
       if (e.kind === 'trap') {
         var c = S.ELEM_COLOR[e.sk.shot.elem];
@@ -298,7 +316,8 @@
     for (var y = 0; y < L.h; y++) for (var x = 0; x < L.w; x++) {
       var i = y * L.w + x;
       if (!L.seen[i]) continue;
-      g.fillStyle = L.tiles[i] === 1 ? '#706860' : '#2a2a30';
+      var tt = L.tiles[i];
+      g.fillStyle = tt === 1 ? '#706860' : tt === 2 ? '#4e463e' : tt === 5 ? '#6a6050' : '#2a2a30';
       g.fillRect(X0 + x * s, Y0 + y * s, s, s);
     }
     L.objs.forEach(function (o) {
