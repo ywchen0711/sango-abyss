@@ -59,15 +59,20 @@
     if (o.kind === 'waypoint') {
       icon('waypoint', { m: '#6a6a74', M: '#9a9aa4', d: '#404048', g: '#3a70d0', G: '#90c0ff' }, 1.6, 1.6, 0.55);
       label(g, '傳送點', X, Y - T * 0.6, '#a0c8ff');
-    } else if (o.kind === 'exit' && o.cave) {         // 洞穴入口：岩石拱門
+    } else if ((o.kind === 'exit' && o.cave) || o.kind === 'sidedoor') {         // 洞穴入口：岩石拱門
       g.fillStyle = '#2a2420'; g.beginPath(); g.ellipse(X, Y - T * 0.1, T * 0.95, T * 0.85, 0, Math.PI, 0); g.fill(); g.fillRect(X - T * 0.95, Y - T * 0.1, T * 1.9, T * 0.5);
       g.fillStyle = '#5a5048'; g.beginPath(); g.ellipse(X, Y - T * 0.1, T * 0.8, T * 0.7, 0, Math.PI, 0); g.fill();
       g.fillStyle = '#7a7064'; g.fillRect(X - T * 0.8, Y - T * 0.5, T * 0.25, T * 0.12); g.fillRect(X + T * 0.35, Y - T * 0.65, T * 0.3, T * 0.12);
       g.fillStyle = '#060404'; g.beginPath(); g.ellipse(X, Y + T * 0.05, T * 0.5, T * 0.55, 0, Math.PI, 0); g.fill(); g.fillRect(X - T * 0.5, Y + T * 0.05, T, T * 0.35);
-      label(g, '洞穴入口：' + S.areaName(o.to), X, Y - T * 1.05, '#f0d080');
+      if (o.kind === 'sidedoor') {
+        var SA = S.AREAS[o.to];
+        g.fillStyle = SA.side === 'vault' ? '#b08020' : SA.side === 'nest' ? '#6a8a20' : '#4060c0';
+        g.fillRect(X - T * 0.12, Y - T * 0.95, T * 0.24, T * 0.18);
+        label(g, '支線・' + S.SIDE_TYPES[SA.side] + '：' + SA.name + (o.done ? '（已探索）' : ''), X, Y - T * 1.05, '#d0b0ff');
+      } else label(g, '洞穴入口：' + S.areaName(o.to), X, Y - T * 1.05, '#f0d080');
     } else if (o.kind === 'exit' || o.kind === 'up') {
       icon('exit', { m: '#5a4a3a', M: '#8a7058', d: '#2a2018' }, 1.1, 1.1, 0.5);
-      label(g, o.kind === 'up' ? '往上：' + S.areaName(o.to) : o.next ? '前往下一個地區：' + S.areaName(o.to) : '往下：' + S.areaName(o.to || 0), X, Y - T * 0.7, '#f0d080');
+      label(g, o.kind === 'up' && o.side ? '離開：回到' + S.areaName(o.to) : o.kind === 'up' ? '往上：' + S.areaName(o.to) : o.next ? '前往下一個地區：' + S.areaName(o.to) : '往下：' + S.areaName(o.to || 0), X, Y - T * 0.7, '#f0d080');
     } else if (o.kind === 'portal') {
       g.fillStyle = '#14204a'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.38, T * 0.62, 0, 0, 6.283); g.fill();
       g.fillStyle = '#2a50b0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.32, T * 0.56, 0, 0, 6.283); g.fill();
@@ -334,7 +339,7 @@
     }
     L.objs.forEach(function (o) {
       if (!L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]) return;
-      g.fillStyle = o.kind === 'exit' ? '#f0d080' : o.kind === 'waypoint' ? '#60a0ff' : o.kind === 'shrine' ? '#60ff90' : o.kind === 'portal' ? '#80b0ff' : '#c08040';
+      g.fillStyle = o.kind === 'sidedoor' ? '#c080ff' : o.kind === 'exit' ? '#f0d080' : o.kind === 'waypoint' ? '#60a0ff' : o.kind === 'shrine' ? '#60ff90' : o.kind === 'portal' ? '#80b0ff' : '#c08040';
       g.fillRect(X0 + o.x * s - s, Y0 + o.y * s - s, s * 2, s * 2);
     });
     L.ents.forEach(function (e) {

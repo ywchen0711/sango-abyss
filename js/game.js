@@ -193,7 +193,11 @@
         return false;
       }
       var leader = null;
-      if (sp.elite === 'unique') leader = spawnNear(L, sp.type, sp.x, sp.y, { elite: 'unique', mlvl: sp.mlvl });
+      if (sp.elite === 'unique') leader = spawnNear(L, sp.type, sp.x, sp.y, { elite: 'unique', mlvl: sp.mlvl, lvBonus: sp.sideBoss ? 2 : 0 });
+      if (sp.sideBoss && leader) {           // 支線區域之主
+        leader.sideBoss = 1; leader.name = (L.areaName || '') + '之主・' + S.MONSTERS[sp.type].name;
+        leader.maxHp = leader.hp = Math.round(leader.maxHp * 3); leader.dmg *= 1.3; leader.xp *= 3; leader.scale = (leader.scale || 1) * 1.45; leader.sleep = false;
+      }
       for (var i = 0; i < sp.n; i++) spawnNear(L, sp.type, sp.x, sp.y, leader ? { minionOf: leader, mlvl: sp.mlvl } : { elite: sp.elite, mlvl: sp.mlvl });
       return false;
     });
@@ -399,6 +403,7 @@
         if (dist(t, G.me) < 2) S.hit(t, G.me, { fire: t.dmg * 1.2 }, {});
       }
       if (t.boss) G.onBossKilled(t);
+      if (t.sideBoss) { G.L.sideClear = 1; G.msg('征服了 ' + (G.L.areaName || '支線區域') + '！', '#ffd070'); if (G.onSideClear) G.onSideClear(G.L); }
       G.kills = (G.kills || 0) + 1;
     }
   }
@@ -407,6 +412,7 @@
   function dropLoot(t) {
     var L = G.L, mf = G.st.mf, n = 0, bonus = 1;
     if (t.boss) { n = irnd(4, 6); bonus = 3; }
+    else if (t.sideBoss) { n = irnd(3, 5); bonus = 3; dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl), 'unique', { cls: G.hero.cls, src: t })); }
     else if (t.unique) { n = irnd(2, 3); bonus = 2.2; }
     else if (t.champion) { n = irnd(1, 2); bonus = 1.6; }
     else if (Math.random() < 0.22) n = 1;

@@ -145,15 +145,16 @@
     if (G.portal) G.portal = null;
     var pos = null, at = opts.at || 'wp';
     if (typeof at === 'object') pos = at;
+    else if (L.outdoor && /^side/.test(at)) { var sd = L.objs.filter(function (o) { return o.kind === 'sidedoor' && o.to === +at.slice(4); })[0]; if (sd) pos = { x: sd.x, y: sd.y + 1.2 }; }
     else if (L.outdoor) pos = at === 'cave' ? L.caveAt : (at === 'wp' && L.wps[floor]) || L.entry[floor];
     else if (at === 'exit') { var ex = L.objs.filter(function (o) { return o.kind === 'exit'; })[0]; if (ex) pos = { x: ex.x - 1, y: ex.y }; }
     pos = pos || L.start;
     if (L.solid(pos.x, pos.y)) pos = L.start;
     if (L.outdoor) setZone(L, floor, true);
     enter(L, Math.floor(pos.x), Math.floor(pos.y));
-    reachArea(floor);
+    if (A.kind !== 'side') reachArea(floor);
     G.refresh();
-    if (!L.outdoor) G.msg((diff ? S.DIFFS[diff].name + '・' : '') + A.name + (L.bossFloor ? '（首領）' : ''), '#f0e0a0');
+    if (!L.outdoor) G.msg((diff ? S.DIFFS[diff].name + '・' : '') + A.name + (L.bossFloor ? '（首領）' : A.kind === 'side' ? '（' + S.SIDE_TYPES[A.side] + '・支線）' : ''), '#f0e0a0');
     G.save();
   }
   G.goFloor = goFloor;
@@ -238,7 +239,8 @@
     var h = G.hero, L = G.L, me = G.me;
     if (o.kind === 'waypoint') { open('wp'); return; }
     if (o.kind === 'exit') { goFloor(o.to || L.floor + 1, null, { at: 'wp' }); return; }
-    if (o.kind === 'up') { goFloor(o.to, null, { at: S.AREAS[o.to].kind === 'out' ? 'cave' : 'exit' }); return; }
+    if (o.kind === 'sidedoor') { o.done = 1; goFloor(o.to, null, { at: 'start' }); return; }
+    if (o.kind === 'up') { goFloor(o.to, null, { at: o.side ? 'side' + o.side : S.AREAS[o.to].kind === 'out' ? 'cave' : 'exit' }); return; }
     if (o.kind === 'portal') {
       if (o.town) { G.portal = L.town ? null : { L: L, x: o.x, y: o.y }; if (!L.town) { G.portal = null; L.objs = L.objs.filter(function (p) { return p !== o; }); } enter(G.town, G.town.start.x, G.town.start.y); return; }
       var P = G.portal;
@@ -685,6 +687,7 @@
     ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟噩夢、地獄難度。</p>' +
     '<p>暗金裝備依照掉落它的怪物產生，會有觸發特效、特殊規則、條件屬性，也可能有負面代價；按上方「AI 暗金」可以改由瀏覽器裡的 AI（WebLLM）設計。倉庫可以放 400 件。</p>' +
+    '<p>野外每一幕的第 1、2 區各藏著一個<b>支線洞口</b>（紫色標記）：巢穴滿滿都是同一種怪、寶庫寶箱特別多、聖所神龕特別多。走到最深處打倒「區域之主」，必掉一件暗金裝備。</p>' +
     '<p>藍色名字是勇猛怪，金色名字是頭目，掉寶比較多。地上的神龕會給增益。每一層都有傳送點，下次可以直接傳送過來。</p>';
   }
 
@@ -842,7 +845,7 @@
   };
   function updateTopbar() {
     var L = G.L, h = G.hero;
-    $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + L.theme.name + '・' + areaName(L.floor) + (L.bossFloor ? '（首領）' : '');
+    $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + L.theme.name + '・' + (L.side ? L.areaName : areaName(L.floor)) + (L.bossFloor ? '（首領）' : '');
   }
   var hudT = 0;
   function updateHud() {

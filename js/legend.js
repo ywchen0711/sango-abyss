@@ -215,7 +215,7 @@
   // ======================= 產生 =======================
   Lg.context = function (src) {
     var L = G.L, A = L && S.AREAS[L.floor];
-    var c = { area: A ? A.name : '魔域', theme: L && L.theme ? L.theme.name : '荒野', diff: L ? L.diff || 0 : 0, cls: G.hero ? G.hero.cls : null };
+    var c = { area: L && L.areaName ? L.areaName : A ? A.name : '魔域', theme: L && L.theme ? L.theme.name : '荒野', diff: L ? L.diff || 0 : 0, cls: G.hero ? G.hero.cls : null };
     if (src) {
       c.mon = src.name; c.type = src.type; c.elem = src.elem || null; c.boss = !!src.boss; c.lvl = src.lvl; c.ai = src.ai; c.poison = !!src.poison;
       c.elite = src.unique ? 'unique' : src.champion ? 'champion' : '';

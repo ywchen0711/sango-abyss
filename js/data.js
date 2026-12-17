@@ -152,6 +152,22 @@ window.Abyss = window.Sango = window.Sango || {};
       S.AREAS[f] = { f: f, act: act, k: k + 1, name: n, kind: k < 3 ? 'out' : k === 3 ? 'dun' : 'lair', wp: k === 0 || k === 2 || k === 3 };
     });
   });
+  // 支線區域：不在主線上，從野外第 1、2 區的洞口進去；nest 巢穴 / vault 寶庫 / shrine 聖所
+  var SIDE_NAMES = [
+    [['野豬林', 'nest', 'boar'], ['山賊藏寶洞', 'vault']],
+    [['蛇窟', 'nest', 'snake'], ['蝙蝠迴廊', 'shrine']],
+    [['無名塚', 'vault'], ['怨靈井', 'shrine']],
+    [['蠍巢', 'nest', 'scorpion'], ['商隊遺骸', 'vault']],
+    [['狼王雪洞', 'nest', 'snowWolf'], ['冰晶聖所', 'shrine']],
+    [['熔岩金庫', 'vault'], ['魔火祭壇', 'shrine']]
+  ];
+  S.SIDE_TYPES = { nest: '巢穴', vault: '寶庫', shrine: '聖所' };
+  SIDE_NAMES.forEach(function (list, act) {
+    list.forEach(function (s, i) {
+      var f = 100 + act * 2 + i + 1, from = act * 5 + i + 1;
+      S.AREAS[f] = { f: f, act: act, k: i + 1, name: s[0], kind: 'side', side: s[1], mob: s[2], lvl: from + 1, from: from };
+    });
+  });
   S.WP_AREAS = Object.keys(S.AREAS).map(Number).filter(function (f) { return S.AREAS[f].wp; });
   S.MAX_FLOOR = S.THEMES.length * S.FLOORS_PER_THEME;   // 30 層
   S.DIFFS = [{ name: '普通', mlvl: 0, res: 0 }, { name: '噩夢', mlvl: 30, res: -30 }, { name: '地獄', mlvl: 60, res: -60 }];

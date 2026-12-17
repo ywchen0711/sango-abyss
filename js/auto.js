@@ -257,13 +257,31 @@
     A.pathT = 1.5;
     if (awake && go(awake.x, awake.y)) { A.state = '追擊'; return; }
 
+    // 支線區域：清到區域之主倒下 (或探索完)，就走回野外
+    if (L.side) {
+      var bossUp = L.ents.some(function (e) { return e.sideBoss && !e.dead; }) || L.spawns.some(function (s) { return s.sideBoss; });
+      var ft = !L.sideClear && A.floorT < 240 ? frontier(L, me) : null;
+      if (ft) { A.state = '探索支線'; if (!go(ft.x, ft.y)) L.seen[Math.floor(ft.y) * L.w + Math.floor(ft.x)] = 1; return; }
+      if (bossUp && L.sideBossAt && A.floorT < 300) { A.state = '討伐區域之主'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 0.5); return; }
+      var up = L.objs.filter(function (o) { return o.kind === 'up'; })[0];
+      A.state = '離開支線'; G.pending = { obj: up }; go(up.x, up.y);
+      if (dist(me, up) < 1.3 || A.floorT > 360) { G.pending = null; A.floorT = 0; G.interact(up); }
+      return;
+    }
     var exit = L.objs.filter(function (o) { return o.kind === 'exit'; })[0];
     var AR = S.AREAS[L.floor], gate = L.outdoor && AR.k < 3 ? L.gates[L.floor] : null;
     var bossAlive = L.bossFloor && L.ents.some(function (e) { return e.boss && !e.dead; });
     var target = c.clear || !(exit || gate) ? frontier(L, me) : null;
     if (target && A.floorT < 300) { A.state = '探索'; if (!go(target.x, target.y)) L.seen[Math.floor(target.y) * L.w + Math.floor(target.x)] = 1; return; }
     if ((bossAlive || (L.bossFloor && !exit)) && L.bossAt) { A.state = '前往首領'; go(L.bossAt.x + 0.5, L.bossAt.y + 0.5); return; }
-    // 這層清完了
+    // 這層清完了：先去這一區還沒探索的支線
+    var sdoor = L.outdoor && L.objs.filter(function (o) { return o.kind === 'sidedoor' && !o.done && !o.autoSkip && S.AREAS[o.to].from === L.floor; })[0];
+    if (sdoor && c.side !== false) {
+      A.state = '前往支線：' + S.AREAS[sdoor.to].name; G.pending = { obj: sdoor };
+      if (!go(sdoor.x, sdoor.y + 0.6) && !go(sdoor.x, sdoor.y)) { sdoor.autoSkip = 1; G.pending = null; return; }
+      if (dist(me, sdoor) < 1.4) { G.pending = null; A.floorT = 0; G.interact(sdoor); }
+      return;
+    }
     if (c.mode === 'push' && L.floor < c.maxFloor && gate) {      // 野外：走到下一個區域
       A.state = '前往' + S.AREAS[L.floor + 1].name;
       if (!go(gate.x, gate.y)) { var gx = gate.x + (Math.random() - 0.5) * 4, gy = gate.y + (Math.random() - 0.5) * 4; go(gx, gy); }

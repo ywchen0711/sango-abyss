@@ -150,12 +150,13 @@
 
   // ---- 地城 ----
   // floor: 1–30   diff: 0–2   seed
-  S.makeFloor = function (floor, diff, seed) {
+  S.makeFloor = function (floor, diff, seed, opt) {
+    opt = opt || {};
     var rnd = RNG(seed || (floor * 7919 + diff * 104729 + (Date.now() & 0xffff)));
     var themeIdx = Math.min(S.THEMES.length - 1, Math.floor((floor - 1) / S.FLOORS_PER_THEME));
     var theme = S.THEMES[themeIdx], boss = floor % S.FLOORS_PER_THEME === 0;
-    var L = new Level(boss ? 70 : 96, boss ? 56 : 72);
-    if (theme.kind === 'rooms') genRooms(L, rnd); else genCave(L, rnd);
+    var L = new Level(opt.w || (boss ? 70 : 96), opt.h || (boss ? 56 : 72));
+    if ((opt.kind || theme.kind) === 'rooms') genRooms(L, rnd); else genCave(L, rnd);
     keepLargest(L);
     L.hgt = new Uint8Array(L.w * L.h);
     var AA = S.AREAS[floor];
@@ -463,10 +464,27 @@
     L.caveAt = { x: cave.x + 0.5, y: cave.y + 1.5 };
     if (L.solid(L.caveAt.x, L.caveAt.y)) L.caveAt = { x: cave.x + 1.5, y: cave.y + 0.5 };
     L.dmap = d;
+    // 支線洞口：第 1、2 區各一個，離傳送點、區域出口都遠一點
+    var sideSpots = [];
+    [1, 2].forEach(function (z) {
+      var sid = 100 + act * 2 + z;
+      if (!S.AREAS[sid]) return;
+      var zc = zoneCells(z); if (!zc.length) return;
+      var gz = L.gates[base + z], best = null, bs = -1;
+      for (var t = 0; t < 300; t++) {
+        var c = zc[Math.floor(rnd() * zc.length)], x = c % W, y = (c / W) | 0;
+        if (!openAround(L, x, y, 1) || L.solid(x, y + 1)) continue;
+        var s = Math.min(Math.hypot(x - start.x, y - start.y), gz ? Math.hypot(x - gz.x, y - gz.y) : 99, Math.hypot(x - cave.x, y - cave.y), Math.hypot(x - wp3.x, y - wp3.y));
+        if (s > bs) { bs = s; best = { x: x, y: y }; }
+      }
+      if (!best) return;
+      L.objs.push({ kind: 'sidedoor', x: best.x + 0.5, y: best.y + 0.5, to: sid });
+      sideSpots.push(best);
+    });
     // 區域名稱、怪物等級
     L.zones = {}; [1, 2, 3].forEach(function (z) { L.zones[z] = base + z; });
     L.floor = base + 1; L.mlvl = L.floor + S.DIFFS[diff].mlvl; L.areaName = S.AREAS[L.floor].name;
-    addProps(L, rnd, 0.022, [start, wp3, cave, L.gates[base + 1], L.gates[base + 2]]);
+    addProps(L, rnd, 0.022, [start, wp3, cave, L.gates[base + 1], L.gates[base + 2]].concat(sideSpots));
     // 寶箱、神龕、怪物 (每區)
     var SHR = Object.keys(S.SHRINES);
     L.spawns = [];
@@ -495,10 +513,61 @@
     L.rnd = rnd;
     return L;
   };
+  // ---- 支線區域 ----
+  var SIDE_TINT = { nest: '#5a6a20', vault: '#b08020', shrine: '#4060c0' };
+  function mixHex(a, b, t) {
+    var x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16), o = '#';
+    [16, 8, 0].forEach(function (s) { var v = Math.round((x >> s & 255) * (1 - t) + (y >> s & 255) * t); o += (v < 16 ? '0' : '') + v.toString(16); });
+    return o;
+  }
+  S.makeSide = function (id, diff, seed) {
+    var A = S.AREAS[id], type = A.side;
+    var L = S.makeFloor(A.lvl, diff, seed || (id * 7919 + diff * 104729 + (Date.now() & 0xffff)), { w: 74, h: 58, kind: type === 'vault' ? 'rooms' : type === 'nest' ? 'cave' : null });
+    var rnd = L.rnd, th = L.theme, tint = SIDE_TINT[type];
+    L.theme = {}; for (var k in th) L.theme[k] = th[k];
+    ['floor', 'floor2', 'wall', 'wallTop', 'deco'].forEach(function (k) { L.theme[k] = mixHex(th[k], tint, k === 'deco' ? 0.45 : 0.22); });
+    L.theme.name = th.name + '・' + S.SIDE_TYPES[type];
+    L.side = id; L.areaName = A.name; L.bakeSeed = id * 13 + diff;
+    var ex = L.objs.filter(function (o) { return o.kind === 'exit'; })[0], far = ex ? { x: Math.floor(ex.x), y: Math.floor(ex.y) } : L.start;
+    var wpo = L.objs.filter(function (o) { return o.kind === 'waypoint'; })[0];
+    L.objs = L.objs.filter(function (o) { return o.kind !== 'exit' && o.kind !== 'waypoint' && o.kind !== 'up'; });
+    var s0 = wpo ? { x: wpo.x, y: wpo.y } : { x: L.start.x - 0.5, y: L.start.y + 0.5 };
+    L.objs.push({ kind: 'up', x: s0.x, y: s0.y, to: A.from, side: id });
+    var cells = [];
+    for (var i = 0; i < L.w * L.h; i++) if (L.tiles[i] === 0 && L.dmap[i] > 10 && L.dmap[i] < 1e8 && openAround(L, i % L.w, (i / L.w) | 0, 1)) cells.push(i);
+    function spot() {
+      for (var t = 0; t < 200; t++) {
+        var c = cells[Math.floor(rnd() * cells.length)], x = c % L.w, y = (c / L.w) | 0;
+        if (L.objs.some(function (o) { return Math.abs(o.x - x) < 4 && Math.abs(o.y - y) < 4; })) continue;
+        return { x: x, y: y };
+      }
+      return null;
+    }
+    var mobs = th.mobs, n, p, j;
+    if (type === 'nest') {                    // 巢穴：只有一種怪，數量很多，最深處是巢穴之主
+      var one = A.mob || mobs[(id * 3) % mobs.length];
+      L.spawns.forEach(function (s) { s.type = one; s.n += 2; });
+      for (j = 0; j < 8; j++) { p = spot(); if (p) L.spawns.push({ x: p.x, y: p.y, type: one, n: 4 + Math.floor(rnd() * 3) }); }
+      L.nestType = one;
+    } else if (type === 'vault') {           // 寶庫：怪少但都是菁英，寶箱多
+      L.spawns = L.spawns.filter(function (s, idx) { return idx % 2 === 0; });
+      L.spawns.forEach(function (s) { if (!s.elite) s.elite = 'champion'; });
+      for (j = 0; j < 7; j++) { p = spot(); if (p) L.objs.push({ kind: 'chest', x: p.x + 0.5, y: p.y + 0.5, rare: rnd() < 0.5 }); }
+    } else {                                  // 聖所：神龕很多，守衛是冠軍怪
+      var SH = Object.keys(S.SHRINES);
+      for (j = 0; j < 5; j++) { p = spot(); if (p) L.objs.push({ kind: 'shrine', shrine: SH[Math.floor(rnd() * SH.length)], x: p.x + 0.5, y: p.y + 0.5 }); }
+      L.spawns.forEach(function (s) { if (!s.elite && rnd() < 0.4) s.elite = 'champion'; });
+    }
+    // 最深處：區域之主 (金色菁英) + 大寶箱
+    L.spawns.push({ x: far.x, y: far.y, type: L.nestType || mobs[Math.floor(rnd() * mobs.length)], n: 1, elite: 'unique', sideBoss: 1 });
+    L.objs.push({ kind: 'chest', x: far.x + 1.5, y: far.y + 0.5, rare: true, big: 1 });
+    L.sideBossAt = far;
+    return L;
+  };
   // 地區 f 的地圖：野外區域回傳整張野外地圖
   S.makeArea = function (f, diff, seed) {
     var A = S.AREAS[f];
-    return A.kind === 'out' ? S.makeOutdoor(A.act, diff, seed) : S.makeFloor(f, diff, seed);
+    return A.kind === 'out' ? S.makeOutdoor(A.act, diff, seed) : A.kind === 'side' ? S.makeSide(f, diff, seed) : S.makeFloor(f, diff, seed);
   };
 
   // 神龕
