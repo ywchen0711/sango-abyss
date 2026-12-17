@@ -51,14 +51,15 @@
   // ---- 武器點陣圖：尖端朝上，軸心 (握把) 位置 piv ----
   // m 亮金屬 M 暗金屬 e 刃口 k 木 K 暗木 g 金飾 r 穗 c 寶石 C 寶石亮
   var WGRID = {
-    sword: { piv: [1, 10], g: ['.e.', '.em', '.em', '.em', '.em', '.em', '.em', '.em', 'gMg', '.k.', '.k.', '.g.'] },
-    axe:   { piv: [1, 9],  g: ['.k.MM.', '.kMmmM', '.kMmme', '.kMmmM', '.k.MM.', '.k....', '.k....', '.k....', '.k....', '.k....', '.K....'] },
-    mace:  { piv: [2, 9],  g: ['.M.M.', 'MmmmM', 'Mmemm', 'MmmmM', '.MgM.', '..k..', '..k..', '..k..', '..k..', '..k..', '..K..'] },
-    spear: { piv: [2, 12], g: ['..e..', '.eme.', '.mmM.', '..M..', '.rgr.', '.r.r.', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '..K..'] },
-    staff: { piv: [2, 9],  g: ['..c..', '.cCc.', '..c..', '.gkg.', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '..K..'] },
-    wand:  { piv: [1, 6],  g: ['.c.', 'cCc', '.c.', '.g.', '.k.', '.k.', '.k.', '.K.'] },
-    claw:  { piv: [2, 5],  g: ['.e..e', '.m..m', 'em.em', 'mM.mM', 'MMMMM', '.kKk.'] },
-    crossbow: { piv: [2, 6], g: ['..e..', 'KkMkK', 'k.k.k', '..k..', '..k..', '..k..', '..k..', '..K..'] }
+    // 人物身高約 12 像素、手在身體中間：劍約 2/3 身高、槍比人略高
+    sword: { piv: [1, 6],  g: ['.e', '.e', 'em', 'em', 'em', 'gMg', '.k.', '.g.'] },
+    axe:   { piv: [1, 5],  g: ['.kM', '.kmM', '.kme', '.kM', '.k', '.k', '.K'] },
+    mace:  { piv: [1, 5],  g: ['MmM', 'mem', 'MmM', '.g', '.k', '.k', '.K'] },
+    spear: { piv: [1, 10], g: ['.e', 'eme', '.M', 'r.r', '.k', '.k', '.k', '.k', '.k', '.k', '.k', '.k', '.K'] },
+    staff: { piv: [1, 7],  g: ['.c', 'cCc', 'gkg', '.k', '.k', '.k', '.k', '.k', '.k', '.k', '.K'] },
+    wand:  { piv: [1, 4],  g: ['.c', 'cCc', '.g', '.k', '.k', '.K'] },
+    claw:  { piv: [1, 3],  g: ['e.e', 'm.m', 'MMM', 'kKk'] },
+    crossbow: { piv: [2, 4], g: ['..e', 'KkMkK', '..k', '..k', '..k', '..K'] }
   };
   function shade(hex, k) { var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16 & 255) * k), g = Math.round((n >> 8 & 255) * k), b = Math.round((n & 255) * k); return '#' + ((1 << 24) + (Math.min(255, r) << 16) + (Math.min(255, g) << 8) + Math.min(255, b)).toString(16).slice(1); }
   function weaponPix(kind, tier, q, pull, look) {
@@ -67,15 +68,15 @@
     var col = { m: M[0], M: M[1], e: look && look.metal ? shade(M[0], 1.18) : tier >= 2 ? '#c4ccd8' : M[0], k: Wd[0], K: Wd[1], g: gold, r: q === 'unique' ? '#d8a040' : '#a83030', c: gem, C: '#c8d8f0' };
     var grid, piv;
     if (kind === 'bow') {                         // 弓：程式畫，pull = 拉弦距離
-      var Hh = 13, mid = 6, wpx = [];
+      var Hh = 11, mid = 5, wpx = [];
       for (var y = 0; y < Hh; y++) {
-        var dy = Math.abs(y - mid), limb = dy >= 6 ? 0 : dy >= 5 ? 1 : dy >= 4 ? 2 : 3;
+        var dy = Math.abs(y - mid), limb = dy >= 5 ? 0 : dy >= 4 ? 1 : 2;
         wpx.push([limb + 4, y, y === mid ? gold : dy % 3 === 2 ? Wd[1] : Wd[0]]);
-        var sx = 4 - Math.round(pull * (1 - dy / 6));
-        if (dy < 6) wpx.push([sx, y, '#d8d0b8']);
+        var sx = 4 - Math.round(pull * (1 - dy / 5));
+        if (dy < 5) wpx.push([sx, y, '#b8b09c']);
       }
-      if (pull > 0) for (var ax = 4 - Math.round(pull); ax <= 9; ax++) wpx.push([ax, mid, ax >= 8 ? M[0] : '#b89060']);
-      return { px: wpx, piv: [7, mid] };
+      if (pull > 0) for (var ax = 4 - Math.round(pull); ax <= 8; ax++) wpx.push([ax, mid, ax >= 7 ? M[0] : '#b89060']);
+      return { px: wpx, piv: [6, mid] };
     }
     var W = WGRID[kind]; if (!W) return null;
     grid = W.g; piv = W.piv;
@@ -103,7 +104,7 @@
         ox = p < 0.3 ? -2 * p / 0.3 : p < 0.55 ? -2 + 7 * (p - 0.3) / 0.25 : 5 * (1 - (p - 0.55) / 0.45);
       } else if (kind === 'claw') { ox = 4 * s; a = 90; }
     } else if (atk === 'ranged') {
-      if (kind === 'bow') { pull = p < 0.6 ? 3 * p / 0.6 : 0; ox = p >= 0.6 ? -1 * (1 - (p - 0.6) / 0.4) : 0; }
+      if (kind === 'bow') { pull = p < 0.6 ? 2 * p / 0.6 : 0; ox = p >= 0.6 ? -1 * (1 - (p - 0.6) / 0.4) : 0; }
       else if (kind === 'crossbow') { ox = p > 0.3 && p < 0.7 ? -2 : 0; a = 90 - (p > 0.3 && p < 0.6 ? 10 : 0); }
       else { a = a - 30 * s; oy = -2 * s; }
     } else {                                       // 施法：武器舉高
