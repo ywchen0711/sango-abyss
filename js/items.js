@@ -1,0 +1,199 @@
+/*
+ * 物品：底材、詞綴 (前綴 / 後綴)、品質 (普通 / 魔法 / 稀有 / 傳奇)、掉落、說明文字
+ */
+(function (S) {
+  'use strict';
+
+  S.SLOTS = { weapon: '武器', offhand: '副手', helm: '頭盔', armor: '鎧甲', gloves: '手套', boots: '靴子', belt: '腰帶', amulet: '項鍊', ring1: '戒指', ring2: '戒指' };
+  S.SLOT_KEYS = Object.keys(S.SLOTS);
+  S.QUALITY = {
+    normal: { name: '普通', color: '#e8e8e8' },
+    magic:  { name: '魔法', color: '#7080ff' },
+    rare:   { name: '稀有', color: '#f8e040' },
+    unique: { name: '傳奇', color: '#d8a040' }
+  };
+
+  // 武器：dmg 傷害倍率、spd 攻速倍率、ranged 遠程
+  S.WEAPONS = {
+    sword:    { names: ['短劍', '長劍', '青鋒劍', '龍泉劍'], dmg: 1.0, spd: 1.05 },
+    axe:      { names: ['手斧', '戰斧', '開山斧', '宣花斧'], dmg: 1.2, spd: 0.9 },
+    mace:     { names: ['木棒', '鐵錘', '狼牙棒', '雷公錘'], dmg: 1.1, spd: 0.95 },
+    spear:    { names: ['木槍', '長槍', '點鋼槍', '龍膽槍'], dmg: 1.15, spd: 0.95 },
+    staff:    { names: ['木杖', '鐵杖', '烏木杖', '玄冥杖'], dmg: 0.85, spd: 1.0, caster: 1 },
+    wand:     { names: ['短杖', '骨杖', '幽冥杖', '招魂幡'], dmg: 0.7, spd: 1.1, caster: 1 },
+    claw:     { names: ['拳刃', '鐵爪', '虎爪', '龍爪刃'], dmg: 0.9, spd: 1.2 },
+    bow:      { names: ['短弓', '長弓', '鐵胎弓', '霸王弓'], dmg: 1.0, spd: 1.0, ranged: 1 },
+    crossbow: { names: ['輕弩', '強弩', '連弩', '諸葛弩'], dmg: 1.15, spd: 0.85, ranged: 1 }
+  };
+  S.WEAPON_KEYS = Object.keys(S.WEAPONS);
+  // 防具：def 防禦倍率；offhand 盾牌有格擋
+  S.ARMORS = {
+    offhand: { names: ['木盾', '鐵盾', '虎頭盾', '玄武盾'], def: 1.2, block: 20 },
+    helm:    { names: ['頭巾', '鐵盔', '虎頭盔', '紫金冠'], def: 0.8 },
+    armor:   { names: ['布衣', '皮甲', '鎖子甲', '明光鎧'], def: 1.6 },
+    gloves:  { names: ['布手套', '皮手套', '鐵護手', '金絲手套'], def: 0.5 },
+    boots:   { names: ['草鞋', '皮靴', '鐵靴', '踏雲靴'], def: 0.5 },
+    belt:    { names: ['布帶', '皮帶', '鐵扣帶', '獅蠻帶'], def: 0.4 },
+    amulet:  { names: ['護身符'], def: 0 },
+    ring1:   { names: ['戒指'], def: 0 }
+  };
+
+  // 詞綴：[名稱, 最低物品等級, 最小值, 最大值]；on: 可出現的部位 (w 武器、a 防具、j 首飾、或部位名)
+  S.PREFIXES = {
+    wdmgPct:  { on: 'w', tiers: [['鋒利的', 1, 15, 30], ['殘暴的', 12, 31, 60], ['嗜血的', 26, 61, 100], ['滅世的', 45, 101, 150]] },
+    defPct:   { on: 'a', tiers: [['堅固的', 1, 15, 30], ['強化的', 12, 31, 60], ['神聖的', 26, 61, 100], ['不朽的', 45, 101, 140]] },
+    life:     { on: 'aj', tiers: [['結實的', 1, 6, 15], ['強壯的', 10, 16, 30], ['巨人的', 24, 31, 50], ['泰坦的', 42, 51, 80]] },
+    mana:     { on: 'aj w', tiers: [['靈動的', 1, 6, 15], ['睿智的', 10, 16, 30], ['玄妙的', 24, 31, 50]] },
+    resAll:   { on: 'aj', tiers: [['七彩的', 8, 4, 8], ['彩虹的', 22, 9, 15], ['稜鏡的', 40, 16, 22]] },
+    resFire:  { on: 'aj', tiers: [['赤紅的', 1, 8, 15], ['烈陽的', 14, 16, 30]] },
+    resCold:  { on: 'aj', tiers: [['天藍的', 1, 8, 15], ['冰川的', 14, 16, 30]] },
+    resLight: { on: 'aj', tiers: [['金黃的', 1, 8, 15], ['雷鳴的', 14, 16, 30]] },
+    resPoison:{ on: 'aj', tiers: [['翠綠的', 1, 8, 15], ['碧玉的', 14, 16, 30]] },
+    fireDmg:  { on: 'wj', tiers: [['燃燒的', 1, 2, 5], ['烈焰的', 14, 6, 14], ['焚天的', 30, 15, 30]] },
+    coldDmg:  { on: 'wj', tiers: [['寒霜的', 1, 2, 5], ['冰封的', 14, 6, 14], ['極寒的', 30, 15, 30]] },
+    lightDmg: { on: 'wj', tiers: [['電光的', 1, 1, 8], ['雷霆的', 14, 3, 20], ['天雷的', 30, 6, 40]] },
+    poisonDmg:{ on: 'wj', tiers: [['有毒的', 1, 4, 8], ['劇毒的', 14, 10, 24], ['瘟疫的', 30, 26, 50]] },
+    spellPct: { on: 'w j', tiers: [['術士的', 6, 5, 12], ['大師的', 20, 13, 25], ['天師的', 38, 26, 40]] },
+    skillsClass: { on: 'w amulet helm', tiers: [['', 10, 1, 1], ['', 30, 2, 2]], cls: 1 },
+    mf:       { on: 'aj', tiers: [['幸運的', 4, 5, 15], ['寶藏的', 20, 16, 30]] },
+    minionPct:{ on: 'w helm amulet', tiers: [['統領的', 8, 10, 20], ['君王的', 25, 21, 40]] }
+  };
+  S.SUFFIXES = {
+    str:   { on: 'wa j', tiers: [['之力', 1, 1, 5], ['之巨力', 12, 6, 12], ['之神力', 28, 13, 20]] },
+    dex:   { on: 'wa j', tiers: [['之巧', 1, 1, 5], ['之靈巧', 12, 6, 12], ['之神巧', 28, 13, 20]] },
+    vit:   { on: 'a j', tiers: [['之壯', 1, 1, 5], ['之強健', 12, 6, 12], ['之不死', 28, 13, 20]] },
+    ene:   { on: 'w a j', tiers: [['之智', 1, 1, 5], ['之睿智', 12, 6, 12], ['之通神', 28, 13, 20]] },
+    ias:   { on: 'w gloves', tiers: [['之速', 4, 5, 10], ['之迅捷', 16, 11, 20], ['之神速', 32, 21, 30]] },
+    fcr:   { on: 'w amulet ring1', tiers: [['之慧', 6, 5, 10], ['之奇才', 20, 11, 20]] },
+    frw:   { on: 'boots', tiers: [['之行', 1, 10, 15], ['之疾風', 14, 16, 25], ['之追風', 30, 26, 35]] },
+    leech: { on: 'w ring1 amulet gloves', tiers: [['之蚊', 4, 2, 4], ['之蝙蝠', 16, 5, 8]] },
+    mleech:{ on: 'w ring1 amulet', tiers: [['之吸魔', 6, 2, 4], ['之噬魔', 18, 5, 7]] },
+    regen: { on: 'a j', tiers: [['之再生', 1, 1, 3], ['之復甦', 16, 4, 8]] },
+    crit:  { on: 'w gloves amulet', tiers: [['之致命', 8, 3, 6], ['之殺戮', 24, 7, 12]] },
+    lifeOnKill: { on: 'w a', tiers: [['之吞噬', 4, 2, 5], ['之饕餮', 18, 6, 12]] },
+    gf:    { on: 'aj', tiers: [['之貪婪', 1, 20, 40], ['之財神', 16, 41, 80]] },
+    def:   { on: 'a', tiers: [['之守護', 1, 5, 15], ['之鐵壁', 16, 16, 40]] },
+    thorns:{ on: 'armor offhand', tiers: [['之荊棘', 4, 3, 8], ['之刺蝟', 18, 9, 24]] },
+    xpPct: { on: 'j helm', tiers: [['之學識', 10, 3, 6]] },
+    maxDmg:{ on: 'w ring1 gloves', tiers: [['之鋒', 1, 1, 4], ['之銳', 12, 5, 10], ['之破', 28, 11, 20]] }
+  };
+
+  S.UNIQUE_NAMES = {
+    weapon: ['青龍偃月', '方天畫戟', '倚天', '青釭', '丈八蛇矛', '雌雄雙股', '七星寶刀', '養由基弓', '古錠刀', '鐵脊蛇矛'],
+    offhand: ['八卦盾', '藤牌', '玄武甲盾'], helm: ['紫金冠', '虎頭盔', '鳳翅盔'], armor: ['明光鎧', '獸面吞頭鎧', '黃金甲'],
+    gloves: ['金絲手', '鐵臂'], boots: ['踏雪', '赤兔靴'], belt: ['獅蠻帶', '玉帶'], amulet: ['傳國玉璽', '八卦護心鏡', '和氏璧'],
+    ring1: ['麒麟戒', '鳳凰環', '蟠龍戒']
+  };
+
+  function rnd(a, b) { return a + Math.floor(S.rand() * (b - a + 1)); }
+  function pick(a) { return a[Math.floor(S.rand() * a.length)]; }
+  S.rand = Math.random;
+  var seq = 1;
+  S.newId = function () { return Date.now().toString(36) + (seq++).toString(36); };
+
+  function slotTag(slot) { return slot === 'weapon' ? 'w' : (slot === 'amulet' || slot === 'ring1') ? 'j' : 'a'; }
+  function affixOk(def, slot) {
+    var on = def.on, tag = slotTag(slot);
+    return on.split(/\s+/).some(function (p) { return p === slot || (p.length <= 2 && p.indexOf(tag) >= 0); });
+  }
+
+  // ilvl：物品等級   q：品質 (不給就隨機)   opts: { slot, kind, cls (偏好職業), mf }
+  S.makeItem = function (ilvl, q, opts) {
+    opts = opts || {};
+    var slot = opts.slot || pick(['weapon', 'weapon', 'offhand', 'helm', 'armor', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring1']);
+    if (slot === 'ring2') slot = 'ring1';
+    var tier = Math.max(0, Math.min(3, Math.floor(ilvl / 16) + (S.rand() < 0.25 ? 1 : 0) - (S.rand() < 0.2 ? 1 : 0)));
+    var it = { id: S.newId(), slot: slot, ilvl: ilvl, q: q || 'normal', aff: [] };
+    var scale = (3 + ilvl * 1.6) * Math.pow(1.025, ilvl) * (0.75 + tier * 0.12);
+    if (slot === 'weapon') {
+      var kind = opts.kind || (opts.cls && S.rand() < 0.5 ? S.CLASSES[opts.cls].weapon : pick(S.WEAPON_KEYS));
+      var W = S.WEAPONS[kind];
+      it.kind = kind;
+      it.base = W.names[Math.min(tier, W.names.length - 1)];
+      var avg = scale * W.dmg * (W.ranged ? 0.95 : 1);
+      it.dmg = [Math.max(1, Math.round(avg * 0.7)), Math.max(2, Math.round(avg * 1.3))];
+      it.spd = W.spd;
+      if (W.ranged) it.ranged = 1;
+    } else {
+      var A = S.ARMORS[slot];
+      it.base = A.names[Math.min(tier, A.names.length - 1)];
+      if (A.def) it.def = Math.max(1, Math.round((2 + ilvl * 1.5) * Math.pow(1.02, ilvl) * A.def * (0.8 + tier * 0.15)));
+      if (A.block) it.block = A.block + tier * 3;
+    }
+    var nPre = 0, nSuf = 0;
+    if (it.q === 'magic') { nPre = S.rand() < 0.6 ? 1 : 0; nSuf = nPre && S.rand() < 0.5 ? 0 : 1; if (!nPre && !nSuf) nSuf = 1; }
+    if (it.q === 'rare') { var n = rnd(3, 6); nPre = Math.min(3, rnd(1, n - 1)); nSuf = Math.min(3, n - nPre); }
+    if (it.q === 'unique') { nPre = 3; nSuf = 3; }
+    addAffixes(it, S.PREFIXES, nPre, 'pre', opts.cls);
+    addAffixes(it, S.SUFFIXES, nSuf, 'suf', opts.cls);
+    if (it.q === 'unique') {                     // 傳奇：詞綴都取最高等級，另外加一條所有技能 +1
+      it.aff.forEach(function (a) { a.v = Math.round(a.v * 1.35); });
+      if (ilvl >= 15) it.aff.push({ k: 'skillsAll', v: 1 });
+      it.uname = pick(S.UNIQUE_NAMES[slot]);
+      if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.3), Math.round(it.dmg[1] * 1.3)];
+      if (it.def) it.def = Math.round(it.def * 1.3);
+    }
+    if (it.q === 'rare') it.rname = pick(['血', '魂', '影', '龍', '虎', '鳳', '鬼', '雷', '霜', '炎']) + pick(['之牙', '之刃', '之握', '之心', '之眼', '之魄', '之怒', '之誓']);
+    it.req = Math.max(1, Math.floor(ilvl * (it.q === 'normal' ? 0.6 : 0.85)));
+    return it;
+  };
+
+  function addAffixes(it, table, n, kind, cls) {
+    var keys = Object.keys(table).filter(function (k) { return affixOk(table[k], it.slot) && table[k].tiers[0][1] <= it.ilvl; });
+    for (var i = 0; i < n && keys.length; i++) {
+      var k = keys.splice(Math.floor(S.rand() * keys.length), 1)[0], def = table[k];
+      var ok = def.tiers.filter(function (t) { return t[1] <= it.ilvl; });
+      var t = it.q === 'unique' ? ok[ok.length - 1] : ok[Math.max(0, ok.length - 1 - Math.floor(S.rand() * Math.min(2, ok.length)))];
+      var a = { k: k, v: rnd(t[2], t[3]), n: t[0], g: kind };
+      if (def.cls) { a.cls = cls && S.rand() < 0.7 ? cls : pick(S.CLASS_KEYS); a.n = S.CLASSES[a.cls].name + '之'; }
+      it.aff.push(a);
+    }
+  }
+
+  S.itemName = function (it) {
+    if (it.potion) return it.potion === 'hp' ? '生命藥水' : '法力藥水';
+    if (it.q === 'unique') return it.uname;
+    if (it.q === 'rare') return it.rname;
+    var pre = it.aff.filter(function (a) { return a.g === 'pre'; })[0], suf = it.aff.filter(function (a) { return a.g === 'suf'; })[0];
+    return (pre ? pre.n : '') + it.base + (suf ? suf.n : '');
+  };
+  S.itemColor = function (it) { return it.potion ? (it.potion === 'hp' ? '#ff6060' : '#6080ff') : S.QUALITY[it.q].color; };
+
+  S.statLine = function (k, v, a) {
+    if (k === 'skillsClass') return '+' + v + ' ' + S.CLASSES[a.cls].name + '技能等級';
+    if (k === 'skillsAll') return '+' + v + ' 所有技能等級';
+    var name = S.STAT_NAMES[k] || k, pct = / %$/.test(name);
+    return (v >= 0 ? '+' : '') + (Math.round(v * 10) / 10) + (pct ? '% ' + name.replace(' %', '') : ' ' + name);
+  };
+
+  S.itemValue = function (it) {
+    if (it.potion) return 10;
+    var m = { normal: 1, magic: 3, rare: 7, unique: 15 }[it.q];
+    return Math.round((10 + it.ilvl * it.ilvl * 0.6 + it.ilvl * 5) * m * (1 + it.aff.length * 0.15));
+  };
+
+  S.itemTooltip = function (it, hero) {
+    var h = '<div class="tt-name" style="color:' + S.itemColor(it) + '">' + S.itemName(it) + '</div>';
+    if (it.potion) return h + '<div>' + (it.potion === 'hp' ? '回復 40% 生命 (Q)' : '回復 40% 法力 (E)') + '</div>';
+    if (it.q === 'unique' || it.q === 'rare') h += '<div style="color:' + S.itemColor(it) + '">' + it.base + '</div>';
+    h += '<div class="tt-sub">' + S.SLOTS[it.slot] + '　' + S.QUALITY[it.q].name + '　物品等級 ' + it.ilvl + '</div>';
+    if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + '</div>';
+    if (it.def) h += '<div>防禦：' + it.def + '</div>';
+    if (it.block) h += '<div>格擋：' + it.block + '%</div>';
+    it.aff.forEach(function (a) { h += '<div class="tt-aff">' + S.statLine(a.k, a.v, a) + '</div>'; });
+    var low = hero && hero.lvl < it.req;
+    h += '<div class="' + (low ? 'tt-bad' : 'tt-sub') + '">需求等級 ' + it.req + '</div>';
+    h += '<div class="tt-sub">價值 ' + S.itemValue(it) + ' 金</div>';
+    return h;
+  };
+
+  // 掉落品質：mf 越高越容易出稀有 (遞減)
+  S.rollQuality = function (mf, bonus) {
+    var r = S.rand(), b = bonus || 1;
+    var eff = function (x) { return 1 + x * 2.5 / (x + 250); };
+    if (r < 0.012 * b * eff(mf)) return 'unique';
+    if (r < 0.07 * b * eff(mf * 1.2)) return 'rare';
+    if (r < 0.36 * b * (1 + mf / 100)) return 'magic';
+    return 'normal';
+  };
+})(window.Sango);

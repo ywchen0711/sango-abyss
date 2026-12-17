@@ -1,0 +1,777 @@
+/*
+ * 主程式：選角 / 存檔、地圖切換 (城鎮 / 地城 / 傳送門 / 傳送點)、輸入、介面 (角色、背包、技能、商店、倉庫、傳送點)
+ */
+(function (S) {
+  'use strict';
+  var G = S.G, Rd = S.Render;
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('view');
+  var INV_MAX = 40, STASH_MAX = 80, SLOTS = 3;
+
+  // ======================= 存檔 =======================
+  function key(slot) { return 'abyss-slot-' + slot; }
+  S.loadSlot = function (slot) { try { return JSON.parse(localStorage.getItem(key(slot))); } catch (e) { return null; } };
+  G.save = function () {
+    if (!G.hero || G.slot == null) return;
+    var h = G.hero, keep = h._st;
+    delete h._st;
+    try { localStorage.setItem(key(G.slot), JSON.stringify(h)); } catch (e) { /* 空間不足 */ }
+    h._st = keep;
+  };
+
+  // ======================= 選角畫面 =======================
+  function iconURL(sprite, pal, size) {
+    var img = S.spriteImg(sprite, pal, 0, false);
+    var c = document.createElement('canvas'); c.width = c.height = size || 48;
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL();
+  }
+  function heroPal(cls) { return S.mergePal(S.SIDE_PALETTES[0], S.CLASSES[cls].pal); }
+
+  function showTitle() {
+    $('title').hidden = false; $('game').hidden = true;
+    var h = '<div class="slots">';
+    for (var i = 0; i < SLOTS; i++) {
+      var d = S.loadSlot(i);
+      h += '<div class="slot">';
+      if (d) {
+        h += '<img src="' + iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls)) + '"><div><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
+             S.DIFFS[d.diff].name + '・最深第 ' + d.wp[d.diff] + ' 層</div><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button>';
+      } else h += '<div class="empty">空的存檔欄</div><button data-new="' + i + '">建立角色</button>';
+      h += '</div>';
+    }
+    h += '</div><div id="picker" hidden></div>';
+    $('title-body').innerHTML = h;
+  }
+  function showPicker(slot) {
+    var h = '<h2>選擇職業</h2><div class="classes">';
+    S.CLASS_KEYS.forEach(function (k) {
+      var C = S.CLASSES[k];
+      h += '<button class="cls" data-cls="' + k + '"><img src="' + iconURL(C.sprite, heroPal(k), 64) + '"><b>' + C.name + '</b><small>' + C.desc +
+           '</small><span>' + C.trees.join('・') + '</span></button>';
+    });
+    h += '</div><label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>';
+    var p = $('picker'); p.hidden = false; p.innerHTML = h; p.dataset.slot = slot;
+    p.scrollIntoView({ behavior: 'smooth' });
+  }
+  $('title-body').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.load != null) startGame(+b.dataset.load, S.loadSlot(+b.dataset.load));
+    else if (b.dataset.new != null) showPicker(+b.dataset.new);
+    else if (b.dataset.del != null) { if (confirm('確定刪除這個角色？')) { localStorage.removeItem(key(+b.dataset.del)); showTitle(); } }
+    else if (b.dataset.cls) {
+      var slot = +$('picker').dataset.slot, name = ($('hero-name').value || '').trim();
+      var hero = S.newHero(b.dataset.cls, name || S.CLASSES[b.dataset.cls].name);
+      startGame(slot, hero);
+    }
+  });
+
+  // ======================= 開始 / 地圖切換 =======================
+  function startGame(slot, hero) {
+    G.slot = slot; G.hero = hero;
+    fixHero(hero);
+    $('title').hidden = true; $('game').hidden = false;
+    G.me = new S.Ent({ kind: 'hero', side: 0, x: 0, y: 0, hp: 1, maxHp: 1, mp: 1, maxMp: 1, scale: 1, lvl: hero.lvl });
+    G.town = S.makeTown();
+    G.dungeon = null; G.portal = null;
+    G.refresh();
+    G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
+    enter(G.town, G.town.start.x, G.town.start.y);
+    Rd.resize(canvas);
+    G.save();
+    G.msg('歡迎，' + hero.name + '。走到傳送點（藍色石台）進入地城。按 H 看操作說明。', '#f0e0a0');
+    renderAll();
+  }
+  function fixHero(h) {
+    h.bar = h.bar || [null, null, null, null, null, null, null, null];
+    h.pots = h.pots || { hp: 0, mp: 0 };
+    h.wp = h.wp || [1, 0, 0];
+    h.stash = h.stash || [];
+  }
+
+  function enter(L, x, y) {
+    var me = G.me, old = G.L;
+    var minions = old ? old.ents.filter(function (e) { return e.kind === 'minion' && !e.dead; }) : [];
+    if (old) old.ents = old.ents.filter(function (e) { return e !== me && e.kind !== 'minion' && e.kind !== 'trap'; });
+    if (old) old.projs = [];
+    G.L = L;
+    me.x = x + 0.5; me.y = y + 0.5; me.path = null; me.dead = false;
+    G.pending = null;
+    L.ents = L.ents.filter(function (e) { return e !== me; });
+    L.ents.push(me);
+    minions.forEach(function (m) { m.x = me.x + (Math.random() - 0.5) * 2; m.y = me.y + (Math.random() - 0.5) * 2; if (L.solid(m.x, m.y)) { m.x = me.x; m.y = me.y; } m.path = null; L.ents.push(m); });
+    L.flowT = 0;
+    if (L.town) {
+      L.objs = L.objs.filter(function (o) { return o.kind !== 'portal'; });
+      if (G.portal) L.objs.push({ kind: 'portal', x: 18.5, y: 11.5, floor: G.portal.L.floor });
+      G.save();
+    }
+    updateTopbar();
+  }
+  G.enter = enter;
+
+  function goFloor(floor, diff) {
+    var h = G.hero;
+    if (diff == null) diff = h.diff;
+    h.diff = diff;
+    var L = S.makeFloor(floor, diff);
+    G.dungeon = L;
+    if (G.portal) G.portal = null;
+    h.wp[diff] = Math.max(h.wp[diff] || 0, floor);
+    h.best = Math.max(h.best || 0, floor + diff * S.MAX_FLOOR);
+    enter(L, L.start.x, L.start.y);
+    G.refresh();
+    G.msg((diff ? S.DIFFS[diff].name + '・' : '') + '第 ' + floor + ' 層　' + L.theme.name + (L.bossFloor ? '（首領層）' : ''), '#f0e0a0');
+    G.save();
+  }
+  G.goFloor = goFloor;
+
+  G.onBossKilled = function (b) {
+    var L = G.L, h = G.hero;
+    G.msg('擊敗 ' + b.name + '！', '#f8d040');
+    S.sound('win');
+    if (L.floor >= S.MAX_FLOOR) {
+      if (h.diff < S.DIFFS.length - 1) {
+        h.wp[h.diff + 1] = Math.max(1, h.wp[h.diff + 1] || 0);
+        G.msg('通關' + S.DIFFS[h.diff].name + '難度！傳送點可以選擇「' + S.DIFFS[h.diff + 1].name + '」難度了。', '#f8d040');
+      } else G.msg('你通關了地獄難度，魔域已被平定！', '#f8d040');
+      L.objs.push({ kind: 'portal', x: b.x, y: b.y, town: true });
+    } else {
+      L.objs.push({ kind: 'exit', x: Math.floor(b.x) + 0.5, y: Math.floor(b.y) + 0.5 });
+    }
+    G.save();
+  };
+
+  G.onHeroDeath = function () {
+    var h = G.hero, lost = Math.floor(h.gold * 0.1);
+    h.gold -= lost;
+    G.msg('你倒下了……失去 ' + lost + ' 金，回到營地。', '#ff6060');
+    S.sound('lose');
+    G.dead = 2;
+  };
+
+  G.refresh = function () {
+    var h = G.hero, me = G.me;
+    me.buffs = me.buffs.filter(function (b) { return b.id !== 'aura'; });
+    if (h.aura && (!S.slvl(h, h.aura) || !S.SKILLS[h.aura] || S.SKILLS[h.aura].cls !== h.cls)) h.aura = null;
+    if (h.aura) {
+      var sk = S.SKILLS[h.aura];
+      S.heroStats(h);
+      if (sk.stats) me.buffs.push({ id: 'aura', stats: S.buffVals(sk, S.slvl(h, h.aura)), t: 1e9 });
+    }
+    var hpR = me.maxHp > 1 ? me.hp / me.maxHp : 1, mpR = me.maxMp > 1 ? me.mp / me.maxMp : 1;
+    G.st = S.heroStats(h, me);
+    if (h.aura && S.SKILLS[h.aura].stats && G.st.auraPct) {
+      me.buffs = me.buffs.filter(function (b) { return b.id !== 'aura'; });
+      me.buffs.push({ id: 'aura', stats: S.buffVals(S.SKILLS[h.aura], S.slvl(h, h.aura), 1 + G.st.auraPct / 100), t: 1e9 });
+      G.st = S.heroStats(h, me);
+    }
+    me.maxHp = G.st.lifeMax; me.maxMp = G.st.manaMax; me.lvl = h.lvl;
+    me.hp = Math.min(me.maxHp, Math.max(me.dead ? 0 : 1, me.maxHp * hpR)); me.mp = Math.min(me.maxMp, me.maxMp * mpR);
+    if (openPanel) renderPanel();
+  };
+
+  // ======================= 互動 =======================
+  G.interact = function (o) {
+    var h = G.hero, L = G.L, me = G.me;
+    if (o.kind === 'waypoint') { open('wp'); return; }
+    if (o.kind === 'exit') { goFloor(L.floor + 1); return; }
+    if (o.kind === 'portal') {
+      if (o.town) { G.portal = L.town ? null : { L: L, x: o.x, y: o.y }; if (!L.town) { G.portal = null; L.objs = L.objs.filter(function (p) { return p !== o; }); } enter(G.town, G.town.start.x, G.town.start.y); return; }
+      var P = G.portal;
+      if (P) { G.portal = null; G.dungeon = P.L; P.L.objs = P.L.objs.filter(function (p) { return p.kind !== 'portal' || !p.town || p.x !== P.x; }); enter(P.L, Math.floor(P.x), Math.floor(P.y)); }
+      return;
+    }
+    if (o.kind === 'chest') {
+      if (o.open) return;
+      o.open = true;
+      S.sound('chest', me);
+      var n = o.rare ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
+      for (var i = 0; i < n; i++) S.dropItem(L, o.x, o.y + 0.6, S.makeItem(L.mlvl, S.rollQuality(G.st.mf, o.rare ? 2.5 : 1.2), { cls: h.cls }));
+      S.dropGold(L, o.x, o.y + 0.6, Math.round(L.mlvl * (5 + Math.random() * 10) * (1 + G.st.gf / 100)));
+      if (Math.random() < 0.4) S.dropItem(L, o.x, o.y + 0.6, { id: S.newId(), potion: Math.random() < 0.6 ? 'hp' : 'mp', aff: [], q: 'normal' });
+      return;
+    }
+    if (o.kind === 'shrine') {
+      if (o.used) return;
+      o.used = true;
+      var sh = S.SHRINES[o.shrine];
+      S.sound('shrine', me);
+      G.msg(sh.name + '：' + sh.desc, sh.color);
+      if (sh.refill) { me.hp = me.maxHp; me.mp = me.maxMp; }
+      if (sh.loot) for (var j = 0; j < 3; j++) S.dropItem(L, o.x, o.y + 0.8, S.makeItem(L.mlvl, S.rollQuality(G.st.mf, 2), { cls: h.cls }));
+      if (sh.buff) { S.addBuff(me, { id: 'shrine', name: sh.name, stats: sh.buff, t: sh.dur, max: sh.dur }); G.refresh(); }
+      return;
+    }
+    if (o.kind === 'npc') {
+      if (o.npc === 'shop') { if (!G.stock || G.stockLvl !== h.lvl) restock(); open('shop'); }
+      else if (o.npc === 'stash') open('stash');
+      else if (o.npc === 'smith') open('smith');
+      else if (o.npc === 'gamble') open('gamble');
+    }
+  };
+  G.pickup = function (g) {
+    var L = G.L, h = G.hero;
+    if (g.gold) { h.gold += g.gold; S.sound('coin', G.me); }
+    else if (g.it.potion) h.pots[g.it.potion]++;
+    else {
+      if (h.inv.length >= INV_MAX) { G.msg('背包已滿', '#ff8080'); return; }
+      h.inv.push(g.it);
+      S.sound('equip', G.me);
+    }
+    L.items = L.items.filter(function (x) { return x !== g; });
+    if (openPanel === 'inv') renderPanel();
+  };
+
+  function restock() {
+    var h = G.hero, lv = Math.max(1, h.wp[h.diff] + S.DIFFS[h.diff].mlvl);
+    G.stock = [];
+    for (var i = 0; i < 12; i++) G.stock.push(S.makeItem(lv, Math.random() < 0.7 ? 'magic' : 'normal', { cls: h.cls, slot: i < 3 ? 'weapon' : undefined }));
+    G.stockLvl = h.lvl;
+  }
+  function potPrice() { return 20 + G.hero.lvl * 4; }
+
+  // ======================= 輸入 =======================
+  var mouse = { x: 0, y: 0, down: false, right: false };
+  function worldMouse() { var r = canvas.getBoundingClientRect(); return Rd.toWorld(mouse.x - r.left, mouse.y - r.top); }
+  function findHover() {
+    var L = G.L, w = worldMouse(), best = null, bd = 0.8;
+    if (!L) return;
+    L.ents.forEach(function (e) {
+      if (e.dead || e.kind !== 'mon' || !e.awake && !L.seen[Math.floor(e.y) * L.w + Math.floor(e.x)]) return;
+      var d = Math.hypot(e.x - w.x, e.y - 0.3 * (e.scale || 1) - w.y) / (e.scale || 1);
+      if (d < bd) { bd = d; best = e; }
+    });
+    G.hover = best;
+    G.hoverObj = null;
+    if (!best) L.objs.forEach(function (o) { if (Math.abs(o.x - w.x) < 0.7 && Math.abs(o.y - 0.3 - w.y) < 0.9 && (L.town || L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)])) G.hoverObj = o; });
+    G.hoverItem = null;
+    var r = canvas.getBoundingClientRect(), px = (mouse.x - r.left) * Rd.dpr, py = (mouse.y - r.top) * Rd.dpr;
+    Rd.labels.forEach(function (lb) { if (px >= lb.x && px <= lb.x + lb.w && py >= lb.y && py <= lb.y + lb.h) G.hoverItem = lb.ref; });
+    canvas.style.cursor = best ? 'crosshair' : (G.hoverObj || G.hoverItem) ? 'pointer' : 'default';
+  }
+  canvas.addEventListener('mousemove', function (ev) { mouse.x = ev.clientX; mouse.y = ev.clientY; });
+  canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  canvas.addEventListener('mousedown', function (ev) {
+    mouse.x = ev.clientX; mouse.y = ev.clientY;
+    if (!G.me || G.me.dead) return;
+    findHover();
+    if (ev.button === 2) { mouse.right = true; castRight(); return; }
+    if (ev.button !== 0) return;
+    mouse.down = true; G.holding = true;
+    leftClick(ev.shiftKey);
+  });
+  window.addEventListener('mouseup', function (ev) {
+    if (ev.button === 0) { mouse.down = false; G.holding = false; if (G.pending && G.pending.keep) G.pending.keep = false; }
+    if (ev.button === 2) mouse.right = false;
+  });
+  canvas.addEventListener('wheel', function (ev) {
+    ev.preventDefault();
+    Rd.zoom = Math.max(2, Math.min(5, Rd.zoom + (ev.deltaY < 0 ? 0.5 : -0.5)));
+  }, { passive: false });
+
+  function leftClick(inPlace) {
+    var me = G.me, w = worldMouse();
+    if (G.hoverItem) { G.pending = { item: G.hoverItem }; me.path = S.findPath(G.L, me.x, me.y, G.hoverItem.x, G.hoverItem.y); return; }
+    if (G.hover) { G.pending = { target: G.hover, keep: true, melee: !G.st.ranged }; me.path = null; return; }
+    if (inPlace) { S.attack(S.nearestEnemy(me, 0, 1.6), w.x, w.y); return; }
+    if (G.hoverObj) { G.pending = { obj: G.hoverObj }; me.path = S.findPath(G.L, me.x, me.y, G.hoverObj.x, G.hoverObj.y + 0.6) || S.findPath(G.L, me.x, me.y, G.hoverObj.x, G.hoverObj.y); return; }
+    G.pending = null;
+    me.path = S.findPath(G.L, me.x, me.y, w.x, w.y);
+  }
+  function castSlot(i) {
+    var id = G.hero.bar[i];
+    if (!id || !G.me || G.me.dead) return;
+    G.rightSlot = i;
+    var w = worldMouse(), sk = S.SKILLS[id];
+    findHover();
+    var tgt = G.hover;
+    if (sk.type === 'melee') {
+      tgt = tgt || S.nearestEnemy(G.me, 0, 3, w.x, w.y);
+      if (!tgt) return;
+      G.pending = { id: id, target: tgt, keep: mouse.right };
+      return;
+    }
+    var tx = tgt ? tgt.x : w.x, ty = tgt ? tgt.y : w.y;
+    if (S.cast(id, tx, ty, tgt)) G.me.path = null;
+  }
+  function castRight() { if (G.rightSlot != null) castSlot(G.rightSlot); }
+
+  window.addEventListener('keydown', function (ev) {
+    if (!G.hero || $('game').hidden || ev.target.tagName === 'INPUT') return;
+    var k = ev.key.toLowerCase();
+    if (/^[1-8]$/.test(k)) {
+      if (openPanel === 'skills' && G.hoverSkill) { assign(+k - 1, G.hoverSkill); return; }
+      castSlot(+k - 1); return;
+    }
+    if (k === 'q') drink('hp');
+    else if (k === 'e') drink('mp');
+    else if (k === 'c') toggle('char');
+    else if (k === 'i' || k === 'b') toggle('inv');
+    else if (k === 'k' || k === 's' || k === 't') toggle('skills');
+    else if (k === 'h') toggle('help');
+    else if (k === 'tab' || k === 'm') { ev.preventDefault(); G.showMap = !G.showMap; }
+    else if (k === 'r') townPortal();
+    else if (k === 'escape' || k === ' ') { if (openPanel) close(); else if (k === ' ') ev.preventDefault(); }
+  });
+
+  function drink(kind) {
+    var h = G.hero, me = G.me;
+    if (!h.pots[kind] || me.dead) return;
+    h.pots[kind]--;
+    if (kind === 'hp') { me.hp = Math.min(me.maxHp, me.hp + me.maxHp * 0.4); S.text(me, '+' + Math.round(me.maxHp * 0.4), '#ff8080'); }
+    else { me.mp = Math.min(me.maxMp, me.mp + me.maxMp * 0.4); S.text(me, '+' + Math.round(me.maxMp * 0.4), '#8080ff'); }
+    S.sound('heal', me);
+  }
+  function townPortal() {
+    var L = G.L;
+    if (!L || L.town) return;
+    if (L.objs.some(function (o) { return o.kind === 'portal' && o.town; })) { G.msg('這裡已經有一個傳送門', '#a0c8ff'); return; }
+    var o = { kind: 'portal', town: true, x: G.me.x, y: G.me.y - 1 };
+    if (L.solid(o.x, o.y)) o.y = G.me.y;
+    L.objs.push(o);
+    S.sound('summon', G.me);
+    G.msg('打開了回營地的傳送門', '#a0c8ff');
+  }
+  // 從地城走進傳送門：記下位置，營地也會出現回去的傳送門
+  var _interact = G.interact;
+  G.interact = function (o) {
+    if (o.kind === 'portal' && o.town && !G.L.town) {
+      G.portal = { L: G.L, x: o.x, y: o.y };
+      G.L.objs = G.L.objs.filter(function (p) { return p !== o; });
+      enter(G.town, G.town.start.x, G.town.start.y);
+      return;
+    }
+    _interact(o);
+  };
+
+  // ======================= 面板 =======================
+  var openPanel = null;
+  function open(p) { openPanel = p; renderPanel(); }
+  function close() { openPanel = null; $('panel').hidden = true; G.hoverSkill = null; hideTip(); }
+  function toggle(p) { if (openPanel === p) close(); else open(p); }
+  G.open = open;
+  document.querySelectorAll('[data-panel]').forEach(function (b) { b.addEventListener('click', function () { toggle(b.dataset.panel); }); });
+  $('btn-portal').addEventListener('click', townPortal);
+  $('btn-map').addEventListener('click', function () { G.showMap = !G.showMap; });
+  $('btn-sound').addEventListener('click', function () { S.Sound.cycle(); $('btn-sound').textContent = S.Sound.icon(); });
+  $('btn-menu').addEventListener('click', function () { G.save(); G.hero = null; G.L = null; close(); showTitle(); });
+
+  function renderPanel() {
+    var p = $('panel'), h = G.hero;
+    if (!openPanel || !h) return;
+    p.hidden = false;
+    var html = '<button class="x" data-close>✕</button>';
+    if (openPanel === 'char') html += charPanel(h);
+    else if (openPanel === 'inv') html += invPanel(h);
+    else if (openPanel === 'skills') html += skillPanel(h);
+    else if (openPanel === 'shop') html += shopPanel(h);
+    else if (openPanel === 'stash') html += stashPanel(h);
+    else if (openPanel === 'smith') html += smithPanel(h);
+    else if (openPanel === 'gamble') html += gamblePanel(h);
+    else if (openPanel === 'wp') html += wpPanel(h);
+    else if (openPanel === 'help') html += helpPanel();
+    p.className = 'panel panel-' + openPanel;
+    p.innerHTML = html;
+  }
+
+  function charPanel(h) {
+    var st = G.st, C = S.CLASSES[h.cls], names = ['力量', '敏捷', '體力', '精力'], keys = ['str', 'dex', 'vit', 'ene'];
+    var html = '<h2>' + esc(h.name) + '　<small>' + C.name + '　' + h.lvl + ' 級</small></h2>';
+    html += '<div class="xp">經驗 ' + h.xp + ' / ' + S.xpNeed(h.lvl) + '</div>';
+    html += '<table class="attr">';
+    keys.forEach(function (k, i) {
+      html += '<tr><td>' + names[i] + '</td><td><b>' + st[k] + '</b></td><td>' + (h.statPts ? '<button data-attr="' + i + '">+</button>' : '') + '</td></tr>';
+    });
+    html += '</table>' + (h.statPts ? '<p class="pts">剩餘能力點：' + h.statPts + '（Shift+點擊一次加 5 點）</p>' : '');
+    html += '<p class="hint">' + (C.main === 'dex' ? '敏捷' : '力量') + '每點 +1% 武器傷害；體力每點 +3 生命；精力每點 +2 法力；敏捷每 4 點 +1 防禦。</p>';
+    var rows = [
+      ['生命', Math.round(G.me.hp) + ' / ' + st.lifeMax], ['法力', Math.round(G.me.mp) + ' / ' + st.manaMax],
+      ['武器傷害', st.wmin + ' - ' + st.wmax + (st.ranged ? '（遠程）' : '')], ['攻擊速度', st.aps.toFixed(2) + ' 次/秒'],
+      ['施法時間', st.castTime.toFixed(2) + ' 秒'], ['防禦', st.def], ['致命一擊', st.crit + '%'], ['格擋 / 閃避', st.block + '% / ' + st.dodge + '%'],
+      ['火焰抗性', st.resFire + '%'], ['冰冷抗性', st.resCold + '%'], ['閃電抗性', st.resLight + '%'], ['毒素抗性', st.resPoison + '%'],
+      ['移動速度', st.speed.toFixed(1) + ' 格/秒'], ['生命 / 法力吸取', st.leech + '% / ' + st.mleech + '%'], ['找到魔法物品', st.mf + '%'], ['金幣掉落', st.gf + '%']
+    ];
+    if (st.skillsAll || st.skillsCls) rows.push(['技能等級加成', '+' + (st.skillsAll + st.skillsCls)]);
+    if (S.DIFFS[h.diff].res) rows.push(['難度抗性懲罰', S.DIFFS[h.diff].res + '%']);
+    html += '<table class="stats">' + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>';
+    return html;
+  }
+
+  function itemCell(it, attrs) {
+    var name = S.itemName(it);
+    return '<div class="cell q-' + (it.potion ? 'pot' : it.q) + (G.hero.lvl < (it.req || 0) ? ' low' : '') + '" ' + attrs + ' style="border-color:' + S.itemColor(it) + '">' +
+           '<i>' + (it.potion ? '藥' : it.dmg ? (it.ranged ? '弓' : '兵') : S.SLOTS[it.slot][0]) + '</i><span>' + esc(name) + '</span></div>';
+  }
+  function invPanel(h) {
+    var html = '<h2>裝備與背包　<small>金幣 ' + h.gold + '</small></h2><div class="equip">';
+    ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'].forEach(function (s) {
+      var it = h.equip[s];
+      html += '<div class="eslot"><small>' + S.SLOTS[s] + '</small>' + (it ? itemCell(it, 'data-uneq="' + s + '"') : '<div class="cell empty"></div>') + '</div>';
+    });
+    html += '</div><div class="belt">生命藥水 ×' + h.pots.hp + '（Q）　法力藥水 ×' + h.pots.mp + '（E）</div>';
+    html += '<p class="hint">點背包裡的物品＝裝備' + (G.L.town ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。</p><div class="bag">';
+    h.inv.forEach(function (it, i) { html += itemCell(it, 'data-inv="' + i + '"'); });
+    for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';
+    html += '</div>';
+    if (G.L.town) html += '<div class="sellrow"><button data-sellq="normal">賣掉所有白色</button><button data-sellq="magic">賣掉所有藍色</button><button data-sellq="rare">賣掉所有黃色</button></div>';
+    return html;
+  }
+
+  function skillPanel(h) {
+    var C = S.CLASSES[h.cls];
+    var html = '<h2>技能　<small>剩餘技能點：' + h.skillPts + '</small></h2><p class="hint">左鍵學技能；滑鼠指著技能按 1–8 設定快捷鍵（光環、召喚、增益也一樣）。被動技能自動生效。同一棵樹每投 1 點，該樹其他技能傷害 +3%。</p><div class="trees">';
+    C.trees.forEach(function (tn, ti) {
+      html += '<div class="tree"><h3>' + tn + '</h3>';
+      S.CLASS_SKILLS[h.cls].filter(function (id) { return S.SKILLS[id].tree === ti; }).sort(function (a, b) { return S.SKILLS[a].req - S.SKILLS[b].req; }).forEach(function (id) {
+        var sk = S.SKILLS[id], pts = h.skills[id] || 0, lv = S.slvl(h, id), can = S.canLearn(h, id);
+        var bar = h.bar.indexOf(id);
+        html += '<button class="skill t-' + sk.type + (pts ? ' learned' : '') + (can ? ' can' : '') + (h.lvl < sk.req ? ' locked' : '') + (h.aura === id ? ' on' : '') + '" data-skill="' + id + '">' +
+                '<b>' + sk.name + '</b><small>' + typeName(sk) + '　需求 ' + sk.req + ' 級</small><em>' + (pts ? lv : '') + '</em>' + (bar >= 0 ? '<kbd>' + (bar + 1) + '</kbd>' : '') + '</button>';
+      });
+      html += '</div>';
+    });
+    return html + '</div>';
+  }
+  function typeName(sk) {
+    return { melee: '近戰', shot: '射擊', spin: '範圍攻擊', bolt: '法術', nova: '新星', area: '範圍法術', buff: '增益', aura: '光環', summon: '召喚',
+             passive: '被動', dash: '位移', trap: '機關', curse: '詛咒', heal: '治療' }[sk.type];
+  }
+
+  // 技能說明：目前等級與下一級
+  S.skillDesc = function (id, lv) {
+    var sk = S.SKILLS[id], h = G.hero, st = G.st, out = [];
+    var spell = function (base, elem) {
+      var v = base * S.spellPower(h.lvl) * (1 + 0.14 * (lv - 1)) * (1 + 0.03 * treePts(sk)) * (1 + (st.dmgPct + st.spellPct + (st[elem + 'Pct'] || 0)) / 100);
+      return Math.round(v * 0.85) + ' - ' + Math.round(v * 1.15) + ' ' + S.ELEMS[elem] + '傷害';
+    };
+    var pct = (sk.pct || 0) + (lv - 1) * (sk.pct > 0 ? 12 : 8);
+    if (sk.type === 'melee' || sk.type === 'shot' || sk.type === 'spin' || (sk.type === 'dash' && !sk.blink)) {
+      out.push('武器傷害 ' + (pct >= 0 ? '+' : '') + pct + '%' + (sk.hits > 1 ? '，連擊 ' + sk.hits + ' 次' : ''));
+      if (sk.elem) Object.keys(sk.elem).forEach(function (k) { out.push('附加 ' + Math.round(sk.elem[k] * (1 + 0.15 * h.lvl) * (1 + 0.12 * (lv - 1))) + ' ' + S.ELEMS[k] + '傷害'); });
+    }
+    if (sk.type === 'bolt' || sk.type === 'nova' || sk.type === 'area') out.push(sk.weapon ? '武器傷害 ×' + (sk.base / 10 * (1 + 0.1 * (lv - 1))).toFixed(2) : spell(sk.base, sk.elem) + (sk.dur ? '（每秒）' : ''));
+    if (sk.count || sk.per) out.push('數量 ' + ((sk.count || 1) + (sk.per ? Math.floor((lv - 1) / sk.per) : 0)));
+    if (sk.volley) out.push('連射 ' + sk.volley + ' 輪');
+    if (sk.aoe) out.push('波及半徑 ' + sk.aoe + ' 格');
+    if (sk.radius && sk.type !== 'curse') out.push('半徑 ' + sk.radius + ' 格');
+    if (sk.pierce) out.push('穿透');
+    if (sk.explode) out.push('爆炸半徑 ' + sk.explode + ' 格');
+    if (sk.chain) out.push('連鎖 ' + sk.chain + ' 次');
+    if (sk.homing) out.push('追蹤目標');
+    if (sk.delay) out.push(sk.delay + ' 秒後落下');
+    if (sk.dur && sk.type === 'area') out.push('持續 ' + sk.dur + ' 秒');
+    if (sk.slow) out.push('緩速 ' + sk.slow + '%');
+    if (sk.stun) out.push('擊暈 ' + sk.stun + ' 秒');
+    if (sk.knock) out.push('擊退');
+    if (sk.crit) out.push('額外致命一擊 +' + sk.crit + '%');
+    if (sk.leech) out.push('生命吸取 ' + sk.leech + '%');
+    if (sk.bleed) out.push('造成流血');
+    if (sk.range) out.push((sk.blink ? '瞬移' : '衝刺') + '距離 ' + sk.range + ' 格');
+    if (sk.stats && (sk.type === 'buff' || sk.type === 'aura')) { var v = S.buffVals(sk, lv); Object.keys(v).forEach(function (k) { out.push(k === 'manaShield' ? '承受傷害的 ' + Math.round(v[k]) + '% 由法力吸收' : S.statLine(k, Math.round(v[k] * 10) / 10)); }); }
+    if (sk.storm) out.push('每 ' + sk.storm.rate + ' 秒雷擊附近敵人：' + spell(sk.storm.base, 'light'));
+    if (sk.dps) Object.keys(sk.dps).forEach(function (k) { out.push('周圍 ' + sk.radius + ' 格的敵人每秒受到 ' + Math.round(sk.dps[k] * S.spellPower(h.lvl) * (1 + 0.16 * (lv - 1))) + ' ' + S.ELEMS[k] + '傷害'); });
+    if (sk.type === 'aura') out.push('光環同時只能開一個，再按一次關閉');
+    if (sk.type === 'buff' || sk.type === 'curse') out.push('持續 ' + (sk.dur + (sk.type === 'curse' ? lv * 0.5 : 0)) + ' 秒' + (sk.party ? '（含召喚物）' : ''));
+    if (sk.type === 'passive') Object.keys(sk.stats).forEach(function (k) { out.push(S.statLine(k, Math.round(sk.stats[k] * lv * 10) / 10)); });
+    if (sk.type === 'summon') {
+      var M = S.MINIONS[sk.minion], mul = 1 + st.minionPct / 100;
+      out.push('召喚 ' + M.name + '，最多 ' + Math.min(sk.max || 1, (sk.count || 1) + (sk.per ? Math.floor((lv - 1) / sk.per) : 0)) + ' 隻' + (sk.dur ? '，持續 ' + sk.dur + ' 秒' : ''));
+      out.push('生命 ' + Math.round(30 * (1 + 0.3 * h.lvl) * Math.pow(1.03, h.lvl) * M.hp * (sk.hp || 1) * (1 + 0.1 * (lv - 1)) * mul) +
+               '，傷害約 ' + Math.round((3 + 1.3 * h.lvl) * Math.pow(1.025, h.lvl) * M.dmg * (sk.dmg || 1) * (1 + 0.12 * (lv - 1)) * mul));
+    }
+    if (sk.type === 'trap') {
+      out.push('放置機關（最多 ' + sk.max + ' 個，' + (sk.mine ? '敵人靠近就爆炸' : '每 ' + sk.rate + ' 秒攻擊一次') + '，持續 ' + Math.round(sk.dur + lv * 0.3) + ' 秒）');
+      out.push(sk.shot.weapon ? '武器傷害 ×' + (sk.shot.base / 10 * (1 + 0.1 * (lv - 1))).toFixed(2) : spell(sk.shot.base, sk.shot.elem));
+      if (sk.shot.count) out.push('一次射 ' + sk.shot.count + ' 發');
+      if (sk.shot.chain) out.push('連鎖 ' + sk.shot.chain + ' 次');
+      if (sk.shot.explode) out.push('爆炸半徑 ' + sk.shot.explode + ' 格');
+    }
+    if (sk.type === 'curse') {
+      var dn = { def: '防禦', dmg: '傷害', slow: '緩速', res: '抗性', leech: '攻擊者吸血', stun: '恐懼（無法行動）秒數' };
+      Object.keys(sk.debuff).forEach(function (k) { var v2 = sk.debuff[k] * (k === 'stun' ? 1 : 1 + 0.04 * (lv - 1)); out.push(dn[k] + ' ' + (v2 > 0 && k !== 'stun' ? '+' : '') + Math.round(v2) + (k === 'stun' ? '' : '%')); });
+      out.push('半徑 ' + (sk.radius + 0.1 * lv).toFixed(1) + ' 格');
+    }
+    if (sk.type === 'heal') out.push('回復 ' + (sk.pct + sk.per * (lv - 1)) + '% 最大生命' + (sk.party ? '（含身邊的召喚物）' : '') + (sk.cleanse ? '，解除毒、冰凍、擊暈、詛咒' : ''));
+    if (sk.cd) out.push('冷卻 ' + sk.cd + ' 秒');
+    if (sk.mp) out.push('消耗法力 ' + Math.round(sk.mp + Math.floor(lv / 4)));
+    return out;
+  };
+  function treePts(sk) { var n = 0; S.CLASS_SKILLS[sk.cls].forEach(function (id) { if (id !== sk.id && S.SKILLS[id].tree === sk.tree) n += G.hero.skills[id] || 0; }); return n; }
+
+  function skillTip(id) {
+    var sk = S.SKILLS[id], h = G.hero, lv = S.slvl(h, id);
+    var html = '<div class="tt-name">' + sk.name + '</div><div class="tt-sub">' + S.CLASSES[sk.cls].trees[sk.tree] + '・' + typeName(sk) + '　需求等級 ' + sk.req +
+               (sk.pre ? '　前置：' + S.SKILLS[sk.pre].name : '') + '</div>';
+    if (lv) html += '<div class="tt-h">目前 ' + lv + ' 級</div>' + S.skillDesc(id, lv).map(function (l) { return '<div>' + l + '</div>'; }).join('');
+    if ((h.skills[id] || 0) < S.SKILL_MAX) html += '<div class="tt-h">' + (lv ? '下一級' : '第 1 級') + '</div>' + S.skillDesc(id, lv + 1).map(function (l) { return '<div class="tt-next">' + l + '</div>'; }).join('');
+    return html;
+  }
+
+  function shopPanel(h) {
+    var html = '<h2>商人 老陳　<small>金幣 ' + h.gold + '</small></h2>';
+    html += '<div class="sellrow"><button data-buypot="hp">生命藥水 ' + potPrice() + ' 金</button><button data-buypot="mp">法力藥水 ' + potPrice() + ' 金</button>' +
+            '<button data-buypot="hp5">生命藥水 ×5</button><button data-buypot="mp5">法力藥水 ×5</button></div>';
+    html += '<p class="hint">點商品＝買（價格是價值的 3 倍）。賣東西：打開背包（I）右鍵點物品。</p><div class="bag">';
+    (G.stock || []).forEach(function (it, i) { html += itemCell(it, 'data-buy="' + i + '"'); });
+    return html + '</div>';
+  }
+  function stashPanel(h) {
+    var html = '<h2>倉庫　<small>' + h.stash.length + ' / ' + STASH_MAX + '</small></h2><p class="hint">點倉庫的物品＝拿回背包；打開背包時點物品＝裝備，所以要存東西請按這裡的「存入」按鈕。</p><div class="bag">';
+    h.stash.forEach(function (it, i) { html += itemCell(it, 'data-unstash="' + i + '"'); });
+    html += '</div><h3>背包</h3><div class="bag">';
+    h.inv.forEach(function (it, i) { html += itemCell(it, 'data-stash="' + i + '"'); });
+    return html + '</div>';
+  }
+  function smithPanel(h) {
+    var html = '<h2>鐵匠 王五　<small>金幣 ' + h.gold + '</small></h2><p class="hint">重鑄：花錢把一件魔法 / 稀有物品的詞綴重新隨機（品質不變）。點背包或身上的物品。</p><div class="bag">';
+    var list = [];
+    h.inv.forEach(function (it, i) { if (!it.potion && (it.q === 'magic' || it.q === 'rare')) list.push(itemCell(it, 'data-reforge="inv:' + i + '"')); });
+    S.SLOT_KEYS.forEach(function (s) { var it = h.equip[s]; if (it && (it.q === 'magic' || it.q === 'rare')) list.push(itemCell(it, 'data-reforge="eq:' + s + '"')); });
+    html += list.join('') || '<p>沒有可以重鑄的物品</p>';
+    return html + '</div>';
+  }
+  function gamblePrice() { var h = G.hero; return Math.round((60 + h.lvl * h.lvl * 3) * (1 + h.diff)); }
+  function gamblePanel(h) {
+    var html = '<h2>賭坊 阿九　<small>金幣 ' + h.gold + '</small></h2><p class="hint">花 ' + gamblePrice() + ' 金買一件看不見詞綴的物品，品質隨機（比較容易開出稀有、傳奇）。</p><div class="sellrow">';
+    ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1'].forEach(function (s) { html += '<button data-gamble="' + s + '">' + S.SLOTS[s] + '</button>'; });
+    return html + '</div>';
+  }
+  function wpPanel(h) {
+    var html = '<h2>傳送點</h2>';
+    S.DIFFS.forEach(function (d, di) {
+      var max = h.wp[di] || 0;
+      if (!max) return;
+      html += '<h3>' + d.name + '</h3><div class="wps">';
+      if (!G.L.town) html += '<button data-wp="town" data-diff="' + di + '">營地</button>';
+      for (var f = 1; f <= max; f++) {
+        var t = S.THEMES[Math.min(S.THEMES.length - 1, Math.floor((f - 1) / S.FLOORS_PER_THEME))];
+        html += '<button data-wp="' + f + '" data-diff="' + di + '"' + (f % S.FLOORS_PER_THEME === 0 ? ' class="boss"' : '') + '>' + f + '<small>' + t.name + '</small></button>';
+      }
+      html += '</div>';
+    });
+    return html;
+  }
+  function helpPanel() {
+    return '<h2>操作說明</h2><table class="stats">' + [
+      ['左鍵', '移動 / 攻擊 / 撿東西 / 跟物件互動（按住可連續攻擊）'], ['Shift + 左鍵', '原地攻擊'],
+      ['1–8', '在滑鼠位置施放快捷列的技能'], ['右鍵', '施放最近用過的快捷技能'], ['Q / E', '喝生命 / 法力藥水'],
+      ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
+    ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
+    '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟噩夢、地獄難度。</p>' +
+    '<p>藍色名字是勇猛怪，金色名字是頭目，掉寶比較多。地上的神龕會給增益。每一層都有傳送點，下次可以直接傳送過來。</p>';
+  }
+
+  // ---- 面板點擊 ----
+  $('panel').addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-close],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
+    if (!t) return;
+    var h = G.hero, d = t.dataset;
+    if (d.close != null) { close(); return; }
+    if (d.attr != null) { var n = ev.shiftKey ? Math.min(5, h.statPts) : 1; h.attr[+d.attr] += n; h.statPts -= n; G.refresh(); }
+    else if (d.inv != null) equip(+d.inv);
+    else if (d.uneq) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.inv.push(h.equip[d.uneq]); h.equip[d.uneq] = null; S.sound('equip'); G.refresh(); } }
+    else if (d.skill) learn(d.skill);
+    else if (d.buy != null) { var it = G.stock[+d.buy], price = S.itemValue(it) * 3; if (h.gold < price) G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); else if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.gold -= price; h.inv.push(it); G.stock.splice(+d.buy, 1); S.sound('coin'); } }
+    else if (d.buypot) { var kind = d.buypot.slice(0, 2), cnt = d.buypot.length > 2 ? 5 : 1, pp = potPrice() * cnt; if (h.gold < pp) G.msg('金幣不夠', '#ff8080'); else { h.gold -= pp; h.pots[kind] += cnt; S.sound('coin'); } }
+    else if (d.sellq) { var gain = 0, nn = 0; h.inv = h.inv.filter(function (it) { if (it.q === d.sellq) { gain += S.itemValue(it); nn++; return false; } return true; }); h.gold += gain; if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); } }
+    else if (d.stash != null) { if (h.stash.length >= STASH_MAX) G.msg('倉庫已滿', '#ff8080'); else h.stash.push(h.inv.splice(+d.stash, 1)[0]); }
+    else if (d.unstash != null) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else h.inv.push(h.stash.splice(+d.unstash, 1)[0]); }
+    else if (d.reforge) reforge(d.reforge);
+    else if (d.gamble) gamble(d.gamble);
+    else if (d.wp) { close(); if (d.wp === 'town') enter(G.town, G.town.start.x, G.town.start.y); else goFloor(+d.wp, +d.diff); return; }
+    hideTip();
+    renderPanel();
+    G.save();
+  });
+  $('panel').addEventListener('contextmenu', function (ev) {
+    var t = ev.target.closest('[data-inv]');
+    if (!t) return;
+    ev.preventDefault();
+    var h = G.hero, i = +t.dataset.inv, it = h.inv[i];
+    if (G.L.town) { h.gold += S.itemValue(it); h.inv.splice(i, 1); S.sound('coin'); G.msg('賣掉 ' + S.itemName(it) + '，得到 ' + S.itemValue(it) + ' 金', '#f8d838'); }
+    else { h.inv.splice(i, 1); S.dropItem(G.L, G.me.x, G.me.y, it); }
+    hideTip(); renderPanel(); G.save();
+  });
+  $('panel').addEventListener('mouseover', function (ev) {
+    var t = ev.target.closest('[data-inv],[data-uneq],[data-skill],[data-buy],[data-stash],[data-unstash],[data-reforge]');
+    if (!t) { hideTip(); G.hoverSkill = null; return; }
+    var h = G.hero, d = t.dataset, it = null;
+    if (d.skill) { G.hoverSkill = d.skill; showTip(skillTip(d.skill), ev); return; }
+    G.hoverSkill = null;
+    if (d.inv != null) it = h.inv[+d.inv];
+    else if (d.uneq) it = h.equip[d.uneq];
+    else if (d.buy != null) it = G.stock[+d.buy];
+    else if (d.stash != null) it = h.inv[+d.stash];
+    else if (d.unstash != null) it = h.stash[+d.unstash];
+    else if (d.reforge) it = d.reforge.indexOf('inv:') === 0 ? h.inv[+d.reforge.slice(4)] : h.equip[d.reforge.slice(3)];
+    if (!it) return;
+    var tip = S.itemTooltip(it, h);
+    if (d.buy != null) tip += '<div class="tt-h">售價 ' + S.itemValue(it) * 3 + ' 金</div>';
+    if (d.reforge) tip += '<div class="tt-h">重鑄費用 ' + reforgeCost(it) + ' 金</div>';
+    var cmp = !it.potion && (d.inv != null || d.buy != null) && (it.slot === 'ring1' ? h.equip.ring1 : h.equip[it.slot]);
+    if (cmp) tip += '<hr><div class="tt-sub">身上的：</div>' + S.itemTooltip(cmp, h);
+    showTip(tip, ev);
+  });
+  $('panel').addEventListener('mousemove', function (ev) { moveTip(ev); });
+
+  function equip(i) {
+    var h = G.hero, it = h.inv[i];
+    if (it.potion) { h.inv.splice(i, 1); h.pots[it.potion]++; return; }
+    if (h.lvl < it.req) { G.msg('等級不足（需要 ' + it.req + ' 級）', '#ff8080'); return; }
+    var slot = it.slot;
+    if (slot === 'ring1') slot = !h.equip.ring1 ? 'ring1' : !h.equip.ring2 ? 'ring2' : 'ring1';
+    var old = h.equip[slot];
+    h.equip[slot] = it;
+    h.inv.splice(i, 1);
+    if (old) h.inv.splice(i, 0, old);
+    S.sound('equip');
+    G.refresh();
+  }
+  function learn(id) {
+    var h = G.hero, sk = S.SKILLS[id];
+    if (!S.canLearn(h, id)) {
+      if (h.lvl < sk.req) G.msg('需要 ' + sk.req + ' 級', '#ff8080');
+      else if (sk.pre && !h.skills[sk.pre]) G.msg('要先學會「' + S.SKILLS[sk.pre].name + '」', '#ff8080');
+      else if (!h.skillPts) G.msg('沒有技能點了（升級獲得）', '#ff8080');
+      return;
+    }
+    var first = !h.skills[id];
+    h.skills[id] = (h.skills[id] || 0) + 1;
+    h.skillPts--;
+    if (first && sk.type !== 'passive' && h.bar.indexOf(id) < 0) {
+      var e = h.bar.indexOf(null);
+      if (e >= 0) h.bar[e] = id;
+    }
+    S.sound('click');
+    G.refresh();
+  }
+  function assign(slot, id) {
+    var h = G.hero, sk = S.SKILLS[id];
+    if (!h.skills[id] || sk.type === 'passive') { G.msg(sk.type === 'passive' ? '被動技能不用設定快捷鍵' : '還沒學會這個技能', '#ff8080'); return; }
+    var old = h.bar.indexOf(id);
+    if (old >= 0) h.bar[old] = h.bar[slot];
+    h.bar[slot] = id;
+    renderPanel(); G.save();
+  }
+  function reforgeCost(it) { return Math.round(S.itemValue(it) * 1.5); }
+  function reforge(ref) {
+    var h = G.hero, it = ref.indexOf('inv:') === 0 ? h.inv[+ref.slice(4)] : h.equip[ref.slice(3)];
+    var cost = reforgeCost(it);
+    if (h.gold < cost) { G.msg('金幣不夠（要 ' + cost + '）', '#ff8080'); return; }
+    h.gold -= cost;
+    var fresh = S.makeItem(it.ilvl, it.q, { slot: it.slot, kind: it.kind, cls: h.cls });
+    it.aff = fresh.aff; if (fresh.rname) it.rname = fresh.rname;
+    S.sound('equip');
+    G.msg('重鑄完成：' + S.itemName(it), S.itemColor(it));
+    G.refresh();
+  }
+  function gamble(slot) {
+    var h = G.hero, price = gamblePrice();
+    if (h.gold < price) { G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); return; }
+    if (h.inv.length >= INV_MAX) { G.msg('背包已滿', '#ff8080'); return; }
+    h.gold -= price;
+    var r = Math.random(), q = r < 0.03 ? 'unique' : r < 0.18 ? 'rare' : 'magic';
+    var it = S.makeItem(Math.max(1, h.lvl + S.DIFFS[h.diff].mlvl * 0 + Math.floor(Math.random() * 5) - 2), q, { slot: slot, cls: h.cls });
+    h.inv.push(it);
+    S.sound(q === 'magic' ? 'coin' : 'loot_' + q);
+    G.msg('賭到：' + S.itemName(it), S.itemColor(it));
+  }
+
+  // ---- 提示框 ----
+  function showTip(html, ev) { var t = $('tip'); t.innerHTML = html; t.hidden = false; moveTip(ev); }
+  function moveTip(ev) {
+    var t = $('tip'); if (t.hidden) return;
+    var x = ev.clientX + 16, y = ev.clientY + 12, r = t.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - 16;
+    if (y + r.height > window.innerHeight - 8) y = Math.max(8, window.innerHeight - r.height - 8);
+    t.style.left = x + 'px'; t.style.top = y + 'px';
+  }
+  function hideTip() { $('tip').hidden = true; }
+
+  // ======================= 介面 (HUD) =======================
+  var lastMsg = {};
+  G.msg = function (txt, color) {
+    var now = Date.now();
+    if (lastMsg[txt] && now - lastMsg[txt] < 2000) return;    // 同一句話 2 秒內不重複
+    lastMsg[txt] = now;
+    var box = $('msgs'), d = document.createElement('div');
+    d.textContent = txt; d.style.color = color || '#e8e8f0';
+    box.appendChild(d);
+    while (box.children.length > 6) box.removeChild(box.firstChild);
+    setTimeout(function () { d.classList.add('fade'); }, 5000);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 7000);
+  };
+  function updateTopbar() {
+    var L = G.L, h = G.hero;
+    $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + '第 ' + L.floor + ' 層・' + L.theme.name + (L.bossFloor ? '（首領）' : '');
+  }
+  var hudT = 0;
+  function updateHud() {
+    var h = G.hero, me = G.me, st = G.st;
+    $('hp-fill').style.height = (100 * me.hp / me.maxHp) + '%';
+    $('mp-fill').style.height = (100 * me.mp / me.maxMp) + '%';
+    $('hp-txt').textContent = Math.max(0, Math.round(me.hp)) + '/' + me.maxHp;
+    $('mp-txt').textContent = Math.round(me.mp) + '/' + me.maxMp;
+    $('xp-fill').style.width = (100 * h.xp / S.xpNeed(h.lvl)) + '%';
+    $('lvl').textContent = h.lvl + ' 級';
+    $('gold').textContent = h.gold + ' 金';
+    $('pot-hp').textContent = h.pots.hp; $('pot-mp').textContent = h.pots.mp;
+    $('pts').textContent = (h.statPts ? '能力點 ' + h.statPts + '　' : '') + (h.skillPts ? '技能點 ' + h.skillPts : '');
+    var bar = '';
+    h.bar.forEach(function (id, i) {
+      var sk = id && S.SKILLS[id], cd = sk && sk.cd ? (me.cds[id] || 0) : 0, mp = sk ? (sk.mp || 0) + Math.floor(S.slvl(h, id) / 4) : 0;
+      bar += '<button class="bslot' + (G.rightSlot === i ? ' sel' : '') + (sk && me.mp < mp ? ' nomp' : '') + (sk && h.aura === id ? ' on' : '') + (sk ? ' t-' + sk.type : '') + '" data-slot="' + i + '">' +
+             '<kbd>' + (i + 1) + '</kbd>' + (sk ? '<b>' + sk.name + '</b>' : '') + (cd > 0 ? '<i style="height:' + (100 * cd / sk.cd) + '%"></i>' : '') + '</button>';
+    });
+    if ($('bar').innerHTML !== bar) $('bar').innerHTML = bar;
+    var buffs = me.buffs.filter(function (b) { return b.name && b.t < 1e8; }).map(function (b) { return '<span>' + b.name + ' ' + Math.ceil(b.t) + '</span>'; });
+    if (h.aura) buffs.unshift('<span class="aura">' + S.SKILLS[h.aura].name + '</span>');
+    var nMin = G.L.ents.filter(function (e) { return e.kind === 'minion' && !e.dead; }).length;
+    if (nMin) buffs.push('<span>召喚物 ' + nMin + '</span>');
+    var bh = buffs.join('');
+    if ($('buffs').innerHTML !== bh) $('buffs').innerHTML = bh;
+  }
+  $('bar').addEventListener('click', function (ev) { var b = ev.target.closest('[data-slot]'); if (b) { G.rightSlot = +b.dataset.slot; } });
+  $('pot-hp-btn').addEventListener('click', function () { drink('hp'); });
+  $('pot-mp-btn').addEventListener('click', function () { drink('mp'); });
+
+  // ======================= 主迴圈 =======================
+  var last = 0, saveT = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    if (!G.hero || !G.L) return;
+    if (G.dead) {
+      G.dead -= dt;
+      if (G.dead <= 0) {
+        G.dead = 0; G.me.dead = false; G.me.buffs = [];
+        G.L.ents.forEach(function (e) { if (e.kind === 'minion') e.dead = true; });
+        enter(G.town, G.town.start.x, G.town.start.y);
+        G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
+      }
+    }
+    findHover();
+    // 按住左鍵：持續往滑鼠方向走
+    if (mouse.down && !G.me.dead && (!G.pending || (!G.pending.target && !G.pending.obj && !G.pending.item))) {
+      G.moveT = (G.moveT || 0) - dt;
+      if (G.moveT <= 0) { G.moveT = 0.15; var w = worldMouse(); G.me.path = S.findPath(G.L, G.me.x, G.me.y, w.x, w.y, 2500); }
+    }
+    if (mouse.right && !G.me.busy) castRight();
+    G.update(dt);
+    Rd.draw(canvas);
+    hudT -= dt;
+    if (hudT <= 0) { hudT = 0.1; updateHud(); }
+    saveT += dt;
+    if (saveT > 30) { saveT = 0; G.save(); }
+  }
+  window.addEventListener('resize', function () { if (!$('game').hidden) Rd.resize(canvas); });
+  function renderAll() { updateHud(); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  S.startGame = startGame;    // 測試用
+  showTitle();
+  requestAnimationFrame(frame);
+})(window.Sango);

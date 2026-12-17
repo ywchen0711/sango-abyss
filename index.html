@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>霸王之路・魔域</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+  <section id="title">
+    <h1>霸王之路・魔域</h1>
+    <p class="sub">十種職業・每職業二十個技能・三十層地城・隨機詞綴寶物</p>
+    <div id="title-body"></div>
+  </section>
+
+  <section id="game" hidden>
+    <canvas id="view"></canvas>
+    <div id="topbar">
+      <span id="where"></span>
+      <span id="lvl"></span>
+      <span id="gold"></span>
+      <span id="pts"></span>
+      <span class="sp"></span>
+      <button data-panel="char" title="角色 (C)">角色</button>
+      <button data-panel="inv" title="背包 (I)">背包</button>
+      <button data-panel="skills" title="技能 (K)">技能</button>
+      <button id="btn-map" title="地圖 (Tab)">地圖</button>
+      <button id="btn-portal" title="回營地的傳送門 (R)">回城</button>
+      <button data-panel="help" title="說明 (H)">說明</button>
+      <button id="btn-sound">🔊</button>
+      <button id="btn-menu" title="存檔並回到選角">選單</button>
+    </div>
+    <div id="msgs"></div>
+    <div id="buffs"></div>
+    <div id="hud">
+      <div class="orb hp"><div id="hp-fill"></div><span id="hp-txt"></span></div>
+      <div class="mid">
+        <div class="xp"><div id="xp-fill"></div></div>
+        <div class="row">
+          <button id="pot-hp-btn" class="pot hp" title="生命藥水 (Q)">Q <b id="pot-hp"></b></button>
+          <div id="bar"></div>
+          <button id="pot-mp-btn" class="pot mp" title="法力藥水 (E)">E <b id="pot-mp"></b></button>
+        </div>
+      </div>
+      <div class="orb mp"><div id="mp-fill"></div><span id="mp-txt"></span></div>
+    </div>
+    <div id="panel" class="panel" hidden></div>
+  </section>
+  <div id="tip" hidden></div>
+
+  <script src="js/data.js?v=1"></script>
+  <script src="js/sprites.js?v=1"></script>
+  <script src="js/sound.js?v=1"></script>
+  <script src="js/items.js?v=1"></script>
+  <script src="js/world.js?v=1"></script>
+  <script src="js/game.js?v=1"></script>
+  <script src="js/render.js?v=1"></script>
+  <script src="js/main.js?v=1"></script>
+</body>
+</html>

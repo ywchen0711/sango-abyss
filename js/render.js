@@ -1,0 +1,293 @@
+/*
+ * 繪圖：地圖格子、物件、地上的物品、單位 (沿用霸王之路2 的 16×16 點陣圖)、投射物、特效、小地圖
+ */
+(function (S) {
+  'use strict';
+  var G = S.G;
+  var Rd = S.Render = { zoom: 3, labels: [] };
+  var cache = {};
+
+  // 依點陣圖 + 調色盤產生 (並快取) 圖片；flip 左右翻轉；tint 受擊時的顏色
+  function spriteImg(sprite, pal, frame, flip, tint) {
+    var key = sprite + '|' + JSON.stringify(pal || {}) + '|' + frame + '|' + (flip ? 1 : 0) + '|' + (tint || '');
+    if (cache[key]) return cache[key];
+    var data = S.SPRITE_DATA[sprite] || S.SPRITE_DATA.spear;
+    var rows = data[Math.min(frame, data.length - 1)];
+    var base = S.ANIMAL_PALETTES[sprite]
+      ? S.mergePal(S.ANIMAL_PALETTES[sprite], pal || {})
+      : S.mergePal(S.SPRITE_COMMON, S.SIDE_PALETTES[1], sprite === 'general' ? { h: '#a07040', H: '#603010' } : {}, pal || {});
+    var c = S.paintSprite(rows, base, tint || null);
+    if (flip) {
+      var f = document.createElement('canvas'); f.width = c.width; f.height = c.height;
+      var g = f.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
+      c = f;
+    }
+    return (cache[key] = c);
+  }
+  S.spriteImg = spriteImg;
+
+  function hash(x, y) { var h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+  Rd.resize = function (canvas) {
+    var r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+    Rd.dpr = dpr;
+  };
+
+  Rd.toWorld = function (sx, sy) {
+    var T = 16 * Rd.zoom * Rd.dpr;
+    return { x: (sx * Rd.dpr - Rd.cw / 2) / T + Rd.camX, y: (sy * Rd.dpr - Rd.ch / 2) / T + Rd.camY };
+  };
+
+  Rd.draw = function (canvas) {
+    var g = canvas.getContext('2d'), L = G.L, me = G.me;
+    if (!L || !me) return;
+    g.imageSmoothingEnabled = false;
+    var W = canvas.width, H = canvas.height, T = 16 * Rd.zoom * Rd.dpr;
+    Rd.cw = W; Rd.ch = H; Rd.T = T;
+    Rd.camX = me.x; Rd.camY = me.y;
+    var ox = W / 2 - me.x * T, oy = H / 2 - me.y * T;
+    function sx(x) { return x * T + ox; }
+    function sy(y) { return y * T + oy; }
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    var th = L.theme;
+    var x0 = Math.max(0, Math.floor(-ox / T)), y0 = Math.max(0, Math.floor(-oy / T));
+    var x1 = Math.min(L.w - 1, Math.ceil((W - ox) / T)), y1 = Math.min(L.h - 1, Math.ceil((H - oy) / T));
+    var px = Math.max(1, Math.round(T / 16));
+    var view = 9;
+    // ---- 地面與牆 ----
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+      var i = y * L.w + x;
+      if (!L.seen[i]) continue;
+      var X = Math.floor(sx(x)), Y = Math.floor(sy(y)), sz = Math.ceil(T);
+      var hv = hash(x, y);
+      if (L.tiles[i] === 1) {
+        g.fillStyle = th.wallTop; g.fillRect(X, Y, sz, sz);
+        if (y + 1 < L.h && L.tiles[i + L.w] !== 1) { g.fillStyle = th.wall; g.fillRect(X, Y + Math.floor(sz * 0.55), sz, Math.ceil(sz * 0.45)); }
+        // 牆面紋理：幾塊深色石塊 + 一點亮色，跟暗掉的地面分得出來
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        g.fillRect(X + Math.floor(hv * 8) * px, Y + px * 2, px * 4, px * 3);
+        g.fillRect(X + Math.floor(hv * 53 % 8) * px, Y + px * 8, px * 5, px * 2);
+        g.fillStyle = th.deco; g.globalAlpha = 0.5;
+        g.fillRect(X + Math.floor(hv * 31 % 12) * px + px, Y + Math.floor(hv * 17 % 6) * px + px, px, px);
+        g.globalAlpha = 1;
+      } else {
+        g.fillStyle = hv < 0.5 ? th.floor : th.floor2; g.fillRect(X, Y, sz, sz);
+        if (hv > 0.82) { g.fillStyle = th.deco; g.fillRect(X + Math.floor(hv * 10) * px, Y + Math.floor(hv * 97 % 10) * px, px * 2, px); }
+      }
+      if (!L.town) {
+        var dx = x + 0.5 - me.x, dy = y + 0.5 - me.y, dd = dx * dx + dy * dy;
+        if (dd > view * view) { g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(X, Y, sz, sz); }
+      }
+    }
+    function visible(o) { return L.town || L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]; }
+    function inView(o) { var dx = o.x - me.x, dy = o.y - me.y; return L.town || dx * dx + dy * dy <= view * view + 4; }
+
+    // ---- 範圍法術 ----
+    L.areas.forEach(function (a) {
+      g.strokeStyle = a.color; g.fillStyle = a.color;
+      g.globalAlpha = a.t < a.delay ? 0.25 : 0.22;
+      g.beginPath(); g.arc(sx(a.x), sy(a.y), a.r * T, 0, 6.283);
+      if (a.t < a.delay) { g.lineWidth = px; g.setLineDash([px * 3, px * 3]); g.stroke(); g.setLineDash([]); }
+      else g.fill();
+      g.globalAlpha = 1;
+      if (a.t < a.delay && a.fire) {                       // 隕石：從天上落下
+        var k = a.t / a.delay;
+        g.fillStyle = a.color; g.fillRect(sx(a.x) - px * 3, sy(a.y) - (1 - k) * T * 6 - px * 3, px * 6, px * 6);
+      }
+    });
+
+    // ---- 物件 ----
+    L.objs.forEach(function (o) {
+      if (!visible(o)) return;
+      var X = sx(o.x), Y = sy(o.y);
+      if (o.kind === 'waypoint') {
+        g.fillStyle = '#304060'; g.fillRect(X - T * 0.6, Y - T * 0.35, T * 1.2, T * 0.7);
+        g.fillStyle = '#60a0ff'; g.fillRect(X - T * 0.45, Y - T * 0.2, T * 0.9, T * 0.4);
+        g.fillStyle = '#c0e0ff'; g.fillRect(X - px, Y - px, px * 2, px * 2);
+        label(g, '傳送點', X, Y - T * 0.6, '#a0c8ff');
+      } else if (o.kind === 'exit') {
+        g.fillStyle = '#100808'; g.fillRect(X - T * 0.5, Y - T * 0.5, T, T);
+        g.fillStyle = '#806040';
+        for (var s = 0; s < 4; s++) g.fillRect(X - T * 0.5 + s * px * 2, Y - T * 0.5 + s * T / 4, T - s * px * 4, px * 2);
+        label(g, '往下一層', X, Y - T * 0.7, '#f0d080');
+      } else if (o.kind === 'portal') {
+        g.fillStyle = '#2040a0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.35, T * 0.6, 0, 0, 6.283); g.fill();
+        g.fillStyle = '#80b0ff'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.2, T * 0.45, 0, 0, 6.283); g.fill();
+        label(g, o.town ? '回到營地' : '傳送門（第 ' + o.floor + ' 層）', X, Y - T, '#a0c8ff');
+      } else if (o.kind === 'chest') {
+        g.fillStyle = o.open ? '#504030' : o.rare ? '#c08020' : '#8a5a24';
+        g.fillRect(X - T * 0.35, Y - T * 0.25, T * 0.7, T * 0.45);
+        g.fillStyle = o.open ? '#302010' : '#f8d838'; g.fillRect(X - px, Y - T * 0.1, px * 2, px * 2);
+        g.fillStyle = '#301808'; g.fillRect(X - T * 0.35, Y - T * 0.05, T * 0.7, px);
+      } else if (o.kind === 'shrine') {
+        var sh = S.SHRINES[o.shrine];
+        g.fillStyle = '#707078'; g.fillRect(X - T * 0.2, Y - T * 0.7, T * 0.4, T * 0.9);
+        g.fillStyle = o.used ? '#404048' : sh.color; g.fillRect(X - T * 0.28, Y - T * 0.85, T * 0.56, T * 0.25);
+        if (!o.used) label(g, sh.name, X, Y - T * 1.1, sh.color);
+      } else if (o.kind === 'npc') {
+        if (o.chest) {
+          g.fillStyle = '#6a4020'; g.fillRect(X - T * 0.5, Y - T * 0.4, T, T * 0.7);
+          g.fillStyle = '#d0a040'; g.fillRect(X - T * 0.5, Y - T * 0.15, T, px * 2);
+        } else {
+          var img = spriteImg(o.sprite, o.pal, 0, false);
+          g.drawImage(img, X - T / 2, Y - T * 0.85, T, T);
+        }
+        label(g, o.name, X, Y - T, '#f0e0a0');
+      }
+    });
+
+    // ---- 地上的物品 (名稱標籤，可點) ----
+    Rd.labels = [];
+    L.items.forEach(function (it) {
+      if (!visible(it)) return;
+      var X = sx(it.x), Y = sy(it.y);
+      if (it.gold) {
+        g.fillStyle = '#f8d838'; g.fillRect(X - px * 2, Y - px, px * 4, px * 3);
+        Rd.labels.push(label(g, it.gold + ' 金', X, Y - T * 0.35, '#f8d838', it));
+        return;
+      }
+      var col = S.itemColor(it.it);
+      g.fillStyle = '#000'; g.fillRect(X - px * 3, Y - px * 3, px * 6, px * 6);
+      g.fillStyle = it.it.q === 'normal' && !it.it.potion ? '#8a7a60' : col; g.fillRect(X - px * 2, Y - px * 2, px * 4, px * 4);
+      Rd.labels.push(label(g, S.itemName(it.it), X, Y - T * 0.4, col, it));
+    });
+
+    // ---- 單位 ----
+    var list = L.ents.filter(function (e) { return visible(e) && (e.kind !== 'mon' || inView(e)); });
+    list.sort(function (a, b) { return a.y - b.y; });
+    list.forEach(function (e) {
+      var X = sx(e.x), Y = sy(e.y), sc = e.scale || 1;
+      if (e.kind === 'trap') {
+        var c = S.ELEM_COLOR[e.sk.shot.elem];
+        g.fillStyle = '#303038'; g.fillRect(X - T * 0.25, Y - T * 0.3, T * 0.5, T * 0.5);
+        g.fillStyle = c; g.fillRect(X - T * 0.15, Y - T * 0.2, T * 0.3, T * 0.2);
+        return;
+      }
+      var alpha = e.dead ? Math.max(0, e.deathT / 0.6) : 1;
+      g.globalAlpha = alpha;
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      g.beginPath(); g.ellipse(X, Y + T * 0.32 * sc, T * 0.32 * sc, T * 0.1 * sc, 0, 0, 6.283); g.fill();
+      var frame = (e.atkAnim > 0 || Math.floor(e.anim * 1.5) % 2 === 0) ? 0 : 1;
+      var pal = e === me ? S.mergePal(S.SIDE_PALETTES[0], S.CLASSES[G.hero.cls].pal) : e.side === 0 && e.kind === 'minion' && !e.pal ? null : e.pal;
+      var sprite = e === me ? S.CLASSES[G.hero.cls].sprite : e.sprite;
+      var tint = e.flash > 0 ? '#ff9090' : e.has('chill') ? null : null;
+      var img = spriteImg(sprite, pal, frame, e.facing < 0, tint);
+      var lunge = e.atkAnim > 0 ? e.facing * px * 2 : 0;
+      var size = T * sc;
+      g.drawImage(img, X - size / 2 + lunge, Y - size * 0.8, size, size);
+      if (e.has('chill')) { g.fillStyle = 'rgba(120,200,255,0.35)'; g.fillRect(X - size * 0.3, Y - size * 0.6, size * 0.6, size * 0.75); }
+      if (e.has('poison')) { g.fillStyle = '#80e040'; g.fillRect(X + size * 0.3, Y - size * 0.7, px * 2, px * 2); }
+      if (e.has('stun')) { g.fillStyle = '#f8e060'; g.fillRect(X - px * 3, Y - size * 0.95, px * 2, px * 2); g.fillRect(X + px, Y - size * 0.9, px * 2, px * 2); }
+      if (e.buffs.some(function (b) { return b.id === 'curse'; })) { g.fillStyle = '#c060ff'; g.fillRect(X - px, Y - size * 1.0, px * 2, px * 3); }
+      g.globalAlpha = 1;
+      // 召喚物、菁英怪的血條
+      if (!e.dead && (e.kind === 'minion' || e.champion || e.unique || e.boss) && e.hp < e.maxHp) {
+        var bw = T * 0.8 * Math.min(1.6, sc);
+        g.fillStyle = '#000'; g.fillRect(X - bw / 2, Y - size * 0.95, bw, px * 2);
+        g.fillStyle = e.side === 0 ? '#40d060' : '#e03030'; g.fillRect(X - bw / 2, Y - size * 0.95, bw * Math.max(0, e.hp / e.maxHp), px * 2);
+      }
+    });
+
+    // ---- 投射物 ----
+    L.projs.forEach(function (p) {
+      if (!visible(p)) return;
+      var X = sx(p.x), Y = sy(p.y), a = Math.atan2(p.vy, p.vx);
+      if (p.kind === 'arrow') {
+        g.strokeStyle = p.color === '#f0f0f0' ? '#d8c8a0' : p.color; g.lineWidth = px;
+        g.beginPath(); g.moveTo(X - Math.cos(a) * T * 0.35, Y - Math.sin(a) * T * 0.35); g.lineTo(X, Y); g.stroke();
+      } else if (p.kind === 'spark') {
+        g.fillStyle = p.color; g.fillRect(X - px, Y - px * 2, px * 2, px * 4); g.fillRect(X - px * 2, Y - px, px * 4, px * 2);
+      } else {
+        g.fillStyle = '#000'; g.fillRect(X - px * 3, Y - px * 3, px * 6, px * 6);
+        g.fillStyle = p.color; g.fillRect(X - px * 2, Y - px * 2, px * 4, px * 4);
+      }
+    });
+
+    // ---- 特效 ----
+    L.fx.forEach(function (f) {
+      var k = f.t / f.dur, X = sx(f.x), Y = sy(f.y);
+      if (f.kind === 'ring') {
+        g.globalAlpha = (f.faint ? 0.35 : 0.8) * (1 - k);
+        g.strokeStyle = f.color; g.lineWidth = px * 2;
+        g.beginPath(); g.arc(X, Y, Math.max(1, f.r * T * (f.fill ? 1 : 0.4 + 0.6 * k)), 0, 6.283); g.stroke();
+        if (f.fill) { g.fillStyle = f.color; g.globalAlpha = 0.3 * (1 - k); g.fill(); }
+        g.globalAlpha = 1;
+      } else if (f.kind === 'line') {
+        g.strokeStyle = f.color; g.lineWidth = px * 2; g.globalAlpha = 1 - k;
+        g.beginPath(); g.moveTo(X, Y);
+        if (f.bolt) {
+          var n = 6;
+          for (var j = 1; j < n; j++) g.lineTo(X + (sx(f.x2) - X) * j / n + (Math.random() - 0.5) * T * 0.4, Y + (sy(f.y2) - Y) * j / n + (Math.random() - 0.5) * T * 0.4);
+        }
+        g.lineTo(sx(f.x2), sy(f.y2)); g.stroke(); g.globalAlpha = 1;
+      } else if (f.kind === 'text') {
+        if (!inView(f)) return;
+        g.globalAlpha = 1 - k * k;
+        g.font = 'bold ' + Math.round((f.big ? 16 : 12) * Rd.dpr * Rd.zoom / 3) + 'px "Microsoft JhengHei", sans-serif';
+        g.textAlign = 'center';
+        g.fillStyle = '#000'; g.fillText(f.txt, X + px, Y - k * T * 0.8 + px);
+        g.fillStyle = f.color; g.fillText(f.txt, X, Y - k * T * 0.8);
+        g.globalAlpha = 1;
+      }
+    });
+
+    // ---- 滑鼠指著的怪物：上方顯示名字與血量 ----
+    var hv2 = G.hover;
+    if (hv2 && !hv2.dead && hv2.kind === 'mon') {
+      var bw2 = Math.min(W * 0.4, 360 * Rd.dpr), bx = W / 2 - bw2 / 2, by = 10 * Rd.dpr;
+      g.fillStyle = '#000'; g.fillRect(bx - 2, by - 2, bw2 + 4, 22 * Rd.dpr);
+      g.fillStyle = '#801010'; g.fillRect(bx, by, bw2 * Math.max(0, hv2.hp / hv2.maxHp), 18 * Rd.dpr);
+      g.font = 'bold ' + Math.round(13 * Rd.dpr) + 'px "Microsoft JhengHei", sans-serif'; g.textAlign = 'center';
+      g.fillStyle = hv2.boss || hv2.unique ? '#d8a040' : hv2.champion ? '#8090ff' : '#ffffff';
+      g.fillText(hv2.name + '（' + hv2.lvl + ' 級）', W / 2, by + 14 * Rd.dpr);
+      if (hv2.affixes && (hv2.unique || hv2.boss)) {
+        g.font = Math.round(11 * Rd.dpr) + 'px "Microsoft JhengHei", sans-serif'; g.fillStyle = '#c0c0ff';
+        g.fillText(hv2.affixes.map(function (a) { return S.ELITE_AFFIXES[a].name; }).join('、'), W / 2, by + 32 * Rd.dpr);
+      }
+    }
+
+    if (G.showMap) drawMinimap(g, L, W, H);
+  };
+
+  function label(g, txt, X, Y, color, ref) {
+    var fs = Math.round(11 * Rd.dpr * Math.max(1, Rd.zoom / 3));
+    g.font = fs + 'px "Microsoft JhengHei", sans-serif';
+    var w = g.measureText(txt).width + 6 * Rd.dpr, h = fs + 4 * Rd.dpr;
+    if (ref) {                                    // 物品標籤疊在一起時往上排
+      for (var tries = 0; tries < 12; tries++) {
+        var hitL = Rd.labels.some(function (o) { return X - w / 2 < o.x + o.w && X + w / 2 > o.x && Y - h < o.y + o.h && Y > o.y; });
+        if (!hitL) break;
+        Y -= h + 1;
+      }
+    }
+    g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(X - w / 2, Y - h, w, h);
+    g.fillStyle = color; g.textAlign = 'center'; g.fillText(txt, X, Y - 3 * Rd.dpr);
+    return { x: X - w / 2, y: Y - h, w: w, h: h, ref: ref };
+  }
+
+  function drawMinimap(g, L, W, H) {
+    var s = Math.max(2, Math.floor(Math.min(W * 0.45 / L.w, H * 0.55 / L.h))), mw = L.w * s, mh = L.h * s;
+    var X0 = W - mw - 12 * Rd.dpr, Y0 = 12 * Rd.dpr;
+    g.globalAlpha = 0.75;
+    g.fillStyle = '#000'; g.fillRect(X0 - 4, Y0 - 4, mw + 8, mh + 8);
+    for (var y = 0; y < L.h; y++) for (var x = 0; x < L.w; x++) {
+      var i = y * L.w + x;
+      if (!L.seen[i]) continue;
+      g.fillStyle = L.tiles[i] === 1 ? '#706860' : '#2a2a30';
+      g.fillRect(X0 + x * s, Y0 + y * s, s, s);
+    }
+    L.objs.forEach(function (o) {
+      if (!L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]) return;
+      g.fillStyle = o.kind === 'exit' ? '#f0d080' : o.kind === 'waypoint' ? '#60a0ff' : o.kind === 'shrine' ? '#60ff90' : o.kind === 'portal' ? '#80b0ff' : '#c08040';
+      g.fillRect(X0 + o.x * s - s, Y0 + o.y * s - s, s * 2, s * 2);
+    });
+    L.ents.forEach(function (e) {
+      if (e.dead || e.kind === 'trap' || !L.seen[Math.floor(e.y) * L.w + Math.floor(e.x)]) return;
+      if (e.kind === 'mon' && S.dist(e, G.me) > 10) return;
+      g.fillStyle = e === G.me ? '#ffffff' : e.side === 0 ? '#40d060' : e.boss || e.unique ? '#d8a040' : '#e03030';
+      g.fillRect(X0 + e.x * s - s / 2, Y0 + e.y * s - s / 2, Math.max(2, s), Math.max(2, s));
+    });
+    g.globalAlpha = 1;
+  }
+})(window.Sango);
