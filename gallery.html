@@ -20,6 +20,8 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
     .grid.wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
     .grid.cls { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); }
+    .grid.tier4 { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+    .grid.tier4 .tiers { flex-wrap: nowrap; }
     .card > div { min-width: 0; flex: 1; }
     .card { background: var(--panel); border: 1px solid var(--line); padding: 10px; display: flex; gap: 10px; align-items: flex-start; }
     .card canvas { image-rendering: pixelated; flex: none; background: #262632; border: 1px solid #30303a; }
@@ -50,15 +52,16 @@
   </header>
   <main id="main"></main>
 
-  <script src="js/data.js?v=7"></script>
-  <script src="js/trees.js?v=7"></script>
-  <script src="js/sprites.js?v=7"></script>
-  <script src="js/items.js?v=7"></script>
-  <script src="js/icons.js?v=7"></script>
-  <script src="js/world.js?v=7"></script>
-  <script src="js/game.js?v=7"></script>
-  <script src="js/render.js?v=7"></script>
-  <script src="js/tiles.js?v=7"></script>
-  <script src="js/gallery.js?v=7"></script>
+  <script src="js/data.js?v=8"></script>
+  <script src="js/trees.js?v=8"></script>
+  <script src="js/sprites.js?v=8"></script>
+  <script src="js/items.js?v=8"></script>
+  <script src="js/icons.js?v=8"></script>
+  <script src="js/doll.js?v=8"></script>
+  <script src="js/world.js?v=8"></script>
+  <script src="js/game.js?v=8"></script>
+  <script src="js/render.js?v=8"></script>
+  <script src="js/tiles.js?v=8"></script>
+  <script src="js/gallery.js?v=8"></script>
 </body>
 </html>

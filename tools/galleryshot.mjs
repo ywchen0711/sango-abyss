@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 await page.goto('http://local.test/'); await wait(500);
 // 圖鑑每個分頁截圖：node tools/galleryshot.mjs 資料夾
-for (const tab of ['classes', 'monsters', 'gear', 'affixes', 'items', 'regions']) {
+for (const tab of ['doll', 'classes', 'monsters', 'gear', 'affixes', 'items', 'regions']) {
   await page.goto('http://local.test/gallery.html'); await wait(200); await page.click('[data-tab="' + tab + '"]'); await wait(tab === 'regions' ? 2500 : 900);
   await page.screenshot({ path: path.join(shots, 'gal-' + tab + '.png'), fullPage: tab !== 'affixes' });
 }

@@ -465,13 +465,25 @@
     return '<div class="cell q-' + (it.potion ? 'pot' : it.q) + (G.hero.lvl < (it.req || 0) ? ' low' : '') + '" ' + attrs + ' style="border-color:' + S.itemColor(it) + '">' +
            '<img class="icon" src="' + S.itemIconURL(it) + '"><span>' + esc(name) + '</span></div>';
   }
+  // 紙娃娃預覽 (跟著裝備換)
+  var dollURLCache = {};
+  function dollURL(h) {
+    var sig = S.dollSig(h);
+    if (dollURLCache[sig]) return dollURLCache[sig];
+    var src = S.dollImg(h, 0, null), c = document.createElement('canvas'); c.width = 120; c.height = 120;
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    var m = 6, k = 120 / (40 - 2 * m);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(60, (40 * src.foot - m) * k, 26, 7, 0, 0, 6.283); g.fill();
+    g.drawImage(src, m, m, 40 - 2 * m, 40 - 2 * m, 0, 0, 120, 120);
+    return (dollURLCache[sig] = c.toDataURL());
+  }
   function invPanel(h) {
-    var html = '<h2>裝備與背包　<small>金幣 ' + h.gold + '</small></h2><div class="equip">';
+    var html = '<h2>裝備與背包　<small>金幣 ' + h.gold + '</small></h2><div class="eqwrap"><img class="dollpic" src="' + dollURL(h) + '" alt=""><div class="equip">';
     ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'].forEach(function (s) {
       var it = h.equip[s];
       html += '<div class="eslot"><small>' + S.SLOTS[s] + '</small>' + (it ? itemCell(it, 'data-uneq="' + s + '"') : '<div class="cell empty"></div>') + '</div>';
     });
-    html += '</div><div class="belt">生命藥水 ×' + h.pots.hp + '（Q）　法力藥水 ×' + h.pots.mp + '（E）</div>';
+    html += '</div></div><div class="belt">生命藥水 ×' + h.pots.hp + '（Q）　法力藥水 ×' + h.pots.mp + '（E）</div>';
     html += '<p class="hint">點背包裡的物品＝裝備' + (G.L.town ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。</p><div class="bag">';
     h.inv.forEach(function (it, i) { html += itemCell(it, 'data-inv="' + i + '"'); });
     for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';

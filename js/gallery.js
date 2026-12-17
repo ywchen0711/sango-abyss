@@ -16,7 +16,7 @@
   function actor(sprite, pal, opt) {
     opt = opt || {};
     var size = opt.size || 96, c = cv(size, size);
-    anims.push({ c: c, sprite: sprite, pal: pal, kind: opt.kind || 'melee', color: opt.color || '#f0d070', scale: opt.scale || 1, off: Math.random() * 3 });
+    anims.push({ c: c, sprite: sprite, pal: pal, hero: opt.hero, still: opt.still, kind: opt.kind || 'melee', color: opt.color || '#f0d070', scale: opt.scale || 1, off: Math.random() * 3 });
     return c;
   }
   function drawActor(a, t) {
@@ -24,9 +24,11 @@
     g.clearRect(0, 0, W, H);
     var cyc = (t + a.off) % 3, unit = W / 24, sc = Math.min(1.5, a.scale), size = 16 * unit * sc * 0.9;
     var frame = 0, dx = 0, dy = 0, atk = -1;
+    if (a.still) cyc = 2.5;
     if (cyc < 1.4) { frame = Math.floor(cyc * 4) % 2; dy = frame ? -unit : 0; }
     else if (cyc < 1.85) { atk = (cyc - 1.4) / 0.45; }
-    var img = S.spriteImg(a.sprite, a.pal, frame, false);
+    var img = a.hero ? S.dollImg(a.hero, frame, atk >= 0 ? { kind: a.kind, p: atk } : null) : S.spriteImg(a.sprite, a.pal, frame, false);
+    if (a.hero) size *= S.DOLL.CW / 16;
     var GY = H * 0.84, X = W / 2;
     if (atk >= 0) {
       if (a.kind === 'melee') { dx = atk < 0.35 ? -atk / 0.35 * 1.5 : (1 - (atk - 0.35) / 0.65) * 4; dy = atk < 0.35 ? -atk / 0.35 : 0; }
@@ -37,7 +39,7 @@
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(X, GY, size * 0.3, size * 0.09, 0, 0, 6.283); g.fill();
     g.imageSmoothingEnabled = false;
     g.drawImage(img, X - size / 2 + dx, GY - size * (img.foot || 1) + dy, size, size);
-    if (atk > 0.3 && a.kind === 'melee') {
+    if (atk > 0.3 && a.kind === 'melee' && !(a.hero && img.hasWeapon)) {
       var q = (atk - 0.3) / 0.7;
       g.globalAlpha = (1 - q * q) * 0.9; g.strokeStyle = '#e8d8b0'; g.lineWidth = unit * 2.5;
       g.beginPath(); g.arc(X + size * 0.25, GY - size * 0.45, size * 0.55, -1.3, -1.3 + 2.3 * Math.min(1, q * 1.6)); g.stroke(); g.globalAlpha = 1;
@@ -50,6 +52,17 @@
   }
   function loop(t) { anims.forEach(function (a) { if (a.c.isConnected) drawActor(a, t / 1000); }); requestAnimationFrame(loop); }
 
+  // 假的主角：gear = { weapon: [kind, tier], armor, helm, offhand, gloves, boots: tier }
+  function dollHero(cls, gear) {
+    var eq = {};
+    Object.keys(gear || {}).forEach(function (s) {
+      var v = gear[s]; if (v == null || v < 0) return;
+      if (s === 'weapon') eq.weapon = { slot: 'weapon', kind: v[0], base: S.WEAPONS[v[0]].names[v[1]], q: v[2] || 'normal' };
+      else eq[s] = { slot: s, base: S.ARMORS[s].names[v], q: 'normal' };
+    });
+    return { cls: cls, equip: eq };
+  }
+  function dollActor(cls, gear, opt) { opt = opt || {}; opt.hero = dollHero(cls, gear); return actor(null, null, opt); }
   function heroPal(k) { return S.mergePal(S.SIDE_PALETTES[0], S.CLASSES[k].pal); }
   function weaponKind(w) { return S.WEAPONS[w] && S.WEAPONS[w].ranged ? 'ranged' : S.WEAPONS[w] && S.WEAPONS[w].caster ? 'cast' : 'melee'; }
   function card(canvas, html, cls) {
@@ -68,7 +81,7 @@
       S.CLASS_KEYS.forEach(function (k) {
         var C = S.CLASSES[k], w = S.WEAPONS[C.weapon];
         var a = ['力量', '敏捷', '體力', '精力'].map(function (n, i) { return n + ' ' + C.attr[i]; }).join('　');
-        gd.appendChild(card(actor(C.sprite, heroPal(k), { kind: weaponKind(C.weapon), size: 112 }),
+        gd.appendChild(card(dollActor(k, { weapon: [C.weapon, 0] }, { kind: weaponKind(C.weapon), size: 112 }),
           '<b>' + C.name + '</b><div class="t">' + a + '<br>慣用武器：' + w.names[0] + '類</div><div class="d">' + esc(C.desc) + '</div>' +
           '<div>' + C.trees.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div>'));
       });
@@ -144,6 +157,33 @@
        [{ kind: 'npc', chest: 1 }, '倉庫', '營地裡存放物品']].forEach(function (p) { g2.appendChild(card(objCanvas(p[0]), '<b>' + p[1] + '</b><div class="t">' + p[2] + '</div>')); });
       var g3 = section('神殿', '每層隨機出現，碰一下獲得效果');
       Object.keys(S.SHRINES).forEach(function (k) { var sh = S.SHRINES[k]; g3.appendChild(card(objCanvas({ kind: 'shrine', shrine: k }), '<b style="color:' + sh.color + '">' + sh.name + '</b><div class="t">' + sh.desc + (sh.dur ? '（' + sh.dur + ' 秒）' : '') + '</div>')); });
+    }],
+    doll: ['紙娃娃', function () {
+      var g1 = section('武器', '換武器時手上的武器跟攻擊動作會一起換（第 4 階）');
+      var who = { sword: 'guardian', axe: 'berserker', mace: 'monk', spear: 'lancer', staff: 'elementalist', wand: 'necro', claw: 'assassin', bow: 'ranger', crossbow: 'engineer' };
+      S.WEAPON_KEYS.forEach(function (k) {
+        var W = S.WEAPONS[k], kinds = W.ranged ? ['ranged', 'melee'] : W.caster ? ['cast', 'melee'] : ['melee'];
+        kinds.forEach(function (kd) {
+          g1.appendChild(card(dollActor(who[k], { weapon: [k, 3], armor: 2, helm: 1, gloves: 1, boots: 1 }, { kind: kd }),
+            '<b>' + W.names[3] + '</b><div class="t">' + { melee: '近戰揮擊', ranged: '射擊', cast: '施法' }[kd] + '</div>'));
+        });
+      });
+      var g0 = section('武器的四個階級', '刀身、握柄的材質會隨階級改變', 'tier4');
+      S.WEAPON_KEYS.forEach(function (k) {
+        var d = document.createElement('div'); d.className = 'card'; d.style.flexDirection = 'column';
+        var row = document.createElement('div'); row.className = 'tiers';
+        [0, 1, 2, 3].forEach(function (t) { var cell = document.createElement('div'); cell.appendChild(dollActor(who[k], { weapon: [k, t] }, { still: 1, size: 72 })); cell.insertAdjacentHTML('beforeend', S.WEAPONS[k].names[t]); row.appendChild(cell); });
+        d.appendChild(row); g0.appendChild(d);
+      });
+      [['armor', '鎧甲', '衣服的顏色'], ['helm', '頭盔', '頭上的樣子'], ['offhand', '盾牌', '拿在身前'], ['gloves', '手套', '手的顏色'], ['boots', '靴子', '腳的顏色']].forEach(function (s) {
+        var g2 = section(s[1], s[2], 'tier4');
+        var d = document.createElement('div'); d.className = 'card'; d.style.flexDirection = 'column';
+        var row = document.createElement('div'); row.className = 'tiers';
+        [-1, 0, 1, 2, 3].forEach(function (t) { var gear = { weapon: ['sword', 1] }; gear[s[0]] = t; var cell = document.createElement('div'); cell.appendChild(dollActor('guardian', gear, { still: 1, size: 72 })); cell.insertAdjacentHTML('beforeend', t < 0 ? '沒穿' : S.ARMORS[s[0]].names[t]); row.appendChild(cell); });
+        d.appendChild(row); g2.appendChild(d);
+      });
+      var g4 = section('各職業穿同一套裝備', '明光鎧 + 紫金冠 + 金絲手套 + 踏雲靴');
+      S.CLASS_KEYS.forEach(function (k) { g4.appendChild(card(dollActor(k, { weapon: [S.CLASSES[k].weapon, 2], armor: 3, helm: 3, gloves: 3, boots: 3 }, { kind: weaponKind(S.CLASSES[k].weapon) }), '<b>' + S.CLASSES[k].name + '</b>')); });
     }],
     regions: ['地區', function () {
       var gd = section('地區', '六個地區與營地 (每次產生的地圖都不一樣)', 'wide');

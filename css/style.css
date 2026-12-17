@@ -144,3 +144,6 @@ table.stats td:first-child { color: var(--muted); }
 .wps button { width: 96px; }
 .wps button.dun { border-color: #6a5030; }
 .wps button[disabled] { opacity: 0.35; }
+.eqwrap { display: flex; gap: 10px; align-items: center; }
+.eqwrap .equip { flex: 1; }
+.dollpic { width: 120px; height: 120px; image-rendering: pixelated; background: radial-gradient(#2a2a34, #16161c); border: 1px solid #3a3a46; border-radius: 4px; flex: none; }

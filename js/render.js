@@ -29,6 +29,15 @@
     return (cache[key] = c);
   }
   S.spriteImg = spriteImg;
+  function dollFlip(c, flip) {
+    if (!flip) return c;
+    if (c.flipped) return c.flipped;
+    var f = document.createElement('canvas'); f.width = c.width; f.height = c.height;
+    var g = f.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
+    f.foot = c.foot; f.hasWeapon = c.hasWeapon;
+    return (c.flipped = f);
+  }
+  S.dollFlip = dollFlip;
 
   function hash(x, y) { var h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
@@ -188,9 +197,11 @@
       var pal = e === me ? S.mergePal(S.SIDE_PALETTES[0], S.CLASSES[G.hero.cls].pal) : e.side === 0 && e.kind === 'minion' && !e.pal ? null : e.pal;
       var sprite = e === me ? S.CLASSES[G.hero.cls].sprite : e.sprite;
       var tint = e.flash > 0 ? '#ff9090' : e.has('chill') ? null : null;
-      var img = spriteImg(sprite, pal, frame, e.facing < 0, tint);
-      // 攻擊動作：蓄力往後 → 往前撲；遠程往後震；施法舉高
+      var doll = e === me && S.dollImg;
       if (e.atkAnim > 0) { if (!e.atkMax || e.atkAnim > e.atkMax) e.atkMax = e.atkAnim; } else e.atkMax = 0;
+      var img = doll ? dollFlip(S.dollImg(G.hero, frame, e.atkAnim > 0 ? { kind: e.atkKind || 'melee', p: e.atkMax ? 1 - e.atkAnim / e.atkMax : 1 } : null, tint), e.facing < 0)
+                     : spriteImg(sprite, pal, frame, e.facing < 0, tint);
+      // 攻擊動作：蓄力往後 → 往前撲；遠程往後震；施法舉高
       var p = e.atkMax ? 1 - e.atkAnim / e.atkMax : 1, size = T * sc, dx = 0, dy = 0, kind = e.atkKind || 'melee';
       if (e.atkAnim > 0) {
         if (kind === 'melee') { dx = p < 0.35 ? -p / 0.35 * 1.5 : (1 - (p - 0.35) / 0.65) * 4; dy = p < 0.35 ? -p / 0.35 : 0; }
@@ -199,9 +210,10 @@
         dx *= e.facing * px * sc; dy *= px * sc;
       } else if (walking && frame === 1) dy = -px * sc;      // 走路的小跳步
       var foot = img.foot || 1;
-      g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy, size, size);
-      // 近戰：武器揮砍的弧線
-      if (e.atkAnim > 0 && kind === 'melee' && p > 0.3) {
+      if (doll) { var dw = size * S.DOLL.CW / 16; g.drawImage(img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw); }
+      else g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy, size, size);
+      // 近戰：武器揮砍的弧線 (主角拿著武器時武器本身會揮，不畫弧線)
+      if (e.atkAnim > 0 && kind === 'melee' && p > 0.3 && !(doll && img.hasWeapon)) {
         var q = (p - 0.3) / 0.7, cx = X + e.facing * size * 0.25, cy = GY - size * 0.45, r = size * 0.55;
         var a0 = -1.3, a1 = -1.3 + 2.3 * Math.min(1, q * 1.6);
         g.globalAlpha = alpha * (1 - q * q) * 0.9;
