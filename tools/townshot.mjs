@@ -1,0 +1,31 @@
+// 營地截圖：node tools/townshot.mjs 資料夾
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1200, height: 760 });
+const errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+await page.goto('http://local.test/'); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 3; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.reload(); await wait(400);
+await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(800);
+await page.screenshot({ path: path.join(shots, 'town.png') });
+// 整張營地 (縮小看全貌)
+const full = await page.evaluate(() => { const S = Sango, L = S.G.L, b = S.bakeLevel(L), c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
+  const g = c.getContext('2d'); g.drawImage(b, 0, 0);
+  L.props.slice().sort((a, b) => a.y - b.y).forEach(p => { if (p.big) g.drawImage(S.townImg(p.kind), p.x * 16, (p.y + 1 - p.ih) * 16); else g.drawImage(S.propImg(p.kind, p.v), p.x * 16 - 8, (p.y + 1) * 16 - 37); });
+  return c.toDataURL(); });
+fs.writeFileSync(path.join(shots, 'town-bake.png'), Buffer.from(full.split(',')[1], 'base64'));
+const reach = await page.evaluate(() => { const L = Sango.G.town, d = L.dist(L.start.x, L.start.y);
+  return L.objs.filter(o => o.kind !== 'fire').map(o => { const x = Math.floor(o.x), y = Math.floor(o.y);
+    return [o.name || o.kind, [[0, 1], [0, -1], [1, 0], [-1, 0], [0, 0]].some(([a, b]) => d[(y + b) * L.w + x + a] >= 0)]; }); });
+const bad = reach.filter(r => !r[1]);
+console.log(bad.length ? 'FAIL unreachable ' + JSON.stringify(bad) : 'ok   every NPC and the waypoint can be reached');
+console.log(errs.length ? 'FAIL errors ' + errs : 'ok   no page errors');
+await b.close();

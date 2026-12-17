@@ -30,8 +30,8 @@
               top: ['#243452', '#2a3c5c', '#314466', '#384c70'], rocks: ['#141c30', '#3a4c6e', '#56709a', '#e2eaf4'], face: 'ice', faceC: ['#4a6898', '#5a7aa8', '#6a8cb8', '#7c9cc4'] },
     hell:   { floor: ['#36201d', '#3e2420', '#462822', '#4e2c25'], patch: ['#2a1816', '#301a18'], patchT: 0.7,
               top: ['#140806', '#1a0a08', '#200c0a', '#260f0c'], face: 'bricks', faceC: ['#2a1210', '#341614', '#3e1a17'], flag: 1, lava: 1 },
-    town:   { floor: ['#5a7e40', '#628644', '#6a8e4a', '#729650'], patch: ['#7a6444', '#846c4a', '#8e744e'], patchT: 2,
-              top: ['#3a2a18', '#42301c', '#4a3620', '#523c24'], face: 'logs' }
+    town:   { floor: ['#4e6c36', '#55743c', '#5c7c42', '#638448'], patch: ['#74603f', '#7e6845', '#88704b'], patchT: 2,
+              top: ['#1c3a1a', '#224220', '#2a4c26', '#325a2c'], face: 'logs' }
   };
   var BY_NAME = { '荒野': 'forest', '洞窟': 'cave', '古墓': 'tomb', '沙漠': 'desert', '冰原': 'ice', '煉獄': 'hell', '營地': 'town' };
 
@@ -112,8 +112,8 @@
     var HG = L.hgt;
     function hgt(x, y) { return HG && x >= 0 && y >= 0 && x < W && y < H ? HG[y * W + x] : 0; }
     function wall(x, y) { return x < 0 || y < 0 || x >= W || y >= H || L.tiles[y * W + x] === 1; }
-    // 營地：泥土小路
-    function townPath(x, y) { return (Math.abs(y - 14) < 1.2 && x > 3 && x < 32) || (Math.abs(x - 18) < 1.2 && y > 3 && y < 23); }
+    // 營地：地面種類 (草地 / 泥土路 / 石板)
+    function townG(x, y) { return key === 'town' && S.townGround ? S.townGround(x, y) : 0; }
     // 煉獄：遠離地面的牆格是岩漿
     var deep = new Uint8Array(W * H);
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
@@ -142,8 +142,17 @@
         } else c = tp[Math.min(tp.length - 1, Math.floor(n * tp.length))];
       } else {
         var pn = vnoise(px, py, 40, seed + 3) + vnoise(px, py, 9, seed + 4) * 0.15;
-        if (key === 'town' && townPath(tx + (px % 16) / 16, ty + (py % 16) / 16)) pn = 9;
-        if (pn > sty.patchT) c = pa[Math.min(pa.length - 1, Math.floor(((n * 1.3) % 1) * pa.length))];
+        var tg = key === 'town' ? townG(px / 16, py / 16) : 0;
+        if (tg === 2) {                                         // 石板：錯開的小石塊，有縫
+          var crow = Math.floor(py / 5), ccx = px + (crow % 2) * 3, cu = ccx % 6, cvv = py % 5;
+          if (cu === 0 || cvv === 0) c = [84, 78, 70];
+          else {
+            c = [[138, 130, 116], [146, 138, 122], [128, 121, 108], [150, 141, 124]][Math.floor(h3(Math.floor(ccx / 6), crow, seed + 11) * 4)];
+            if (cvv === 1 || cu === 1) c = [c[0] * 1.07, c[1] * 1.07, c[2] * 1.07]; else if (cvv === 4) c = [c[0] * 0.88, c[1] * 0.88, c[2] * 0.88];
+          }
+        } else if (tg === 1) pn = 9;
+        if (tg === 2) { /* 已經決定 */ }
+        else if (pn > sty.patchT) c = pa[Math.min(pa.length - 1, Math.floor(((n * 1.3) % 1) * pa.length))];
         else c = fl[Math.min(fl.length - 1, Math.floor(n * fl.length))];
       }
       // 高的地方亮、低的地方暗
@@ -171,13 +180,19 @@
         }
         if (key === 'tomb' && r3 > 0.9) { px1(X + u, Y + v, 4, 1, '#2e2e36'); px1(X + u + 3, Y + v + 1, 1, 3, '#2e2e36'); }   // 裂縫
       }
-      if (key === 'forest' || key === 'town') {
-        if (r < 0.55) for (var t = 0; t < 3; t++) {        // 草叢
+      var tgt = townG(x + 0.5, y + 0.5);
+      if (key === 'town' && tgt === 1) {                       // 泥土路：小石子、車轍
+        for (var t = 0; t < 3; t++) if (R(x, y, 500 + t) < 0.5) { var qx = X + Math.floor(R(x, y, 510 + t) * 14), qy = Y + Math.floor(R(x, y, 520 + t) * 14); px1(qx, qy, 2, 1, '#9a8a6a'); px1(qx, qy + 1, 2, 1, '#5a4830'); }
+        if (r2 > 0.7) px1(X + u, Y + v, 3, 1, '#62503a');
+      }
+      if ((key === 'forest' || key === 'town') && !tgt) {
+        if (r < 0.55) for (t = 0; t < 3; t++) {        // 草叢
           var gx = X + Math.floor(R(x, y, 30 + t) * 13), gy = Y + 3 + Math.floor(R(x, y, 40 + t) * 11);
-          px1(gx, gy, 1, 2, '#3e6a2c'); px1(gx + 1, gy - 1, 1, 3, '#76a852'); px1(gx + 2, gy, 1, 2, '#3e6a2c');
+          if (key === 'town' && townG(gx / 16, gy / 16)) continue;
+          px1(gx, gy, 1, 2, '#3e6a2c'); px1(gx + 1, gy - 1, 1, 3, key === 'town' ? '#6a9448' : '#76a852'); px1(gx + 2, gy, 1, 2, '#3e6a2c');
         }
         if (r2 > 0.86) { var fc = ['#e8d060', '#e07090', '#c090e0', '#f0a040'][Math.floor(r3 * 4)]; px1(X + u, Y + v, 1, 1, '#2e5a20'); px1(X + u - 1, Y + v - 1, 1, 1, fc); px1(X + u + 1, Y + v - 1, 1, 1, fc); px1(X + u, Y + v - 2, 1, 1, fc); px1(X + u, Y + v - 1, 1, 1, '#f8e8a0'); }
-        if (r3 > 0.93) { px1(X + u, Y + v, 3, 2, '#8a8a80'); px1(X + u, Y + v + 2, 3, 1, '#4a4a40'); px1(X + u, Y + v, 1, 1, '#b0b0a4'); }
+        if (r3 > 0.93 && key !== 'town') { px1(X + u, Y + v, 3, 2, '#8a8a80'); px1(X + u, Y + v + 2, 3, 1, '#4a4a40'); px1(X + u, Y + v, 1, 1, '#b0b0a4'); }
       }
       if (key === 'cave') {
         for (t = 0; t < 4; t++) px1(X + Math.floor(R(x, y, 50 + t) * 15), Y + Math.floor(R(x, y, 60 + t) * 15), 1, 1, R(x, y, 70 + t) < 0.5 ? '#3e3732' : '#7a7066');
@@ -220,7 +235,7 @@
       if (sty.lava && deep[y * W + x]) continue;
       var faceDown = !wall(x, y + 1);
       // 牆頂紋理
-      if (key === 'forest') {
+      if (key === 'forest' || key === 'town') {
         for (t = 0; t < 3; t++) {                            // 樹冠：一團團葉子
           var bx = X + 3 + Math.floor(R(x, y, 100 + t) * 10), by = Y + 3 + Math.floor(R(x, y, 110 + t) * (faceDown ? 4 : 10)), br = 3 + Math.floor(R(x, y, 120 + t) * 3);
           g.fillStyle = '#1a3418'; g.beginPath(); g.arc(bx, by + 1, br, 0, 6.283); g.fill();
@@ -228,8 +243,6 @@
           g.fillStyle = '#3e6a32'; g.beginPath(); g.arc(bx - 1, by - 1, br - 1.5, 0, 6.283); g.fill();
           px1(bx - 2, by - 2, 1, 1, '#5a8a44');
         }
-      } else if (key === 'town') {
-        // 營地外圍是木柵欄頂
       } else if (sty.rocks) {
         // 岩石堆：一顆顆石頭，有亮面和陰影 (冰原的石頭頂上有積雪)
         var rk = sty.rocks;
@@ -317,7 +330,7 @@
         if (y > 0 && L.tiles[(y - 1) * W + x] === 2 && (hgt(x, y - 1) > hgt(x, y) || (L.faceLow && L.faceLow[(y - 1) * W + x]))) { px1(X, Y, 16, 1, '#000', 0.45); px1(X, Y + 1, 16, 1, '#000', 0.32); px1(X, Y + 2, 16, 2, '#000', 0.2); px1(X, Y + 4, 16, 2, '#000', 0.08); }
         if (x > 0 && L.tiles[y * W + x - 1] === 2 && hgt(x - 1, y) > hgt(x, y)) px1(X, Y, 3, 16, '#000', 0.22);
       }
-      if (ti === 3) { g.fillStyle = 'rgba(0,0,0,0.32)'; g.beginPath(); g.ellipse(X + 9, Y + 13, 8, 3, 0, 0, 6.283); g.fill(); }
+      if (ti === 3 && !L.town) { g.fillStyle = 'rgba(0,0,0,0.32)'; g.beginPath(); g.ellipse(X + 9, Y + 13, 8, 3, 0, 0, 6.283); g.fill(); }
       if (ti === 2) {
         var hh = hgt(x, y), r5 = R(x, y, 400);
         if (L.faceLow && L.faceLow[y * W + x]) {        // 兩格高岩壁的下半部
@@ -369,26 +382,8 @@
       }
     }
 
-    // ---- 4. 營地：帳篷、營火、木箱 ----
-    if (key === 'town') {
-      for (y = 3; y < H - 3; y++) for (x = 3; x < W - 3; x++) {
-        if (!wall(x, y)) continue;
-        X = x * P; Y = y * P;
-        var cloth = ['#b08850', '#a06040', '#8a7a5a'][(x + y) % 3];
-        for (var ty2 = 0; ty2 < 16; ty2++) { var w2 = 2 + ty2; px1(X + 8 - w2 / 2, Y - 2 + ty2, w2, 1, cloth); px1(X + 8 - w2 / 2, Y - 2 + ty2, 1, 1, '#000', 0.3); }
-        px1(X + 6, Y + 6, 4, 8, '#2a1a0c'); px1(X + 7, Y - 3, 2, 2, '#5a3a20'); px1(X + 1, Y + 14, 14, 1, '#000', 0.4);
-      }
-      // 營火
-      var fx4 = 14 * P + 8, fy4 = 12 * P + 8;
-      for (t = 0; t < 8; t++) { var a = t / 8 * 6.283; px1(Math.round(fx4 + Math.cos(a) * 6) - 1, Math.round(fy4 + Math.sin(a) * 4) - 1, 3, 2, '#7a7a70'); }
-      px1(fx4 - 4, fy4, 8, 2, '#5a3a20'); px1(fx4 - 2, fy4 - 2, 4, 3, '#e06a18'); px1(fx4 - 1, fy4 - 4, 2, 3, '#f0a030'); px1(fx4, fy4 - 5, 1, 2, '#f8d050');
-      // 木箱、木桶
-      [[12, 9], [24, 9], [12, 20], [23, 20], [30, 12]].forEach(function (p, i) {
-        var X2 = p[0] * P + 4, Y2 = p[1] * P + 4;
-        if (i % 2) { px1(X2, Y2, 8, 9, '#6a4424'); px1(X2, Y2 + 2, 8, 1, '#3a2410'); px1(X2, Y2 + 6, 8, 1, '#3a2410'); px1(X2 + 1, Y2, 1, 9, '#8a5c34'); }
-        else { px1(X2, Y2, 9, 8, '#8a6034'); px1(X2, Y2, 9, 1, '#a87a48'); px1(X2, Y2 + 7, 9, 1, '#4a3018'); px1(X2 + 4, Y2, 1, 8, '#4a3018'); }
-      });
-    }
+    // ---- 4. 營地：柵欄、大門 (建築與裝飾是 L.props) ----
+    if (key === 'town' && S.townBake) S.townBake(g, L, px1);
     L.bake = cv;
     return cv;
   };

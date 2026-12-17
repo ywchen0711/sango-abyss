@@ -73,6 +73,14 @@
     } else if (o.kind === 'exit' || o.kind === 'up') {
       icon('exit', { m: '#5a4a3a', M: '#8a7058', d: '#2a2018' }, 1.1, 1.1, 0.5);
       label(g, o.kind === 'up' && o.side ? '離開：回到' + S.areaName(o.to) : o.kind === 'up' ? '往上：' + S.areaName(o.to) : o.next ? '前往下一個地區：' + S.areaName(o.to) : '往下：' + S.areaName(o.to || 0), X, Y - T * 0.7, '#f0d080');
+    } else if (o.kind === 'fire') {                  // 營火：石圈、木柴、跳動的火焰
+      var tt = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000, q = T / 16;
+      function fp(x, y, w, h, c) { g.fillStyle = c; g.fillRect(X + x * q, Y + y * q, w * q, h * q); }
+      for (var si = 0; si < 9; si++) { var sa = si / 9 * 6.283; fp(Math.round(Math.cos(sa) * 6) - 1.5, Math.round(Math.sin(sa) * 3.5) + 1, 3, 2, si % 2 ? '#6e6a62' : '#8a857a'); }
+      fp(-5, 0, 10, 2, '#5a3a20'); fp(-3, -1, 6, 2, '#6a4424'); fp(-4, 1, 2, 1, '#a87a48');
+      var fl = Math.floor(tt * 8) % 3, hgt = [6, 7, 5][fl];
+      fp(-3, 1 - hgt * 0.5, 6, hgt * 0.5, '#b8461a'); fp(-2, 1 - hgt * 0.8, 4, hgt * 0.6, '#d8702a'); fp(-1 + (fl === 1 ? 1 : 0), 1 - hgt, 2, hgt * 0.5, '#e8a03a');
+      if (fl !== 2) fp(fl ? 1 : -2, -hgt - 1, 1, 1, '#d8702a');
     } else if (o.kind === 'portal') {
       g.fillStyle = '#14204a'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.38, T * 0.62, 0, 0, 6.283); g.fill();
       g.fillStyle = '#2a50b0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.32, T * 0.56, 0, 0, 6.283); g.fill();
@@ -171,13 +179,21 @@
     var list = L.ents.filter(function (e) { return visible(e) && (e.kind !== 'mon' || inView(e)); });
     // 高大物件 (樹、石柱…) 跟人物一起依前後排序；人走到後面時變半透明
     (L.props || []).forEach(function (p) {
-      if (p.x < x0 - 2 || p.x > x1 + 2 || p.y < y0 - 1 || p.y > y1 + 3 || !L.seen[p.y * L.w + p.x]) return;
+      if (p.x + (p.w || 1) < x0 - 2 || p.x > x1 + 2 || p.y < y0 - 1 || p.y > y1 + (p.ih || 3) || !L.seen[p.y * L.w + p.x]) return;
       list.push({ prop: p, y: p.y + 0.9 });
     });
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (e) {
       if (e.prop) {
-        var p = e.prop, behind = L.ents.some(function (u) { return (u === me || u.kind === 'mon' || u.kind === 'minion') && !u.dead && u.y < p.y + 0.8 && u.y > p.y - 1.6 && Math.abs(u.x - p.x - 0.5) < 1.1; });
+        var p = e.prop;
+        if (p.big) {                                   // 建築：多格寬
+          var hid = L.ents.some(function (u) { return !u.dead && (u === me || u.kind === 'mon' || u.kind === 'minion') && u.x > p.x - 0.2 && u.x < p.x + p.w + 0.2 && u.y < p.y + 0.8 && u.y > p.y + 1 - p.ih; });
+          g.globalAlpha = hid ? 0.55 : 1;
+          g.drawImage(S.townImg(p.kind), sx(p.x), sy(p.y + 1) - T * p.ih, T * p.w, T * p.ih);
+          g.globalAlpha = 1;
+          return;
+        }
+        var behind = L.ents.some(function (u) { return (u === me || u.kind === 'mon' || u.kind === 'minion') && !u.dead && u.y < p.y + 0.8 && u.y > p.y - 1.6 && Math.abs(u.x - p.x - 0.5) < 1.1; });
         g.globalAlpha = behind ? 0.5 : 1;
         g.drawImage(S.propImg(p.kind, p.v), sx(p.x + 0.5) - T, sy(p.y + 1) - T * 2.3, T * 2, T * 2.5);
         g.globalAlpha = 1;
