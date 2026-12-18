@@ -100,6 +100,8 @@
   // ilvl：物品等級   q：品質 (不給就隨機)   opts: { slot, kind, cls (偏好職業), mf }
   S.makeItem = function (ilvl, q, opts) {
     opts = opts || {};
+    if (q === 'set' && S.makeSetItem) { var si = S.makeSetItem(ilvl, opts); if (si) return si; q = 'rare'; }
+    if (q === 'unique' && S.makeFixedUnique && !opts.plain && Math.random() < 0.5) { var fu = S.makeFixedUnique(ilvl, opts); if (fu) return fu; }
     if (q === 'unique' && S.Legend && !opts.plain) return S.Legend.create(ilvl, opts);
     var slot = opts.slot || pick(['weapon', 'weapon', 'offhand', 'helm', 'armor', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring1']);
     if (slot === 'ring2') slot = 'ring1';
@@ -154,6 +156,7 @@
   S.itemName = function (it) {
     if (it.potion) return it.potion === 'hp' ? '生命藥水' : '法力藥水';
     if (it.q === 'unique') return it.uname;
+    if (it.q === 'set') return it.sname;
     if (it.q === 'rare') return it.rname;
     var pre = it.aff.filter(function (a) { return a.g === 'pre'; })[0], suf = it.aff.filter(function (a) { return a.g === 'suf'; })[0];
     return (pre ? pre.n : '') + it.base + (suf ? suf.n : '');
@@ -169,20 +172,21 @@
 
   S.itemValue = function (it) {
     if (it.potion) return 10;
-    var m = { normal: 1, magic: 3, rare: 7, unique: 15 }[it.q];
+    var m = { normal: 1, magic: 3, rare: 7, set: 12, unique: 15 }[it.q];
     return Math.round((10 + it.ilvl * it.ilvl * 0.6 + it.ilvl * 5) * m * (1 + it.aff.length * 0.15));
   };
 
   S.itemTooltip = function (it, hero) {
     var h = '<div class="tt-name" style="color:' + S.itemColor(it) + '">' + S.itemName(it) + '</div>';
     if (it.potion) return h + '<div>' + (it.potion === 'hp' ? '回復 40% 生命 (Q)' : '回復 40% 法力 (E)') + '</div>';
-    if (it.q === 'unique' || it.q === 'rare') h += '<div style="color:' + S.itemColor(it) + '">' + it.base + '</div>';
+    if (it.q === 'unique' || it.q === 'rare' || it.q === 'set') h += '<div style="color:' + S.itemColor(it) + '">' + it.base + '</div>';
     h += '<div class="tt-sub">' + S.SLOTS[it.slot] + '　' + S.QUALITY[it.q].name + '　物品等級 ' + it.ilvl + '</div>';
     if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + '</div>';
     if (it.def) h += '<div>防禦：' + it.def + '</div>';
     if (it.block) h += '<div>格擋：' + it.block + '%</div>';
     it.aff.forEach(function (a) { h += '<div class="tt-aff' + (a.v < 0 ? ' tt-neg' : '') + '">' + S.statLine(a.k, a.v, a) + '</div>'; });
     if (it.gen && S.Legend) h += S.Legend.tooltip(it);
+    if (it.q === 'set' && S.setTooltip) h += S.setTooltip(it, hero);
     var low = hero && hero.lvl < it.req;
     h += '<div class="' + (low ? 'tt-bad' : 'tt-sub') + '">需求等級 ' + it.req + '</div>';
     h += '<div class="tt-sub">價值 ' + S.itemValue(it) + ' 金</div>';
@@ -193,7 +197,9 @@
   S.rollQuality = function (mf, bonus) {
     var r = S.rand(), b = bonus || 1;
     var eff = function (x) { return 1 + x * 2.5 / (x + 250); };
-    if (r < 0.012 * b * eff(mf)) return 'unique';
+    // 傳奇、套裝都很稀有 (原本傳奇 1.2% 的十分之一)
+    if (r < 0.0012 * b * eff(mf)) return 'unique';
+    if (r < 0.0027 * b * eff(mf)) return 'set';
     if (r < 0.07 * b * eff(mf * 1.2)) return 'rare';
     if (r < 0.36 * b * (1 + mf / 100)) return 'magic';
     return 'normal';

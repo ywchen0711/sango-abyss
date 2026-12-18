@@ -17,7 +17,7 @@
     equip: true,       // 自動換上更好的裝備
     clear: true        // 清完整層才離開 (false：看到出口就走)
   };
-  var QRANK = { normal: 0, magic: 1, rare: 2, unique: 3 };
+  var QRANK = { normal: 0, magic: 1, rare: 2, set: 3, unique: 3 };
   A.cfg = function () {
     var h = G.hero; h.auto = h.auto || {};
     for (var k in DEF) if (h.auto[k] == null) h.auto[k] = DEF[k];
@@ -95,7 +95,7 @@
   A.townService = function () {
     var h = G.hero, c = A.cfg(), gain = 0, n = 0;
     h.inv = h.inv.filter(function (it) {
-      if (!it.potion && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique') { gain += S.itemValue(it); n++; return false; }
+      if (!it.potion && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set') { gain += S.itemValue(it); n++; return false; }
       return true;
     });
     h.gold += gain;
@@ -324,7 +324,7 @@
       '<div class="auto-grid">' +
       '<span>練功方式</span>' + sel('mode', [['push', '清完一層就往下走'], ['farm', '在目前這層反覆刷']]) +
       '<span>最多到</span>' + sel('maxFloor', floors) +
-      '<span>撿取</span>' + sel('pick', [['normal', '全部'], ['magic', '藍色以上'], ['rare', '黃色以上'], ['unique', '只撿傳奇']]) +
+      '<span>撿取</span>' + sel('pick', [['normal', '全部'], ['magic', '藍色以上'], ['rare', '黃色以上'], ['unique', '只撿傳奇/套裝']]) +
       '<span>回城賣掉</span>' + sel('sell', [['normal', '白色'], ['magic', '白色＋藍色'], ['rare', '白色＋藍色＋黃色']]) +
       '<span>喝生命藥水</span>' + sel('hpPct', [[30, '生命低於 30%'], [45, '生命低於 45%'], [60, '生命低於 60%']]) +
       '<span>補藥水到</span>' + sel('potHp', [[5, '生命 5 瓶'], [10, '生命 10 瓶'], [20, '生命 20 瓶']]) +

@@ -127,8 +127,8 @@
         g2.appendChild(tierCard(A.names.map(function (n) { return { slot: s, base: n, q: 'normal' }; }),
           S.SLOTS[s] + (A.def ? '　防禦 ×' + A.def : '') + (A.block ? '　格擋 ' + A.block + '%' : '')));
       });
-      var g3 = section('品質', '四種品質 (實際掉落的例子，每次打開都不一樣)', 'cls');
-      ['normal', 'magic', 'rare', 'unique'].forEach(function (q, i) {
+      var g3 = section('品質', '五種品質 (實際掉落的例子，每次打開都不一樣)', 'cls');
+      ['normal', 'magic', 'rare', 'set', 'unique'].forEach(function (q, i) {
         var it = S.makeItem(30, q, { slot: i % 2 ? 'armor' : 'weapon', kind: 'sword' });
         var c = cv(64, 64); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(S.itemIconCanvas(it), 0, 0, 64, 64);
         g3.appendChild(card(c, '<div class="tt">' + S.itemTooltip(it) + '</div>'));
@@ -143,6 +143,15 @@
           gl.appendChild(card(c, '<div class="tt">' + S.itemTooltip(it) + '</div>'));
         });
       }
+      function icon(it) { var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.itemIconCanvas(it), 4, 4, 48, 48); return c; }
+      if (S.FIXED_UNIQUES) {
+        var gf = section('傳世名器 (' + S.FIXED_UNIQUES.length + ' 件)', '手工設計的傳奇，數值隨物品等級成長；掉落機率很低 (約 0.12%，傳奇的一半是名器)', 'wide');
+        S.FIXED_UNIQUES.forEach(function (U) { var it = S.makeFixedUnique(Math.max(30, U.min), { id: U.id }); gf.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
+      }
+      if (S.SETS) S.SET_KEYS.forEach(function (id) {
+        var D = S.SETS[id], gs = section('套裝：' + D.name, D.pieces.length + ' 件。最低物品等級 ' + D.min + '，掉落機率約 0.15%', 'wide');
+        D.pieces.forEach(function (p, i) { var it = S.makeSetItem(30, { set: id, piece: i }); gs.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
+      });
     }],
     affixes: ['詞綴', function () {
       var m = $('main');

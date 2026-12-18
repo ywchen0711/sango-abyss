@@ -148,6 +148,7 @@ table.stats td:first-child { color: var(--muted); }
 .eqwrap .equip { flex: 1; }
 .dollpic { width: 120px; height: 120px; image-rendering: pixelated; background: radial-gradient(#2a2a34, #16161c); border: 1px solid #3a3a46; border-radius: 4px; flex: none; }
 .tt-fx { color: #e0a050; }
+.tt-set { color: #4cb84c; }
 .tt-cond { color: #c0a0e0; }
 .tt-neg { color: #e06060; }
 .tt-lore { color: #b8a070; font-style: italic; margin-top: 4px; max-width: 280px; }

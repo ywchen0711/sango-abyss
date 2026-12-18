@@ -608,11 +608,11 @@
   }
   function stashPanel(h) {
     var F = G.stashFilter || 'all', idx = [];
-    h.stash.forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare')) idx.push(i); });
+    h.stash.forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'set' ? it.q === 'set' : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare' && it.q !== 'set')) idx.push(i); });
     var pages = Math.max(1, Math.ceil(Math.max(idx.length, F === 'all' ? STASH_MAX : 1) / STASH_PAGE));
     G.stashPage = Math.min(G.stashPage || 0, pages - 1);
     var html = '<h2>倉庫　<small>' + h.stash.length + ' / ' + STASH_MAX + '</small></h2><p class="hint">點倉庫的物品＝拿回背包；點下面背包的物品＝存入。</p>';
-    html += '<div class="stashbar">' + [['all', '全部'], ['unique', '暗金'], ['rare', '稀有'], ['other', '其他']].map(function (f) { return '<button data-sfilter="' + f[0] + '"' + (F === f[0] ? ' class="on"' : '') + '>' + f[1] + '</button>'; }).join('') +
+    html += '<div class="stashbar">' + [['all', '全部'], ['unique', '暗金'], ['set', '套裝'], ['rare', '稀有'], ['other', '其他']].map(function (f) { return '<button data-sfilter="' + f[0] + '"' + (F === f[0] ? ' class="on"' : '') + '>' + f[1] + '</button>'; }).join('') +
             '<span class="sp"></span><button data-ssort>整理</button></div><div class="stashpages">';
     for (var p = 0; p < pages; p++) html += '<button data-spage="' + p + '"' + (p === G.stashPage ? ' class="on"' : '') + '>' + (p + 1) + '</button>';
     html += '</div><div class="bag">';
@@ -702,7 +702,7 @@
     if (d.sfilter) { G.stashFilter = d.sfilter; G.stashPage = 0; renderPanel(); return; }
     if (d.spage != null) { G.stashPage = +d.spage; renderPanel(); return; }
     if (d.ssort != null) {
-      var QR = { unique: 0, rare: 1, magic: 2, normal: 3 };
+      var QR = { unique: 0, set: 1, rare: 2, magic: 3, normal: 4 };
       h.stash.sort(function (a, b) { return (a.potion ? 9 : QR[a.q]) - (b.potion ? 9 : QR[b.q]) || S.SLOT_KEYS.indexOf(a.slot) - S.SLOT_KEYS.indexOf(b.slot) || (b.ilvl || 0) - (a.ilvl || 0); });
       renderPanel(); G.save(); return;
     }
@@ -812,7 +812,7 @@
     if (h.gold < price) { G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); return; }
     if (h.inv.length >= INV_MAX) { G.msg('背包已滿', '#ff8080'); return; }
     h.gold -= price;
-    var r = Math.random(), q = r < 0.03 ? 'unique' : r < 0.18 ? 'rare' : 'magic';
+    var r = Math.random(), q = r < 0.003 ? 'unique' : r < 0.007 ? 'set' : r < 0.18 ? 'rare' : 'magic';
     var it = S.makeItem(Math.max(1, h.lvl + S.DIFFS[h.diff].mlvl * 0 + Math.floor(Math.random() * 5) - 2), q, { slot: slot, cls: h.cls });
     h.inv.push(it);
     S.sound(q === 'magic' ? 'coin' : 'loot_' + q);

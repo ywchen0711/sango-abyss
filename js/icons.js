@@ -366,7 +366,7 @@
     { m: '#8a5a30', M: '#b07a48', d: '#5a3818' },
     METAL[1], METAL[3]
   ];
-  var GEM = { normal: '#5a5a60', magic: '#6080ff', rare: '#f0d030', unique: '#f08a28' };
+  var GEM = { normal: '#5a5a60', magic: '#6080ff', rare: '#f0d030', unique: '#f08a28', set: '#4cb84c' };
   var base = { x: '#0a0604', o: '#14100c', w: '#7a5030', W: '#a07040', c: '#8a2020', C: '#c04040', l: '#6a4424', L: '#8a6034', s: '#e0d8c0', k: '#d8d0b8', y: '#e8b830', Y: '#fff0a0' };
 
   var cache = {};

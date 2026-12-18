@@ -87,6 +87,7 @@
         else addStats(st, { [a.k]: a.v });
       });
     });
+    h._setLg = S.setBonus ? S.setBonus(h, st, addStats) : null;   // 套裝加成
     h._st = st;                                   // 讓 slvl 先吃到裝備的技能加成
     // 被動技能
     S.CLASS_SKILLS[h.cls].forEach(function (id) {
@@ -413,12 +414,17 @@
   function dropLoot(t) {
     var L = G.L, mf = G.st.mf, n = 0, bonus = 1;
     if (t.boss) { n = irnd(4, 6); bonus = 3; }
-    else if (t.inferno === 2) {              // 煉獄魔物：必掉稀有，常掉傳奇
+    else if (t.inferno === 2) {              // 煉獄魔物：必掉稀有，小機率傳奇 / 套裝
       n = irnd(4, 6); bonus = 3.5;
-      dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl), Math.random() < 0.35 + 0.1 * L.diff ? 'unique' : 'rare', { cls: G.hero.cls, src: t }));
+      var ri = Math.random();
+      dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl), ri < 0.05 + 0.01 * L.diff ? 'unique' : ri < 0.11 + 0.02 * L.diff ? 'set' : 'rare', { cls: G.hero.cls, src: t }));
     }
     else if (t.inferno) { n = irnd(1, 2); bonus = 2; }
-    else if (t.sideBoss) { n = irnd(3, 5); bonus = 3; dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl), 'unique', { cls: G.hero.cls, src: t })); }
+    else if (t.sideBoss) {                   // 區域之主：必掉稀有，10% 傳奇、10% 套裝
+      n = irnd(3, 5); bonus = 3;
+      var rs = Math.random();
+      dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl), rs < 0.1 ? 'unique' : rs < 0.2 ? 'set' : 'rare', { cls: G.hero.cls, src: t }));
+    }
     else if (t.unique) { n = irnd(2, 3); bonus = 2.2; }
     else if (t.champion) { n = irnd(1, 2); bonus = 1.6; }
     else if (Math.random() < 0.22) n = 1;

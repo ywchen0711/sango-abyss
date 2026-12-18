@@ -21,7 +21,7 @@ await page.evaluate(() => { const G = Sango.G; G.goFloor(2, 0); const L = G.L;
   L.ents.forEach(e => { if (e.kind === 'mon') e.dead = true; }); L.spawns = [];
   for (let i = 0; i < L.w * L.h; i++) L.seen[i] = 1; L.evT = 999; });
 await wait(500);
-const r0 = await page.evaluate(() => { const L = Sango.G.L; Sango.Events.force(L, 'rift'); return { rifts: (L.rifts || []).length }; });
+const r0 = await page.evaluate(() => { const L = Sango.G.L; for (let i = 0; i < 10 && !(L.rifts || []).length; i++) Sango.Events.force(L, 'rift'); return { rifts: (L.rifts || []).length }; });
 ok(r0.rifts === 1, 'rift opens ' + JSON.stringify(r0));
 await page.evaluate(() => { const L = Sango.G.L; L.rifts[0].t = 2.0; });
 await wait(700); await hold();

@@ -24,7 +24,7 @@
   };
   var FLAT = { str: 1, dex: 1, vit: 1, ene: 1, life: 1, mana: 1, def: 1, regen: 1, thorns: 1, lifeOnKill: 1, manaOnKill: 1,
                minDmg: 1, maxDmg: 1, fireDmg: 1, coldDmg: 1, lightDmg: 1, poisonDmg: 1 };
-  Lg.CAP = CAP;
+  Lg.CAP = CAP; Lg.FLAT = FLAT;
   Lg.STAT_KEYS = Object.keys(CAP);
   Lg.TRIGGERS = { hit: '擊中敵人時', crit: '致命一擊時', kill: '殺死敵人時', struck: '被擊中時', attack: '普通攻擊時', cast: '施放技能時',
                   tick: '每隔一段時間', lowhp: '生命低於 35% 時', block: '格擋時', dodge: '閃避時' };
@@ -363,6 +363,18 @@
       });
       it.lg.cond.forEach(function (c) { cond.push(c); });
     });
+    var SB = h._setLg;                                       // 套裝加成的特效 / 規則
+    if (SB) {
+      fx = fx.concat(SB.fx); cond = cond.concat(SB.cond);
+      SB.rules.forEach(function (r) {
+        if (r.rule === 'convert') R.convert.push(r);
+        else if (r.rule === 'multishot') R.multishot += r.count;
+        else if (r.rule === 'cleave') R.cleave = !R.cleave || r.pct > R.cleave.pct ? r : R.cleave;
+        else if (r.rule === 'execute') R.execute = Math.max(R.execute, r.pct);
+        else if (r.rule === 'berserk') R.berserk += r.pct;
+        else if (r.rule === 'pierce') R.pierce = 1;
+      });
+    }
     R.size = Math.max(0.55, Math.min(1.8, R.size));
     st.lg = { fx: fx, rules: R, cond: cond };
   };

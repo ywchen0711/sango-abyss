@@ -23,7 +23,7 @@ await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls
 let r = await page.evaluate(() => {
   const S = Sango, G = S.G; G.goFloor(3, 0);
   const src = S.spawnMonster(G.L, 'wolf', G.me.x + 2, G.me.y, { elite: 'unique' });
-  const it = S.makeItem(20, 'unique', { cls: 'ranger', src });
+  const it = S.Legend.create(20, { cls: 'ranger', src });
   return { pending: !!it.pending, by: it.lg && it.lg.by, name: it.uname, fx: it.lg && it.lg.fx.length, from: it.lg && it.lg.from };
 });
 console.log(JSON.stringify(r));
@@ -32,7 +32,7 @@ ok(!r.pending && r.by === 'proc' && r.fx >= 1 && /野狼/.test(r.from), 'without
 r = await page.evaluate(() => {
   const S = Sango; window.__gpu = S.LLM.hasGPU; const gpu = S.LLM.hasGPU(); S.LLM.hasGPU = () => false;
   S.LLM.enable(true);
-  const it = S.makeItem(20, 'unique', { cls: 'ranger' });
+  const it = S.Legend.create(20, { cls: 'ranger' });
   const out = { realGPU: gpu, state: S.LLM.state, pending: !!it.pending, by: it.lg && it.lg.by };
   S.LLM.enable(false); S.LLM.hasGPU = window.__gpu; S.LLM.state = 'off';
   return out;
@@ -56,7 +56,7 @@ r = await page.evaluate(async () => {
   L.engine = { chat: { completions: { create: (req) => { prompts.push(req.messages[1].content); const a = answers[call++ % 3];
     return a == null ? new Promise(() => {}) : Promise.resolve({ choices: [{ message: { content: a } }] }); } } } };
   const src = S.spawnMonster(G.L, 'snowWolf', G.me.x + 2, G.me.y, { elite: 'champion' });
-  const items = [0, 1].map(() => S.makeItem(25, 'unique', { cls: 'ranger', src, slot: 'weapon', kind: 'bow' }));
+  const items = [0, 1].map(() => S.Legend.create(25, { cls: 'ranger', src, slot: 'weapon', kind: 'bow' }));
   const pend = items.map(it => !!it.pending);
   G.hero.inv.push(items[0], items[1]);
   await new Promise(res => setTimeout(res, 300));
@@ -69,7 +69,7 @@ ok(/雪狼/.test(r.prompt) && /冰冷/.test(r.prompt) && /勇猛/.test(r.prompt)
 // 鑑定中不能穿；存檔讀檔後還在排隊的會重新鑑定
 r = await page.evaluate(() => {
   const S = Sango, G = S.G, h = G.hero;
-  const it = S.makeItem(25, 'unique', { cls: 'ranger' });       // 第三個回答 = 永遠不回 → 一直鑑定中
+  const it = S.Legend.create(25, { cls: 'ranger' });       // 第三個回答 = 永遠不回 → 一直鑑定中
   h.inv.push(it); const i = h.inv.indexOf(it);
   const before = h.equip.weapon;
   return { pending: !!it.pending, idx: i, sameWeapon: before === h.equip.weapon };
