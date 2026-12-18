@@ -181,3 +181,4 @@ table.stats td:first-child { color: var(--muted); }
 .styles .sperk { font-size: 12px; color: #888; margin-top: 2px; }
 .styles .sperk.got { color: #f0d8a0; }
 .styles .sperk em { font-style: normal; color: #c09040; margin-right: 6px; }
+.tt-top { color: #ffd860; }
