@@ -204,7 +204,8 @@
         leader.sideBoss = 1; leader.name = (L.areaName || '') + '之主・' + S.MONSTERS[sp.type].name;
         leader.maxHp = leader.hp = Math.round(leader.maxHp * 3); leader.dmg *= 1.3; leader.xp *= 3; leader.scale = (leader.scale || 1) * 1.45; leader.sleep = false;
       }
-      for (var i = 0; i < sp.n; i++) spawnNear(L, sp.type, sp.x, sp.y, leader ? { minionOf: leader, mlvl: sp.mlvl } : { elite: sp.elite, mlvl: sp.mlvl });
+      var pk = (S.MONSTERS[sp.type] || {}).pack, pn = pk ? Math.max(1, Math.round(sp.n * pk)) : sp.n;   // 巨大、大型的怪一群少幾隻
+      for (var i = 0; i < pn; i++) spawnNear(L, sp.type, sp.x, sp.y, leader ? { minionOf: leader, mlvl: sp.mlvl } : { elite: sp.elite, mlvl: sp.mlvl });
       return false;
     });
   }

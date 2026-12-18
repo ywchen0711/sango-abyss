@@ -242,7 +242,7 @@
 
   function monCard(k, m) {
     var spec = [];
-    if (m.poison) spec.push('毒'); if (m.elem) spec.push(ELEM[m.elem]); if (m.leech) spec.push('吸血'); if (m.summon) spec.push('召喚');
+    if (m.size) spec.push(m.size); if (m.poison && m.elem !== 'poison') spec.push('毒'); if (m.elem) spec.push(ELEM[m.elem]); if (m.leech) spec.push('吸血'); if (m.summon) spec.push('召喚');
     return card(actor(m.sprite, m.pal, { kind: m.ai === 'caster' ? 'cast' : m.ai === 'ranged' ? 'ranged' : 'melee', color: S.ELEM_COLOR[m.elem || 'magic'], scale: m.scale }),
       '<b>' + m.name + '</b><div class="t">' + (AI[m.ai] || m.ai) + '　速度 ' + m.speed + '<br>生命 ×' + m.hp + '　傷害 ×' + m.dmg + '</div>' + spec.map(function (s) { return '<span class="tag">' + s + '</span>'; }).join(''));
   }

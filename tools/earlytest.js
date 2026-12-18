@@ -1,7 +1,7 @@
 // 開新角色時：第一個區域的怪要打得死。node tools/earlytest.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 global.window = {};
-for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'wild.js', 'catalog.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
+for (const f of ['data.js', 'beasts.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'wild.js', 'catalog.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
 const S = window.Sango, G = S.G;
 const A = S.AREAS[1]; const L = S.makeArea ? S.makeArea(1, 0) : S.makeFloor(1, 0, 1);
 G.L = L;

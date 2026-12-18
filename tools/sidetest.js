@@ -1,6 +1,6 @@
 // 支線區域：每幕野外都有 2 個洞口，走得到；支線地圖入口走得到區域之主
 global.window = {}; const vm = require('vm'), fs = require('fs'), path = require('path');
-for (const f of ['data.js', 'trees.js', 'items.js', 'world.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js/', f), 'utf8'));
+for (const f of ['data.js', 'beasts.js', 'trees.js', 'items.js', 'world.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js/', f), 'utf8'));
 const S = window.Sango; let bad = 0;
 function ok(c, m) { if (!c) { bad++; console.log('FAIL', m); } }
 for (let act = 0; act < 6; act++) for (let diff = 0; diff < 3; diff++) for (let s = 1; s <= 4; s++) {
