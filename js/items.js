@@ -234,9 +234,9 @@
   S.rollQuality = function (mf, bonus) {
     var r = S.rand(), b = bonus || 1;
     var eff = function (x) { return 1 + x * 2.5 / (x + 250); };
-    // 傳奇、套裝都很稀有 (原本傳奇 1.2% 的十分之一)
-    if (r < 0.0012 * b * eff(mf)) return 'unique';
-    if (r < 0.0027 * b * eff(mf)) return 'set';
+    // 傳奇 0.24%、套裝 0.15% (傳奇在 2026-12 加倍)
+    if (r < 0.0024 * b * eff(mf)) return 'unique';
+    if (r < 0.0039 * b * eff(mf)) return 'set';
     if (r < 0.07 * b * eff(mf * 1.2)) return 'rare';
     if (r < 0.36 * b * (1 + mf / 100)) return 'magic';
     return 'normal';
