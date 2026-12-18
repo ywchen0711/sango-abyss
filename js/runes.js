@@ -2,7 +2,7 @@
  * ・白色 (普通) 裝備有機會帶鑲孔：武器、鎧甲、頭盔、盾
  * ・30 種符石：鑲進武器一種效果，鑲進防具另一種效果
  * ・照順序把正確的符石鑲滿正確孔數的白裝 → 變成「符文之語」，多出整組屬性與特效
- * ・100 個符文之語：名字、底材、孔數、主題是手寫的；配方與數值用固定種子產生 (每次載入都一樣) */
+ * ・160 個符文之語：名字、底材、孔數、主題是手寫的；配方與數值用固定種子產生 (每次載入都一樣) */
 (function (S) {
   'use strict';
   var G = S.G;
@@ -66,7 +66,20 @@
     ['雷霆萬鈞', 'helm', 3, 'light'], ['百毒不侵', 'helm', 3, 'poison'], ['返老還童', 'helm', 3, 'life'], ['南柯一夢', 'helm', 3, 'chaos'], ['踏雪無痕', 'helm', 2, 'speed'],
     ['以盾為矛', 'offhand', 3, 'phys'], ['固若金湯', 'offhand', 4, 'guard'], ['反彈琵琶', 'offhand', 3, 'chaos'], ['焚身以火', 'offhand', 3, 'fire'], ['冰封三尺', 'offhand', 3, 'cold'],
     ['雷池', 'offhand', 2, 'light'], ['毒龍潭', 'offhand', 3, 'poison'], ['回春', 'offhand', 2, 'life'], ['聚寶盆', 'offhand', 3, 'gold'], ['陰兵借道', 'offhand', 4, 'summon'],
-    ['天下無雙', 'weapon', 5, 'crit'], ['滄海一粟', 'caster', 2, 'magic'], ['風捲殘雲', 'melee', 4, 'speed'], ['孤注一擲', 'weapon', 3, 'chaos'], ['萬象歸一', 'armor', 5, 'magic']
+    ['天下無雙', 'weapon', 5, 'crit'], ['滄海一粟', 'caster', 2, 'magic'], ['風捲殘雲', 'melee', 4, 'speed'], ['孤注一擲', 'weapon', 3, 'chaos'], ['萬象歸一', 'armor', 5, 'magic'],
+    // ---- 追加：雙孔、三孔 ----
+    ['初生之犢', 'melee', 2, 'phys'], ['星火', 'weapon', 2, 'fire'], ['薄霜', 'ranged', 2, 'cold'], ['電光石火', 'weapon', 2, 'light'], ['蛇信', 'ranged', 2, 'poison'],
+    ['燈下黑', 'caster', 2, 'chaos'], ['杯弓蛇影', 'ranged', 2, 'crit'], ['小試牛刀', 'melee', 2, 'crit'], ['借刀', 'melee', 2, 'life'], ['順風', 'ranged', 2, 'speed'],
+    ['招魂幡', 'caster', 2, 'summon'], ['螢火', 'caster', 2, 'light'], ['一葉知秋', 'caster', 2, 'cold'], ['銅錢劍', 'melee', 2, 'gold'], ['磐石', 'offhand', 2, 'guard'],
+    ['藤甲', 'armor', 2, 'poison'], ['棉襖', 'armor', 2, 'cold'], ['火浣布', 'armor', 2, 'fire'], ['輕裘', 'armor', 2, 'speed'], ['護心鏡', 'armor', 2, 'life'],
+    ['斗笠', 'helm', 2, 'cold'], ['頭巾', 'helm', 2, 'phys'], ['紫金箍', 'helm', 2, 'magic'], ['孔明巾', 'helm', 2, 'gold'], ['鬼面', 'helm', 2, 'summon'],
+    ['藤牌', 'offhand', 2, 'speed'], ['火盾', 'offhand', 2, 'fire'], ['八卦鏡', 'offhand', 2, 'magic'], ['破釜沉舟', 'melee', 2, 'chaos'], ['烽火', 'weapon', 2, 'light'],
+    ['過關斬將', 'melee', 3, 'phys'], ['火燒連營', 'weapon', 3, 'fire'], ['草船借箭', 'ranged', 3, 'gold'], ['空城計', 'caster', 3, 'chaos'], ['七星燈', 'caster', 3, 'life'],
+    ['八陣圖', 'caster', 3, 'guard'], ['單騎救主', 'melee', 3, 'speed'], ['溫酒斬將', 'melee', 3, 'crit'], ['轅門射戟', 'ranged', 3, 'crit'], ['水淹七軍', 'weapon', 3, 'cold'],
+    ['赤壁東風', 'ranged', 3, 'fire'], ['雷霆一擊', 'melee', 3, 'light'], ['毒箭穿心', 'ranged', 3, 'poison'], ['借屍還魂', 'caster', 3, 'summon'], ['舌戰群儒', 'caster', 3, 'magic'],
+    ['青梅煮酒', 'weapon', 3, 'life'], ['苦肉計', 'armor', 3, 'life'], ['連環甲', 'armor', 3, 'guard'], ['白衣渡江', 'armor', 3, 'speed'], ['錦囊妙計', 'armor', 3, 'magic'],
+    ['金縷玉衣', 'armor', 3, 'gold'], ['虎衛鎧', 'armor', 3, 'phys'], ['綸巾羽扇', 'helm', 3, 'crit'], ['鳳翅盔', 'helm', 3, 'speed'], ['兜鍪', 'helm', 3, 'light'],
+    ['虎牢關', 'offhand', 3, 'guard'], ['長坂橋', 'offhand', 3, 'phys'], ['華容道', 'offhand', 3, 'chaos'], ['五丈原', 'offhand', 3, 'summon'], ['樊城', 'offhand', 3, 'cold']
   ];
   var TH = {
     phys:   { stats: ['wdmgPct', 'maxDmg', 'str', 'dmgPct', 'crit'], armor: ['defPct', 'str', 'thorns', 'life'], fx: [{ on: 'hit', do: 'echo', chance: 18, count: 2, power: 70 }, { on: 'attack', do: 'leap', chance: 12, radius: 2, power: 130, cd: 3 }, { on: 'struck', do: 'quake', chance: 10, radius: 3, power: 120, cd: 5 }], rules: [{ rule: 'cleave', radius: 2, pct: 60 }, { rule: 'execute', pct: 10 }] },
@@ -99,6 +112,13 @@
       seq[Math.floor(rnd() * n)] = top;
       key = type.replace(/melee|ranged|caster/, 'weapon') + ':' + seq.join(',');
     } while ((used[key] || seq.every(function (x) { return x === seq[0]; })) && ++tries < 50);
+    // 追加的 (第 100 個以後)：主題符石太少湊不出來時，改從所有低階符石裡挑 (前 100 個不受影響)
+    tries = 0;
+    while (i >= 100 && (used[key] || seq.every(function (x) { return x === seq[0]; })) && ++tries < 200) {
+      var hi = Math.min(29, center + 4 + Math.floor(tries / 20));
+      seq = []; for (k = 0; k < n; k++) seq.push(Math.floor(rnd() * (hi + 1)));
+      key = type.replace(/melee|ranged|caster/, 'weapon') + ':' + seq.join(',');
+    }
     used[key] = 1;
     var lvl = Math.max.apply(null, seq.map(function (x) { return S.RUNES[x].lvl; }));
     var armorLike = type === 'armor' || type === 'helm' || type === 'offhand';

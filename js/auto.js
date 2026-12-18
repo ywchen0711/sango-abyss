@@ -95,7 +95,7 @@
   A.townService = function () {
     var h = G.hero, c = A.cfg(), gain = 0, n = 0;
     h.inv = h.inv.filter(function (it) {
-      if (!it.potion && !it.elixir && it.rune == null && !(it.sockets >= 3) && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set' && it.q !== 'runeword') { gain += S.itemValue(it); n++; return false; }
+      if (!it.potion && !it.elixir && it.rune == null && !it.sockets && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set' && it.q !== 'runeword') { gain += S.itemValue(it); n++; return false; }
       return true;
     });
     h.gold += gain;
@@ -132,7 +132,7 @@
     if (g.skip) return false;
     if (g.gold) return true;
     if (g.it.potion) return G.hero.pots[g.it.potion] < 30;
-    if (g.it.elixir || g.it.rune != null || (g.it.sockets || 0) >= 3) return G.api.canPut(G.hero.inv, g.it, G.api.INV_MAX);
+    if (g.it.elixir || g.it.rune != null || g.it.sockets) return G.api.canPut(G.hero.inv, g.it, G.api.INV_MAX);
     return QRANK[g.it.q] >= QRANK[A.cfg().pick] && G.hero.inv.length < G.api.INV_MAX;
   }
 

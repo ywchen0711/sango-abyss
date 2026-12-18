@@ -734,7 +734,7 @@
     '<p>煉獄魔能：煉獄魔物、還有煉獄難度的菁英與首領會帶著誇張的特殊能力（隕石雨、彈幕、黑洞、換位、分身、分裂、時光倒流、偷金幣、鏡盾、死亡標記…），滑鼠指著怪物可以看到。有開「AI 暗金」時，煉獄魔物王的能力組合與稱號由 AI 設計。</p>' +
     '<p>天下行：從營地東門走出去就是大地圖，六個地區往東一直相連（長城古道、沙海金字塔、石像之島、巨石荒原、天柱雪峰、焚天火山），地形有真正的高低差，要找坡道、石階才能爬上城牆、金字塔、山頂。每區西邊有傳送點。</p>' +
     '<p>暗金裝備依照掉落它的怪物產生，會有觸發特效、特殊規則、條件屬性，也可能有負面代價；按上方「AI 暗金」可以改由瀏覽器裡的 AI（WebLLM）設計。倉庫可以放 400 件。</p>' +
-    '<p>符石與符文之語：白色裝備有時帶孔（名字後面寫幾孔）。在背包點一顆符石，再點有孔的裝備就會鑲進去；照正確順序把剛好孔數鑲滿，就會變成符文之語（共 100 種，配方可以在美術圖鑑的「符文」分頁查）。鐵匠可以花錢敲掉符石。</p>' +
+    '<p>符石與符文之語：白色裝備有時帶孔（名字後面寫幾孔）。在背包點一顆符石，再點有孔的裝備就會鑲進去；照正確順序把剛好孔數鑲滿，就會變成符文之語（共 160 種，配方可以在美術圖鑑的「符文」分頁查）。鐵匠可以花錢敲掉符石。</p>' +
     '<p>野外每一幕的第 1、2 區各藏著一個<b>支線洞口</b>（紫色標記）：巢穴滿滿都是同一種怪、寶庫寶箱特別多、聖所神龕特別多。走到最深處打倒「區域之主」，必掉一件暗金裝備。</p>' +
     '<p>藍色名字是勇猛怪，金色名字是頭目，掉寶比較多。地上的神龕會給增益。每一層都有傳送點，下次可以直接傳送過來。</p>';
   }
@@ -764,7 +764,7 @@
     else if (d.skill) learn(d.skill);
     else if (d.buy != null) { var it = G.stock[+d.buy], price = S.itemValue(it) * 3; if (h.gold < price) G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); else if (!canPut(h.inv, it, INV_MAX)) G.msg('背包已滿', '#ff8080'); else { h.gold -= price; putItem(h.inv, it, INV_MAX); G.stock.splice(+d.buy, 1); S.sound('coin'); } }
     else if (d.buypot) { var kind = d.buypot.slice(0, 2), cnt = d.buypot.length > 2 ? 5 : 1, pp = potPrice() * cnt; if (h.gold < pp) G.msg('金幣不夠', '#ff8080'); else { h.gold -= pp; h.pots[kind] += cnt; S.sound('coin'); } }
-    else if (d.sellq) { var gain = 0, nn = 0; h.inv = h.inv.filter(function (it) { if (it.q === d.sellq && it.rune == null && !it.elixir) { gain += S.itemValue(it); nn++; return false; } return true; }); h.gold += gain; if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); } }
+    else if (d.sellq) { var gain = 0, nn = 0; h.inv = h.inv.filter(function (it) { if (it.q === d.sellq && it.rune == null && !it.elixir && !it.sockets) { gain += S.itemValue(it); nn++; return false; } return true; }); h.gold += gain; if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); } }
     else if (d.stash != null) { if (!putItem(SB(), h.inv[+d.stash], G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX)) G.msg('倉庫已滿', '#ff8080'); else h.inv.splice(+d.stash, 1); }
     else if (d.unstash != null) { var got = SB()[+d.unstash]; if (!canPut(h.inv, got, INV_MAX)) G.msg('背包已滿', '#ff8080'); else { SB().splice(+d.unstash, 1); if (G.stashMode === 'shared') got.id = S.newId(); putItem(h.inv, got, INV_MAX); } }
     else if (d.reforge) reforge(d.reforge);

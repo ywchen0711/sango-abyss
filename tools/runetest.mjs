@@ -18,7 +18,7 @@ await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls
 // 資料：30 符石、100 個符文之語，配方不重複
 const d = await page.evaluate(() => { const S = Sango; const sig = {}; S.RUNEWORDS.forEach(w => { const k = w.type.replace(/melee|ranged|caster/, 'weapon') + w.n + ':' + w.runes.join(','); sig[k] = (sig[k] || 0) + 1; });
   return { runes: S.RUNES.length, rw: S.RUNEWORDS.length, dup: Object.values(sig).filter(x => x > 1).length, names: new Set(S.RUNEWORDS.map(w => w.name)).size }; });
-ok(d.runes === 30 && d.rw === 100 && !d.dup && d.names === 100, 'data ' + JSON.stringify(d));
+ok(d.runes === 30 && d.rw === 160 && !d.dup && d.names === 160, 'data ' + JSON.stringify(d));
 // 白裝約 30% 有孔；符石會掉
 const s = await page.evaluate(() => { const S = Sango; let sock = 0, n = 0; for (let i = 0; i < 4000; i++) { const it = S.makeItem(30, 'normal', { slot: ['weapon', 'armor', 'helm', 'offhand'][i % 4] }); n++; if (it.sockets) sock++; if (it.sockets > S.maxSockets(it)) return { bad: it }; }
   const hist = {}; for (let i = 0; i < 20000; i++) { const r = S.rollRune(20); hist[r] = (hist[r] || 0) + 1; } return { pct: sock / n, top: Math.max(...Object.keys(hist).map(Number)), r0: hist[0] }; });
@@ -36,7 +36,7 @@ const all = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero, ba
     S.itemTooltip(it, h);
   });
   return bad; });
-ok(!all.length, 'all 100 runewords form and work ' + all.slice(0, 5).join(' '));
+ok(!all.length, 'all runewords form and work ' + all.slice(0, 5).join(' '));
 // 順序錯 / 底材錯 → 不會變
 const wrong = await page.evaluate(() => { const S = Sango, W = S.RUNEWORDS.find(w => w.type === 'armor' && new Set(w.runes).size === w.n);
   const it = S.makeItem(60, 'normal', { slot: 'armor', plain: 1 }); it.sockets = W.n; it.runes = []; W.runes.slice().reverse().forEach(r => S.socketRune(it, S.makeRune(r)));
