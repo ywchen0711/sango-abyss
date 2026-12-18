@@ -170,12 +170,17 @@ window.Abyss = window.Sango = window.Sango || {};
   });
   S.WP_AREAS = Object.keys(S.AREAS).map(Number).filter(function (f) { return S.AREAS[f].wp; });
   S.MAX_FLOOR = S.THEMES.length * S.FLOORS_PER_THEME;   // 30 層
-  S.DIFFS = [{ name: '普通', mlvl: 0, res: 0 }, { name: '噩夢', mlvl: 30, res: -30 }, { name: '地獄', mlvl: 60, res: -60 }];
+  // 難度：怪物等級 +30 / +60，而且血量、傷害、菁英數量大幅提高；抗性懲罰；掉寶品質、經驗加成
+  S.DIFFS = [
+    { name: '普通', mlvl: 0, res: 0, hp: 1, dmg: 1, xp: 1, loot: 0, elite: 0 },
+    { name: '艱難', mlvl: 30, res: -40, hp: 2.6, dmg: 2.0, xp: 1.6, loot: 0.6, elite: 1 },
+    { name: '煉獄', mlvl: 60, res: -80, hp: 5.5, dmg: 3.6, xp: 2.6, loot: 1.3, elite: 2 }
+  ];
 
   // 菁英出現率 [頭目, 頭目+勇猛]：第一張地圖幾乎沒有，之後慢慢增加到 8% / 22%
-  S.eliteOdds = function (mlvl) {
-    var k = Math.max(0, Math.min(1, (mlvl - 1) / 5));
-    return [0.08 * k, 0.05 + (0.22 - 0.05) * k];
+  S.eliteOdds = function (mlvl, diff) {
+    var k = Math.max(0, Math.min(1, (mlvl - 1) / 5)), e = diff ? S.DIFFS[diff].elite : 0;
+    return [0.08 * k + 0.05 * e, 0.05 + (0.22 - 0.05) * k + 0.12 * e];
   };
   // 菁英怪的詞綴
   S.ELITE_AFFIXES = {

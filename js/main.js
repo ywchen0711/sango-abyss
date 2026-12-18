@@ -100,6 +100,7 @@
     h.pots = h.pots || { hp: 0, mp: 0 };
     h.wp = h.wp || [1, 0, 0];
     h.stash = h.stash || [];
+    h.wwp = h.wwp || [[], [], []];
     // 傳送點改版：舊存檔「到過第 N 層」→ 啟動 N 以內的所有傳送點
     if (!h.wps) h.wps = h.wp.map(function (n) { return S.WP_AREAS.filter(function (f) { return f <= n; }).concat(n ? [1] : []).filter(function (f, i, a) { return a.indexOf(f) === i; }); });
   }
@@ -196,7 +197,7 @@
         h.wp[h.diff + 1] = Math.max(1, h.wp[h.diff + 1] || 0);
         h.wps[h.diff + 1] = h.wps[h.diff + 1] || []; if (h.wps[h.diff + 1].indexOf(1) < 0) h.wps[h.diff + 1].push(1);
         G.msg('通關' + S.DIFFS[h.diff].name + '難度！傳送點可以選擇「' + S.DIFFS[h.diff + 1].name + '」難度了。', '#f8d040');
-      } else G.msg('你通關了地獄難度，魔域已被平定！', '#f8d040');
+      } else G.msg('你通關了煉獄難度，魔域已被平定！', '#f8d040');
       L.objs.push({ kind: 'portal', x: b.x, y: b.y, town: true });
     } else {
       L.objs.push({ kind: 'exit', x: Math.floor(b.x) + 0.5, y: Math.floor(b.y) + 0.5, to: L.floor + 1, next: 1 });
@@ -238,6 +239,7 @@
   G.interact = function (o) {
     var h = G.hero, L = G.L, me = G.me;
     if (o.kind === 'waypoint') { open('wp'); return; }
+    if (o.kind === 'road') { S.Relief.travel(o); return; }
     if (o.kind === 'exit') { goFloor(o.to || L.floor + 1, null, { at: 'wp' }); return; }
     if (o.kind === 'sidedoor') { o.done = 1; goFloor(o.to, null, { at: 'start' }); return; }
     if (o.kind === 'up') { goFloor(o.to, null, { at: o.side ? 'side' + o.side : S.AREAS[o.to].kind === 'out' ? 'cave' : 'exit' }); return; }
@@ -665,7 +667,7 @@
         html += '</div>';
       });
     });
-    return html;
+    return html + (S.Relief ? S.Relief.wpHtml(h) : '');
   }
   // ---- AI 暗金裝備 (WebLLM) ----
   function aiPanel() {
@@ -694,7 +696,8 @@
       ['1–8', '在滑鼠位置施放快捷列的技能'], ['右鍵', '施放最近用過的快捷技能'], ['Q / E', '喝生命 / 法力藥水'],
       ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['A', '自動練功 開／關'], ['O', '自動練功設定'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
     ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
-    '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟噩夢、地獄難度。</p>' +
+    '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟艱難難度，打倒艱難的魔王再開啟煉獄難度：怪物等級 +30 / +60，血量 ×2.6 / ×5.5、傷害 ×2 / ×3.6，菁英更多、抗性懲罰 -40% / -80%，但掉寶品質與經驗也更高。</p>' +
+    '<p>天下行：從營地東門走出去就是大地圖，六個地區往東一直相連（長城古道、沙海金字塔、石像之島、巨石荒原、天柱雪峰、焚天火山），地形有真正的高低差，要找坡道、石階才能爬上城牆、金字塔、山頂。每區西邊有傳送點。</p>' +
     '<p>暗金裝備依照掉落它的怪物產生，會有觸發特效、特殊規則、條件屬性，也可能有負面代價；按上方「AI 暗金」可以改由瀏覽器裡的 AI（WebLLM）設計。倉庫可以放 400 件。</p>' +
     '<p>符石與符文之語：白色裝備有時帶孔（名字後面寫幾孔）。在背包點一顆符石，再點有孔的裝備就會鑲進去；照正確順序把剛好孔數鑲滿，就會變成符文之語（共 100 種，配方可以在美術圖鑑的「符文」分頁查）。鐵匠可以花錢敲掉符石。</p>' +
     '<p>野外每一幕的第 1、2 區各藏著一個<b>支線洞口</b>（紫色標記）：巢穴滿滿都是同一種怪、寶庫寶箱特別多、聖所神龕特別多。走到最深處打倒「區域之主」，必掉一件暗金裝備。</p>' +
@@ -703,7 +706,7 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-aion],[data-aimodel],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp]');
+    var t = ev.target.closest('[data-aion],[data-aimodel],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
@@ -731,6 +734,7 @@
     else if (d.reforge) reforge(d.reforge);
     else if (d.unsock) unsock(d.unsock);
     else if (d.gamble) gamble(d.gamble);
+    else if (d.wwp != null) { close(); S.Relief.go(+d.wwp, +d.diff, 'wp'); return; }
     else if (d.wp) { close(); if (d.wp === 'town') enter(G.town, G.town.start.x, G.town.start.y); else goFloor(+d.wp, +d.diff); return; }
     hideTip();
     renderPanel();
@@ -901,6 +905,7 @@
   };
   function updateTopbar() {
     var L = G.L, h = G.hero;
+    if (L.relief) { $('where').textContent = (h.diff ? S.DIFFS[h.diff].name + '・' : '') + '天下行・' + L.areaName; return; }
     $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + L.theme.name + '・' + (L.side ? L.areaName : areaName(L.floor)) + (L.bossFloor ? '（首領）' : '');
   }
   var hudT = 0;

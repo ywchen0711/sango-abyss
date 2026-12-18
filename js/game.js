@@ -148,6 +148,8 @@
     var M = opts.def || S.MONSTERS[type], lv = (opts.mlvl || L.mlvl) + (opts.lvBonus || 0);
     var hp = S.monHp(lv) * M.hp, dmg = S.monDmg(lv) * M.dmg;
     if (!L.diff && lv <= 3 && !opts.boss) { var soft = [0.6, 0.7, 0.85][Math.max(0, lv - 1)]; hp *= soft; dmg *= [0.5, 0.65, 0.85][Math.max(0, lv - 1)]; }   // 新手前幾級的怪弱一點
+    var DF = S.DIFFS[L.diff || 0];
+    hp *= DF.hp; dmg *= DF.dmg;
     var e = new Ent({ kind: 'mon', side: 1, type: type, name: M.name, x: x, y: y, lvl: lv, sprite: M.sprite, pal: M.pal, scale: M.scale || 1,
                       ai: M.ai, elem: M.elem, speed: M.speed || 3, poison: M.poison, def: 5 + lv * 4,
                       res: { fire: 0, cold: 0, light: 0, poison: 0, magic: 0, phys: 0 }, xp: S.monXp(lv) * (M.xp || 1), home: { x: x, y: y } });
@@ -163,6 +165,7 @@
       while (e.affixes.length < n) { var k = keys[irnd(0, keys.length - 1)]; if (e.affixes.indexOf(k) < 0) e.affixes.push(k); }
     }
     if (opts.minionOf) { e.affixes = opts.minionOf.affixes && opts.minionOf.affixes.slice(0, 1); hp *= 1.5; e.xp *= 1.5; e.uMinion = 1; }
+    e.xp *= DF.xp;
     if (opts.boss) { e.boss = 1; e.xp *= 30; e.def *= 1.5; e.affixes = ['strong']; e.speed = 3; }
     (e.affixes || []).forEach(function (a) {
       var A = S.ELITE_AFFIXES[a];
@@ -431,6 +434,7 @@
     else if (t.unique) { n = irnd(2, 3); bonus = 2.2; }
     else if (t.champion) { n = irnd(1, 2); bonus = 1.6; }
     else if (Math.random() < 0.22) n = 1;
+    bonus = (bonus || 1) + S.DIFFS[L.diff || 0].loot;
     for (var i = 0; i < n; i++) dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl + irnd(-1, 1)), S.rollQuality(mf, bonus), { cls: G.hero.cls, src: t }));
     if (Math.random() < (t.boss ? 1 : 0.35)) dropGold(L, t.x, t.y, Math.round(t.lvl * rnd(2, 7) * (1 + G.st.gf / 100) * (t.boss ? 10 : t.inferno === 2 ? 6 : t.unique ? 3 : 1)));
     var rp = t.boss ? 0.6 : t.inferno === 2 || t.sideBoss ? 0.4 : t.unique ? 0.12 : t.champion ? 0.05 : t.inferno ? 0.04 : 0.015;   // 符石

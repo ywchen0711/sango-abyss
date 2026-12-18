@@ -48,8 +48,9 @@
   };
 
   Rd.toWorld = function (sx, sy) {
-    var T = 16 * Rd.zoom * Rd.dpr;
-    return { x: (sx * Rd.dpr - Rd.cw / 2) / T + Rd.camX, y: (sy * Rd.dpr - Rd.ch / 2) / T + Rd.camY };
+    var L = G.L, T = 16 * Rd.zoom * (L && L.relief ? 0.8 : 1) * Rd.dpr;
+    var w = { x: (sx * Rd.dpr - Rd.cw / 2) / T + Rd.camX, y: (sy * Rd.dpr - Rd.ch / 2) / T + Rd.camY };
+    return L && L.relief && S.Relief ? S.Relief.pick(L, w.x, w.y) : w;
   };
 
   // 畫一個地圖物件 (傳送點、出口、寶箱、神殿、NPC…)；lab 為 null 時不畫名稱
@@ -70,6 +71,14 @@
         g.fillRect(X - T * 0.12, Y - T * 0.95, T * 0.24, T * 0.18);
         label(g, '支線・' + S.SIDE_TYPES[SA.side] + '：' + SA.name + (o.done ? '（已探索）' : ''), X, Y - T * 1.05, '#d0b0ff');
       } else label(g, '洞穴入口：' + S.areaName(o.to), X, Y - T * 1.05, '#f0d080');
+    } else if (o.kind === 'mark') {                 // 地標名稱
+      label(g, o.name, X, Y, '#f0d8a0');
+    } else if (o.kind === 'road') {                 // 路牌
+      var qq = T / 16;
+      g.fillStyle = '#4a3020'; g.fillRect(X - qq, Y - T * 0.9, qq * 2, T * 0.95);
+      g.fillStyle = '#8a6a40'; g.fillRect(X - T * 0.45, Y - T * 0.85, T * 0.9, T * 0.3); g.fillStyle = '#5a4028'; g.fillRect(X - T * 0.45, Y - T * 0.58, T * 0.9, qq);
+      var tgt = o.to === 'town' ? '營地' : S.Relief.WORLD[o.to].name;
+      label(g, (o.to === 'town' ? '回 ' : '往 ') + tgt + (o.to !== 'town' && o.town ? '（天下行）' : ''), X, Y - T * 1.0, '#f0d080');
     } else if (o.kind === 'exit' || o.kind === 'up') {
       icon('exit', { m: '#5a4a3a', M: '#8a7058', d: '#2a2018' }, 1.1, 1.1, 0.5);
       label(g, o.kind === 'up' && o.side ? '離開：回到' + S.areaName(o.to) : o.kind === 'up' ? '往上：' + S.areaName(o.to) : o.next ? '前往下一個地區：' + S.areaName(o.to) : '往下：' + S.areaName(o.to || 0), X, Y - T * 0.7, '#f0d080');
@@ -110,10 +119,13 @@
     var g = canvas.getContext('2d'), L = G.L, me = G.me;
     if (!L || !me) return;
     g.imageSmoothingEnabled = false;
-    var W = canvas.width, H = canvas.height, T = 16 * Rd.zoom * Rd.dpr;
+    var W = canvas.width, H = canvas.height, T = 16 * Rd.zoom * (L.relief ? 0.8 : 1) * Rd.dpr;
     Rd.cw = W; Rd.ch = H; Rd.T = T;
-    Rd.camX = me.x; Rd.camY = me.y;
-    var ox = W / 2 - me.x * T, oy = H / 2 - me.y * T;
+    var RL = L.relief && S.Relief, E = RL ? S.Relief.E : 0;
+    function LZ(x, y) { return RL ? S.Relief.zAt(L, x, y) * E * T : 0; }
+    var camLift = RL ? (me._rz == null ? S.Relief.zAt(L, me.x, me.y) : me._rz) * E : 0;
+    Rd.camX = me.x; Rd.camY = me.y - camLift;
+    var ox = W / 2 - me.x * T, oy = H / 2 - (me.y - camLift) * T;
     if (S.Wild && S.Wild.shakeT > 0) { var sh = T * 0.12 * S.Wild.shakeT / 0.4; ox += Math.round((Math.random() - 0.5) * sh); oy += Math.round((Math.random() - 0.5) * sh); }
     function sx(x) { return x * T + ox; }
     function sy(y) { return y * T + oy; }
@@ -124,6 +136,7 @@
     var px = Math.max(1, Math.round(T / 16));
     var view = L.outdoor ? 11 : 9;
     // ---- 地面與牆 (預先烘焙好的地圖) ----
+    if (!RL) {
     var bake = S.bakeLevel(L);
     g.drawImage(bake, x0 * 16, y0 * 16, (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 16, sx(x0), sy(y0), (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
     // 沒探索過的地方是黑的；視野外的稍微暗一點
@@ -137,36 +150,35 @@
         else if (dd > (view - 2) * (view - 2)) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(X, Y, sz, szh); }
       }
     }
+    }
     function visible(o) { return L.town || L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]; }
     function inView(o) { var dx = o.x - me.x, dy = o.y - me.y; return L.town || dx * dx + dy * dy <= view * view + 4; }
 
     // ---- 範圍法術 ----
-    L.areas.forEach(function (a) {
+    function drawAreas() { L.areas.forEach(function (a) {
       g.strokeStyle = a.color; g.fillStyle = a.color;
       g.globalAlpha = a.t < a.delay ? 0.25 : 0.22;
-      g.beginPath(); g.arc(sx(a.x), sy(a.y), a.r * T, 0, 6.283);
+      g.beginPath(); g.arc(sx(a.x), sy(a.y) - LZ(a.x, a.y), a.r * T, 0, 6.283);
       if (a.t < a.delay) { g.lineWidth = px; g.setLineDash([px * 3, px * 3]); g.stroke(); g.setLineDash([]); }
       else g.fill();
       g.globalAlpha = 1;
       if (a.t < a.delay && a.fire) {                       // 隕石：從天上落下
         var k = a.t / a.delay;
-        g.fillStyle = a.color; g.fillRect(sx(a.x) - px * 3, sy(a.y) - (1 - k) * T * 6 - px * 3, px * 6, px * 6);
+        g.fillStyle = a.color; g.fillRect(sx(a.x) - px * 3, sy(a.y) - LZ(a.x, a.y) - (1 - k) * T * 6 - px * 3, px * 6, px * 6);
       }
-    });
+    }); }
+    if (!RL) drawAreas();
 
     if (S.Events) S.Events.draw(g, L, sx, sy, T, px);
 
     // ---- 物件 ----
-    L.objs.forEach(function (o) {
-      if (!visible(o)) return;
-      drawObj(g, o, sx(o.x), sy(o.y), T, px, label);
-    });
+    function drawO(o) { drawObj(g, o, sx(o.x), sy(o.y) - LZ(o.x, o.y), T, px, label); }
+    if (!RL) L.objs.forEach(function (o) { if (visible(o)) drawO(o); });
 
     // ---- 地上的物品 (名稱標籤，可點) ----
     Rd.labels = [];
-    L.items.forEach(function (it) {
-      if (!visible(it)) return;
-      var X = sx(it.x), Y = sy(it.y);
+    function drawItem(it) {
+      var X = sx(it.x), Y = sy(it.y) - LZ(it.x, it.y);
       if (it.gold) {
         g.drawImage(S.itemIconCanvas({ gold: 1 }), X - T * 0.3, Y - T * 0.35, T * 0.6, T * 0.6);
         Rd.labels.push(label(g, it.gold + ' 金', X, Y - T * 0.35, '#f8d838', it));
@@ -176,17 +188,37 @@
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(X, Y + px * 3, px * 5, px * 1.5, 0, 0, 6.283); g.fill();
       g.drawImage(S.itemIconCanvas(it.it), X - T * 0.4, Y - T * 0.45, T * 0.8, T * 0.8);
       Rd.labels.push(label(g, S.itemName(it.it), X, Y - T * 0.4, col, it));
-    });
+    }
+    if (!RL) L.items.forEach(function (it) { if (visible(it)) drawItem(it); });
 
     // ---- 單位 ----
     var list = L.ents.filter(function (e) { return visible(e) && (e.kind !== 'mon' || inView(e)); });
     // 高大物件 (樹、石柱…) 跟人物一起依前後排序；人走到後面時變半透明
     (L.props || []).forEach(function (p) {
-      if (p.x + (p.w || 1) < x0 - 2 || p.x > x1 + 2 || p.y < y0 - 1 || p.y > y1 + (p.ih || 3) || !L.seen[p.y * L.w + p.x]) return;
+      if (p.x + (p.w || 1) < x0 - 2 || p.x > x1 + 2 || p.y < y0 - 1 || p.y > y1 + (p.ih || 3) + (L.relief ? L.zmax * 0.5 + 2 : 0) || !L.seen[p.y * L.w + p.x]) return;
       list.push({ prop: p, y: p.y + 0.9 });
     });
-    list.sort(function (a, b) { return a.y - b.y; });
+    if (RL) {                                          // 高低差地圖：地形一排一排跟人物、物件一起排序
+      var rowEnd = Math.min(L.h - 1, y1 + Math.ceil(L.zmax * E) + 2);
+      for (var rr = y0; rr <= rowEnd; rr++) list.push({ row: rr, y: rr + 0.02 });
+      L.objs.forEach(function (o) { if (visible(o) && o.y < rowEnd + 2) list.push({ o: o, y: o.y + 0.3 }); });
+      L.items.forEach(function (it) { if (visible(it) && it.y < rowEnd + 2) list.push({ it: it, y: it.y + 0.3 }); });
+    }
+    function key(a) { return RL && a.kind ? a.y + 0.3 : a.y; }
+    list.sort(function (a, b) { return key(a) - key(b); });
+    var heroDraw = null;
     list.forEach(function (e) {
+      if (e.row != null) { S.Relief.drawRow(g, L, e.row, x0, x1, sx, sy, T, me, view); return; }
+      if (e.o) { drawO(e.o); return; }
+      if (e.it) { drawItem(e.it); return; }
+      if (e.prop && e.prop.lm) {                       // 地標 (摩艾、巨石、人面獅身…)
+        var lp = e.prop, lz = LZ(lp.x + 0.5, lp.y + 0.5);
+        var hidL = Math.abs(me.x - lp.x - 0.5) < lp.w / 2 + 0.3 && me.y < lp.y + 0.8 && me.y > lp.y + 1 - lp.ih;
+        g.globalAlpha = hidL ? 0.55 : 1;
+        g.drawImage(S.Relief.lmImg(lp.kind, lp.v), sx(lp.x + 0.5) - T * lp.w / 2, sy(lp.y + 1) - lz - T * lp.ih, T * lp.w, T * lp.ih);
+        g.globalAlpha = 1;
+        return;
+      }
       if (e.prop) {
         var p = e.prop;
         if (p.big) {                                   // 建築：多格寬
@@ -198,11 +230,12 @@
         }
         var behind = L.ents.some(function (u) { return (u === me || u.kind === 'mon' || u.kind === 'minion') && !u.dead && u.y < p.y + 0.8 && u.y > p.y - 1.6 && Math.abs(u.x - p.x - 0.5) < 1.1; });
         g.globalAlpha = behind ? 0.5 : 1;
-        g.drawImage(S.propImg(p.kind, p.v), sx(p.x + 0.5) - T, sy(p.y + 1) - T * 2.3, T * 2, T * 2.5);
+        g.drawImage(S.propImg(p.kind, p.v), sx(p.x + 0.5) - T, sy(p.y + 1) - LZ(p.x, p.y) - T * 2.3, T * 2, T * 2.5);
         g.globalAlpha = 1;
         return;
       }
-      var X = sx(e.x), Y = sy(e.y), sc = e.scale || 1;
+      if (RL) { var tz = S.Relief.zAt(L, e.x, e.y); e._rz = e._rz == null || Math.abs(e._rz - tz) > 3 ? tz : e._rz + (tz - e._rz) * 0.25; }
+      var X = sx(e.x), Y = sy(e.y) - (RL ? e._rz * E * T : 0), sc = e.scale || 1;
       if (e.kind === 'trap') {
         var c = S.ELEM_COLOR[e.sk.shot.elem];
         g.fillStyle = '#303038'; g.fillRect(X - T * 0.25, Y - T * 0.3, T * 0.5, T * 0.5);
@@ -235,7 +268,7 @@
         dx *= e.facing * px * sc; dy *= px * sc;
       } else if (walking && frame === 1) dy = -px * sc;      // 走路的小跳步
       var foot = img.foot || 1;
-      if (doll) { var dw = size * S.DOLL.CW / 16; g.drawImage(img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw); }
+      if (doll) { var dw = size * S.DOLL.CW / 16; g.drawImage(img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw); if (RL) heroDraw = [img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw]; }
       else g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy, size, size);
       // 近戰：武器揮砍的弧線 (主角拿著武器時武器本身會揮，不畫弧線)
       if (e.atkAnim > 0 && kind === 'melee' && p > 0.3 && !(doll && img.hasWeapon)) {
@@ -268,10 +301,14 @@
       }
     });
 
+    // 被高的地形擋住時，主角半透明地畫在上面
+    if (heroDraw && !me.dead) { g.globalAlpha = 0.35; g.drawImage.apply(g, heroDraw); g.globalAlpha = 1; }
+    if (RL) drawAreas();
+
     // ---- 投射物 ----
     L.projs.forEach(function (p) {
       if (!visible(p)) return;
-      var X = sx(p.x), Y = sy(p.y), a = Math.atan2(p.vy, p.vx);
+      var X = sx(p.x), Y = sy(p.y) - LZ(p.x, p.y), a = Math.atan2(p.vy, p.vx);
       if (p.kind === 'arrow') {
         g.strokeStyle = p.color === '#f0f0f0' ? '#d8c8a0' : p.color; g.lineWidth = px;
         g.beginPath(); g.moveTo(X - Math.cos(a) * T * 0.35, Y - Math.sin(a) * T * 0.35); g.lineTo(X, Y); g.stroke();
@@ -285,7 +322,7 @@
 
     // ---- 特效 ----
     L.fx.forEach(function (f) {
-      var k = f.t / f.dur, X = sx(f.x), Y = sy(f.y);
+      var k = f.t / f.dur, X = sx(f.x), Y = sy(f.y) - LZ(f.x, f.y);
       if (f.kind === 'ring') {
         g.globalAlpha = (f.faint ? 0.35 : 0.8) * (1 - k);
         g.strokeStyle = f.color; g.lineWidth = px * 2;
@@ -297,9 +334,9 @@
         g.beginPath(); g.moveTo(X, Y);
         if (f.bolt) {
           var n = 6;
-          for (var j = 1; j < n; j++) g.lineTo(X + (sx(f.x2) - X) * j / n + (Math.random() - 0.5) * T * 0.4, Y + (sy(f.y2) - Y) * j / n + (Math.random() - 0.5) * T * 0.4);
+          for (var j = 1; j < n; j++) g.lineTo(X + (sx(f.x2) - X) * j / n + (Math.random() - 0.5) * T * 0.4, Y + (sy(f.y2) - LZ(f.x2, f.y2) - Y) * j / n + (Math.random() - 0.5) * T * 0.4);
         }
-        g.lineTo(sx(f.x2), sy(f.y2)); g.stroke(); g.globalAlpha = 1;
+        g.lineTo(sx(f.x2), sy(f.y2) - LZ(f.x2, f.y2)); g.stroke(); g.globalAlpha = 1;
       } else if (f.kind === 'text') {
         if (!inView(f)) return;
         g.globalAlpha = 1 - k * k;
@@ -357,6 +394,7 @@
       var i = y * L.w + x;
       if (!L.seen[i]) continue;
       var tt = L.tiles[i];
+      if (L.relief && S.Relief) { g.fillStyle = S.Relief.miniColor(L, i); g.fillRect(X0 + x * s, Y0 + y * s, s, s); continue; }
       g.fillStyle = tt === 1 ? '#706860' : tt === 2 ? '#4e463e' : tt === 5 ? '#6a6050' : '#2a2a30';
       g.fillRect(X0 + x * s, Y0 + y * s, s, s);
     }

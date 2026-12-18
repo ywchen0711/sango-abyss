@@ -219,7 +219,7 @@
     for (k = 0; k < packs; k++) {
       var pp = freeSpot(12);
       if (!pp) continue;
-      var r = rnd(), eo = S.eliteOdds(L.mlvl), elite = r < eo[0] ? 'unique' : r < eo[1] ? 'champion' : null;
+      var r = rnd(), eo = S.eliteOdds(L.mlvl, diff), elite = r < eo[0] ? 'unique' : r < eo[1] ? 'champion' : null;
       var type = theme.mobs[Math.floor(rnd() * theme.mobs.length)];
       var n = elite === 'champion' ? 3 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 4);
       L.spawns.push({ x: pp.x, y: pp.y, type: type, n: n, elite: elite });
@@ -515,7 +515,7 @@
       n = 15 + Math.floor(rnd() * 6);
       for (k = 0; k < n; k++) {
         p = spot(12); if (!p) continue;
-        var r = rnd(), eo = S.eliteOdds(f + S.DIFFS[diff].mlvl), elite = r < eo[0] ? 'unique' : r < eo[1] ? 'champion' : null;
+        var r = rnd(), eo = S.eliteOdds(f + S.DIFFS[diff].mlvl, diff), elite = r < eo[0] ? 'unique' : r < eo[1] ? 'champion' : null;
         L.spawns.push({ x: p.x, y: p.y, type: theme.mobs[Math.floor(rnd() * theme.mobs.length)], n: elite === 'champion' ? 3 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 4), elite: elite, mlvl: f + S.DIFFS[diff].mlvl });
       }
     });

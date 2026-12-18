@@ -200,6 +200,7 @@
       var portal = L.objs.filter(function (o) { return o.kind === 'portal'; })[0];
       A.trip = null;
       if (portal && G.portal) G.interact(portal);
+      else if (A.lastRegion != null && S.Relief) S.Relief.go(A.lastRegion, null, 'wp');
       else G.goFloor(Math.max(1, Math.min(c.maxFloor, A.lastFloor || h.wp[h.diff] || 1)));
       A.floorT = 0;
       return;
@@ -207,7 +208,7 @@
 
     // ---- 地城 ----
     if (A.lastFloor !== L.floor) A.floorT = 0;
-    A.lastFloor = L.floor;
+    A.lastFloor = L.floor; A.lastRegion = L.relief ? L.region : null;
     A.floorT = (A.floorT || 0) + dt;
     A.potT = (A.potT || 0) - dt; A.mpT = (A.mpT || 0) - dt;
     if (me.hp < me.maxHp * c.hpPct / 100 && h.pots.hp && A.potT <= 0) { G.api.drink('hp'); A.potT = 1.2; }
@@ -268,6 +269,17 @@
       A.state = '離開支線'; G.pending = { obj: up }; go(up.x, up.y);
       if (dist(me, up) < 1.3 || A.floorT > 360) { G.pending = null; A.floorT = 0; G.interact(up); }
       return;
+    }
+    if (L.relief) {                                    // 天下行：探索完就往東走到下一區
+      var rft = A.floorT < 300 ? frontier(L, me) : null;
+      if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
+      var road = L.objs.filter(function (o) { return o.kind === 'road' && o.to === L.region + 1; })[0];
+      if (c.mode === 'push' && road) {
+        A.state = '前往' + S.Relief.WORLD[road.to].name; go(road.x - 0.5, road.y);
+        if (dist(me, road) < 1.5) { A.floorT = 0; S.Relief.travel(road); }
+        return;
+      }
+      A.state = '重刷本區'; A.floorT = 0; S.Relief.go(L.region, null, 'wp', true); return;
     }
     var exit = L.objs.filter(function (o) { return o.kind === 'exit'; })[0];
     var AR = S.AREAS[L.floor], gate = L.outdoor && AR.k < 3 ? L.gates[L.floor] : null;
