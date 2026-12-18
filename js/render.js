@@ -105,12 +105,12 @@
       if (!o.used) label(g, sh.name, X, Y - T * 1.1, sh.color);
     } else if (o.kind === 'npc') {
       if (o.chest) {
-        g.drawImage(S.objIcon('stash', { d: '#c09030' }), X - T * 0.65, Y - T * 0.75, T * 1.3, T * 1.3);
+        g.drawImage(S.objIcon('stash', { d: o.shared ? '#5078d8' : '#c09030' }), X - T * 0.65, Y - T * 0.75, T * 1.3, T * 1.3);
       } else {
         var img = spriteImg(o.sprite, o.pal, 0, false);
         g.drawImage(img, X - T / 2, Y - T * 0.85, T, T);
       }
-      label(g, o.name, X, Y - T, '#f0e0a0');
+      label(g, o.name, X, Y - T, o.shared ? '#a0c0ff' : '#f0e0a0');
     }
   }
   S.drawObj = drawObj;
@@ -242,7 +242,7 @@
         g.fillStyle = c; g.fillRect(X - T * 0.15, Y - T * 0.2, T * 0.3, T * 0.2);
         return;
       }
-      var alpha = e.dead ? Math.max(0, e.deathT / 0.6) : 1;
+      var alpha = e.dead ? Math.max(0, e.deathT / 0.6) : e.fd && S.Fiend ? S.Fiend.alpha(e) : 1;
       g.globalAlpha = alpha;
       var GY = Y + T * 0.3 * sc;   // 地面 (腳的位置)
       g.fillStyle = 'rgba(0,0,0,0.38)';
@@ -366,6 +366,14 @@
       }
     }
 
+    if (hv2 && !hv2.dead && hv2.fd && S.Fiend) {        // 煉獄魔能
+      g.font = Math.round(11 * Rd.dpr) + 'px "Microsoft JhengHei", sans-serif'; g.textAlign = 'center';
+      hv2.fd.powers.forEach(function (w, i) {
+        var tx = S.Fiend.powerText(w), yy = 10 * Rd.dpr + (hv2.affixes && (hv2.unique || hv2.boss) ? 48 : 34) * Rd.dpr + i * 15 * Rd.dpr;
+        g.fillStyle = 'rgba(0,0,0,0.6)'; var tw2 = g.measureText(tx).width; g.fillRect(W / 2 - tw2 / 2 - 4, yy - 12 * Rd.dpr, tw2 + 8, 15 * Rd.dpr);
+        g.fillStyle = '#ff9a50'; g.fillText(tx, W / 2, yy);
+      });
+    }
     if (G.showMap) drawMinimap(g, L, W, H);
   };
 

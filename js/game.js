@@ -533,6 +533,7 @@
     G.L.areas.push({ x: x, y: y, r: o.r, side: o.side, src: o.src, pkFn: o.pkFn, o: o.o || {}, delay: o.delay || 0, dur: o.dur || 0, tick: 0,
                      color: o.color, t: 0, once: !o.dur, fire: o.fire });
   }
+  S.areaAt = areaAt;
   function nova(src, r, pkFn, o, color) {
     S.fx({ kind: 'ring', x: src.x, y: src.y, r: r, color: color, dur: 0.35 });
     enemiesOf(src.side).forEach(function (e) { if (dist(e, src) <= r && G.L.los(src.x, src.y, e.x, e.y)) S.hit(src, e, pkFn(), o); });

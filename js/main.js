@@ -11,7 +11,16 @@
   // ======================= 存檔 =======================
   function key(slot) { return 'abyss-slot-' + slot; }
   S.loadSlot = function (slot) { try { return JSON.parse(localStorage.getItem(key(slot))); } catch (e) { return null; } };
+  // 共用寶箱：所有存檔共用，存在 localStorage 'abyss-shared'
+  var SHARED_KEY = 'abyss-shared', SHARED_MAX = 200;
+  function sharedBox() {
+    if (!G.shared) { try { G.shared = JSON.parse(localStorage.getItem(SHARED_KEY)) || []; } catch (e) { G.shared = []; } }
+    return G.shared;
+  }
+  function SB() { return G.stashMode === 'shared' ? sharedBox() : G.hero.stash; }
+  S.sharedBox = sharedBox;
   G.save = function () {
+    if (G.shared) { try { localStorage.setItem(SHARED_KEY, JSON.stringify(G.shared)); } catch (e) { /* 空間不足 */ } }
     if (!G.hero || G.slot == null) return;
     var h = G.hero, keep = h._st;
     delete h._st;
@@ -273,7 +282,8 @@
     }
     if (o.kind === 'npc') {
       if (o.npc === 'shop') { if (!G.stock || G.stockLvl !== h.lvl) restock(); open('shop'); }
-      else if (o.npc === 'stash') open('stash');
+      else if (o.npc === 'stash') { G.stashMode = 'own'; open('stash'); }
+      else if (o.npc === 'shared') { G.stashMode = 'shared'; G.shared = null; open('stash'); }
       else if (o.npc === 'smith') open('smith');
       else if (o.npc === 'gamble') open('gamble');
     }
@@ -614,16 +624,18 @@
   }
   function stashPanel(h) {
     var F = G.stashFilter || 'all', idx = [];
-    h.stash.forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'set' ? it.q === 'set' : F === 'rune' ? it.rune != null || it.sockets : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare' && it.q !== 'set')) idx.push(i); });
-    var pages = Math.max(1, Math.ceil(Math.max(idx.length, F === 'all' ? STASH_MAX : 1) / STASH_PAGE));
+    SB().forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'set' ? it.q === 'set' : F === 'rune' ? it.rune != null || it.sockets : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare' && it.q !== 'set')) idx.push(i); });
+    var pages = Math.max(1, Math.ceil(Math.max(idx.length, F === 'all' ? (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX) : 1) / STASH_PAGE));
     G.stashPage = Math.min(G.stashPage || 0, pages - 1);
-    var html = '<h2>倉庫　<small>' + h.stash.length + ' / ' + STASH_MAX + '</small></h2><p class="hint">點倉庫的物品＝拿回背包；點下面背包的物品＝存入。</p>';
+    var sh = G.stashMode === 'shared', MAX = sh ? SHARED_MAX : STASH_MAX;
+    var html = '<div class="stashbar"><button data-smode="own"' + (sh ? '' : ' class="on"') + '>個人倉庫</button><button data-smode="shared"' + (sh ? ' class="on"' : '') + '>共用寶箱</button></div>' +
+               '<h2>' + (sh ? '共用寶箱' : '倉庫') + '　<small>' + SB().length + ' / ' + MAX + '</small></h2><p class="hint">' + (sh ? '共用寶箱裡的東西所有存檔（所有角色）都拿得到：把裝備放進來，換別的角色就能拿出來用。' : '點倉庫的物品＝拿回背包；點下面背包的物品＝存入。') + '</p>';
     html += '<div class="stashbar">' + [['all', '全部'], ['unique', '暗金'], ['set', '套裝'], ['rune', '符文'], ['rare', '稀有'], ['other', '其他']].map(function (f) { return '<button data-sfilter="' + f[0] + '"' + (F === f[0] ? ' class="on"' : '') + '>' + f[1] + '</button>'; }).join('') +
             '<span class="sp"></span><button data-ssort>整理</button></div><div class="stashpages">';
     for (var p = 0; p < pages; p++) html += '<button data-spage="' + p + '"' + (p === G.stashPage ? ' class="on"' : '') + '>' + (p + 1) + '</button>';
     html += '</div><div class="bag">';
-    idx.slice(G.stashPage * STASH_PAGE, (G.stashPage + 1) * STASH_PAGE).forEach(function (i) { html += itemCell(h.stash[i], 'data-unstash="' + i + '"'); });
-    if (F === 'all') for (var k = Math.max(0, Math.min(STASH_PAGE, h.stash.length - G.stashPage * STASH_PAGE)); k < STASH_PAGE && G.stashPage * STASH_PAGE + k < STASH_MAX; k++) html += '<div class="cell empty"></div>';
+    idx.slice(G.stashPage * STASH_PAGE, (G.stashPage + 1) * STASH_PAGE).forEach(function (i) { html += itemCell(SB()[i], 'data-unstash="' + i + '"'); });
+    if (F === 'all') for (var k = Math.max(0, Math.min(STASH_PAGE, SB().length - G.stashPage * STASH_PAGE)); k < STASH_PAGE && G.stashPage * STASH_PAGE + k < (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX); k++) html += '<div class="cell empty"></div>';
     html += '</div><h3>背包</h3><div class="bag">';
     h.inv.forEach(function (it, i) { html += itemCell(it, 'data-stash="' + i + '"'); });
     return html + '</div>';
@@ -697,6 +709,8 @@
       ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['A', '自動練功 開／關'], ['O', '自動練功設定'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
     ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟艱難難度，打倒艱難的魔王再開啟煉獄難度：怪物等級 +30 / +60，血量 ×2.6 / ×5.5、傷害 ×2 / ×3.6，菁英更多、抗性懲罰 -40% / -80%，但掉寶品質與經驗也更高。</p>' +
+    '<p>共用寶箱：營地倉庫旁邊藍色的箱子，所有存檔（所有角色）共用，最多 200 件，可以把裝備轉給別的角色。</p>' +
+    '<p>煉獄魔能：煉獄魔物、還有煉獄難度的菁英與首領會帶著誇張的特殊能力（隕石雨、彈幕、黑洞、換位、分身、分裂、時光倒流、偷金幣、鏡盾、死亡標記…），滑鼠指著怪物可以看到。有開「AI 暗金」時，煉獄魔物王的能力組合與稱號由 AI 設計。</p>' +
     '<p>天下行：從營地東門走出去就是大地圖，六個地區往東一直相連（長城古道、沙海金字塔、石像之島、巨石荒原、天柱雪峰、焚天火山），地形有真正的高低差，要找坡道、石階才能爬上城牆、金字塔、山頂。每區西邊有傳送點。</p>' +
     '<p>暗金裝備依照掉落它的怪物產生，會有觸發特效、特殊規則、條件屬性，也可能有負面代價；按上方「AI 暗金」可以改由瀏覽器裡的 AI（WebLLM）設計。倉庫可以放 400 件。</p>' +
     '<p>符石與符文之語：白色裝備有時帶孔（名字後面寫幾孔）。在背包點一顆符石，再點有孔的裝備就會鑲進去；照正確順序把剛好孔數鑲滿，就會變成符文之語（共 100 種，配方可以在美術圖鑑的「符文」分頁查）。鐵匠可以花錢敲掉符石。</p>' +
@@ -706,17 +720,18 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-aion],[data-aimodel],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
+    var t = ev.target.closest('[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
     if (d.aion != null) { S.LLM.enable(d.aion === '1'); renderPanel(); return; }
     if (d.aimodel) { var was = S.LLM.wanted(); S.LLM.enable(was, d.aimodel); if (was && S.LLM.state === 'ready') { S.LLM.state = 'off'; S.LLM.start(); } renderPanel(); return; }
+    if (d.smode) { G.stashMode = d.smode; if (d.smode === 'shared') G.shared = null; G.stashPage = 0; renderPanel(); return; }
     if (d.sfilter) { G.stashFilter = d.sfilter; G.stashPage = 0; renderPanel(); return; }
     if (d.spage != null) { G.stashPage = +d.spage; renderPanel(); return; }
     if (d.ssort != null) {
       var QR = { unique: 0, runeword: 0.5, set: 1, rare: 2, magic: 3, normal: 4 };
-      h.stash.sort(function (a, b) { return (a.rune != null ? 5 + (29 - a.rune) / 100 : 0) - (b.rune != null ? 5 + (29 - b.rune) / 100 : 0) || (a.potion ? 9 : QR[a.q]) - (b.potion ? 9 : QR[b.q]) - (b.potion ? 9 : QR[b.q]) || S.SLOT_KEYS.indexOf(a.slot) - S.SLOT_KEYS.indexOf(b.slot) || (b.ilvl || 0) - (a.ilvl || 0); });
+      SB().sort(function (a, b) { return (a.rune != null ? 5 + (29 - a.rune) / 100 : 0) - (b.rune != null ? 5 + (29 - b.rune) / 100 : 0) || (a.potion ? 9 : QR[a.q]) - (b.potion ? 9 : QR[b.q]) || S.SLOT_KEYS.indexOf(a.slot) - S.SLOT_KEYS.indexOf(b.slot) || (b.ilvl || 0) - (a.ilvl || 0); });
       renderPanel(); G.save(); return;
     }
     if (d.autogo != null) { S.Auto.toggle(); if (S.Auto.on) close(); else renderPanel(); return; }
@@ -729,8 +744,8 @@
     else if (d.buy != null) { var it = G.stock[+d.buy], price = S.itemValue(it) * 3; if (h.gold < price) G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); else if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.gold -= price; h.inv.push(it); G.stock.splice(+d.buy, 1); S.sound('coin'); } }
     else if (d.buypot) { var kind = d.buypot.slice(0, 2), cnt = d.buypot.length > 2 ? 5 : 1, pp = potPrice() * cnt; if (h.gold < pp) G.msg('金幣不夠', '#ff8080'); else { h.gold -= pp; h.pots[kind] += cnt; S.sound('coin'); } }
     else if (d.sellq) { var gain = 0, nn = 0; h.inv = h.inv.filter(function (it) { if (it.q === d.sellq) { gain += S.itemValue(it); nn++; return false; } return true; }); h.gold += gain; if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); } }
-    else if (d.stash != null) { if (h.stash.length >= STASH_MAX) G.msg('倉庫已滿', '#ff8080'); else h.stash.push(h.inv.splice(+d.stash, 1)[0]); }
-    else if (d.unstash != null) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else h.inv.push(h.stash.splice(+d.unstash, 1)[0]); }
+    else if (d.stash != null) { if (SB().length >= (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX)) G.msg('倉庫已滿', '#ff8080'); else SB().push(h.inv.splice(+d.stash, 1)[0]); }
+    else if (d.unstash != null) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { var got = SB().splice(+d.unstash, 1)[0]; if (G.stashMode === 'shared') got.id = S.newId(); h.inv.push(got); } }
     else if (d.reforge) reforge(d.reforge);
     else if (d.unsock) unsock(d.unsock);
     else if (d.gamble) gamble(d.gamble);
@@ -759,7 +774,7 @@
     else if (d.uneq) it = h.equip[d.uneq];
     else if (d.buy != null) it = G.stock[+d.buy];
     else if (d.stash != null) it = h.inv[+d.stash];
-    else if (d.unstash != null) it = h.stash[+d.unstash];
+    else if (d.unstash != null) it = SB()[+d.unstash];
     else if (d.unsock) it = d.unsock.indexOf('inv:') === 0 ? h.inv[+d.unsock.slice(4)] : h.equip[d.unsock.slice(3)];
     else if (d.reforge) it = d.reforge.indexOf('inv:') === 0 ? h.inv[+d.reforge.slice(4)] : h.equip[d.reforge.slice(3)];
     if (!it) return;

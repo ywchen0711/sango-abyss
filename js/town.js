@@ -36,6 +36,7 @@
     L.objs.push({ kind: 'npc', npc: 'shop', name: '商人 老陳', x: 10.5, y: 8.5, sprite: 'strategist', pal: { a: '#a06030', b: '#f0d080' } });
     L.objs.push({ kind: 'npc', npc: 'smith', name: '鐵匠 王五', x: 25.5, y: 8.5, sprite: 'halberd', pal: { a: '#505050', b: '#c0c0c0' } });
     L.objs.push({ kind: 'npc', npc: 'stash', name: '倉庫', x: 10.5, y: 18.5, chest: 1 });
+    L.objs.push({ kind: 'npc', npc: 'shared', name: '共用寶箱', x: 14.5, y: 18.5, chest: 1, shared: 1 });
     L.objs.push({ kind: 'waypoint', x: 18.5, y: 19.5 });
     L.objs.push({ kind: 'npc', npc: 'gamble', name: '賭坊 阿九', x: 25.5, y: 18.5, sprite: 'assassin', pal: { a: '#702080', b: '#f0c0ff' } });
     L.objs.push({ kind: 'fire', x: 18.5, y: 12.5 }); L.set(18, 12, 3);
