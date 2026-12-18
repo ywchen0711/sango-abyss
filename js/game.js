@@ -28,7 +28,8 @@
               bar: [null, null, null, null, null, null, null, null], inv: [], equip: {}, stash: [], gold: 80,
               pots: { hp: 4, mp: 4 }, wp: [1, 0, 0], diff: 0, aura: null, best: 0, v: 1 };
     var w = S.makeItem(1, 'normal', { slot: 'weapon', kind: C.weapon });
-    w.dmg = [w.dmg[0] + 1, w.dmg[1] + 2];                // 起始武器稍微好一點
+    var caster = S.WEAPONS[C.weapon] && S.WEAPONS[C.weapon].caster;
+    w.dmg = [w.dmg[0] + (caster ? 2 : 1), w.dmg[1] + (caster ? 4 : 2)];   // 起始武器稍微好一點 (法系職業普攻比較弱，多補一點)
     h.equip.weapon = w;
     return h;
   };
@@ -99,7 +100,7 @@
     if (ent) ent.buffs.forEach(function (b) { if (b.stats) addStats(st, b.stats); });
     if (S.Legend) S.Legend.collect(h, st);
     st.str = Math.round(st.str); st.dex = Math.round(st.dex); st.vit = Math.round(st.vit); st.ene = Math.round(st.ene);
-    st.lifeMax = Math.round((50 + st.vit * 3 + h.lvl * 4 + st.life) * (1 + st.lifePct / 100));
+    st.lifeMax = Math.round((90 + st.vit * 3 + h.lvl * 4 + st.life) * (1 + st.lifePct / 100));
     st.manaMax = Math.round((20 + st.ene * 2 + h.lvl * 1.5 + st.mana) * (1 + st.manaPct / 100));
     var main = C.main === 'dex' ? st.dex : st.str;
     var wmul = 1 + (main + st.wdmgPct + st.dmgPct) / 100;
@@ -146,7 +147,7 @@
     opts = opts || {};
     var M = opts.def || S.MONSTERS[type], lv = (opts.mlvl || L.mlvl) + (opts.lvBonus || 0);
     var hp = S.monHp(lv) * M.hp, dmg = S.monDmg(lv) * M.dmg;
-    if (!L.diff && lv <= 3 && !opts.boss) { var soft = [0.6, 0.7, 0.85][Math.max(0, lv - 1)]; hp *= soft; dmg *= soft + 0.05; }   // 新手前幾級的怪弱一點
+    if (!L.diff && lv <= 3 && !opts.boss) { var soft = [0.6, 0.7, 0.85][Math.max(0, lv - 1)]; hp *= soft; dmg *= [0.5, 0.65, 0.85][Math.max(0, lv - 1)]; }   // 新手前幾級的怪弱一點
     var e = new Ent({ kind: 'mon', side: 1, type: type, name: M.name, x: x, y: y, lvl: lv, sprite: M.sprite, pal: M.pal, scale: M.scale || 1,
                       ai: M.ai, elem: M.elem, speed: M.speed || 3, poison: M.poison, def: 5 + lv * 4,
                       res: { fire: 0, cold: 0, light: 0, poison: 0, magic: 0, phys: 0 }, xp: S.monXp(lv) * (M.xp || 1), home: { x: x, y: y } });
