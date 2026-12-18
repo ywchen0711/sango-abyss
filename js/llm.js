@@ -164,7 +164,7 @@
   function user(it) {
     var c = it.ctx || {}, C = c.cls && S.CLASSES[c.cls];
     var lines = [];
-    lines.push('怪物：' + (c.mon || '（寶箱，沒有怪物）') + (c.boss ? '（首領）' : c.elite === 'unique' ? '（頭目）' : c.elite === 'champion' ? '（勇猛怪）' : ''));
+    lines.push('怪物：' + (c.mon || '（寶箱，沒有怪物）') + (c.boss ? '（首領）' : c.elite === 'inferno' ? '（煉獄魔物，從煉獄裂隙爬出、全身燃燒）' : c.elite === 'unique' ? '（頭目）' : c.elite === 'champion' ? '（勇猛怪）' : ''));
     if (c.type) lines.push('怪物代碼：' + c.type + '　行為：' + ({ melee: '近戰', charger: '衝撞', ranged: '遠程', caster: '法術' }[c.ai] || c.ai));
     if (c.elem) lines.push('怪物元素：' + (S.ELEMS[c.elem] || c.elem));
     if (c.poison) lines.push('怪物有毒');

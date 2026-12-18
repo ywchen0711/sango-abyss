@@ -402,6 +402,7 @@
         S.fx({ kind: 'ring', x: t.x, y: t.y, r: 2, color: '#ff7020', dur: 0.4 });
         if (dist(t, G.me) < 2) S.hit(t, G.me, { fire: t.dmg * 1.2 }, {});
       }
+      if (S.Events) S.Events.onKill(t);
       if (t.boss) G.onBossKilled(t);
       if (t.sideBoss) { G.L.sideClear = 1; G.msg('征服了 ' + (G.L.areaName || '支線區域') + '！', '#ffd070'); if (G.onSideClear) G.onSideClear(G.L); }
       G.kills = (G.kills || 0) + 1;
@@ -412,12 +413,17 @@
   function dropLoot(t) {
     var L = G.L, mf = G.st.mf, n = 0, bonus = 1;
     if (t.boss) { n = irnd(4, 6); bonus = 3; }
+    else if (t.inferno === 2) {              // 煉獄魔物：必掉稀有，常掉傳奇
+      n = irnd(4, 6); bonus = 3.5;
+      dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl), Math.random() < 0.35 + 0.1 * L.diff ? 'unique' : 'rare', { cls: G.hero.cls, src: t }));
+    }
+    else if (t.inferno) { n = irnd(1, 2); bonus = 2; }
     else if (t.sideBoss) { n = irnd(3, 5); bonus = 3; dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl), 'unique', { cls: G.hero.cls, src: t })); }
     else if (t.unique) { n = irnd(2, 3); bonus = 2.2; }
     else if (t.champion) { n = irnd(1, 2); bonus = 1.6; }
     else if (Math.random() < 0.22) n = 1;
     for (var i = 0; i < n; i++) dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl + irnd(-1, 1)), S.rollQuality(mf, bonus), { cls: G.hero.cls, src: t }));
-    if (Math.random() < (t.boss ? 1 : 0.35)) dropGold(L, t.x, t.y, Math.round(t.lvl * rnd(2, 7) * (1 + G.st.gf / 100) * (t.boss ? 10 : t.unique ? 3 : 1)));
+    if (Math.random() < (t.boss ? 1 : 0.35)) dropGold(L, t.x, t.y, Math.round(t.lvl * rnd(2, 7) * (1 + G.st.gf / 100) * (t.boss ? 10 : t.inferno === 2 ? 6 : t.unique ? 3 : 1)));
     if (Math.random() < 0.1) dropItem(L, t.x, t.y, { id: S.newId(), potion: Math.random() < 0.6 ? 'hp' : 'mp', aff: [], q: 'normal' });
   }
   function dropItem(L, x, y, it) {
@@ -738,6 +744,7 @@
       G.timers = G.timers.filter(function (tm) { tm.t -= dt; if (tm.t <= 0) { tm.fn(); return false; } return true; });
     }
     if (!L.town) populate(L);
+    if (S.Events) S.Events.update(L, dt);
     L.flowT = (L.flowT || 0) - dt;
     if (L.flowT <= 0) { L.flowT = 0.35; flowField(L); }
     updateHero(dt);

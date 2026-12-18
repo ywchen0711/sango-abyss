@@ -108,6 +108,11 @@
       g4.appendChild(card(actor(ex.sprite, ex.pal, { size: 96 }), '<b style="color:#7080ff">勇猛的 ' + ex.name + '</b><div class="t">生命、傷害提高，成群出現</div>'));
       g4.appendChild(card(actor(ex.sprite, ex.pal, { size: 96, scale: 1.2 }), '<b style="color:#d8a040">' + S.UNIQUE_PREFIX[0] + S.UNIQUE_SUFFIX[0] + ' ' + ex.name + '</b><div class="t">頭目・名字隨機組合</div>' +
         '<div>' + Object.keys(S.ELITE_AFFIXES).map(function (k) { return '<span class="tag">' + S.ELITE_AFFIXES[k].name + '</span>'; }).join('') + '</div>'));
+      var g5 = section('隨機事件', '在野外與地城裡走動時不定時發生：菁英伏擊，或是煉獄裂隙打開', 'wide');
+      g5.appendChild(card(actor(ex.sprite, S.infernoPal(ex.sprite, ex.pal), { size: 96 }), '<b style="color:#ff6a30">煉獄' + ex.name + '</b><div class="t">跟著煉獄魔物從裂隙爬出來</div>'));
+      g5.appendChild(card(actor(ex.sprite, S.infernoPal(ex.sprite, ex.pal), { size: 112, scale: 1.4, kind: 'melee', color: '#ff6a20' }), '<b style="color:#ff6a30">煉獄・' + S.UNIQUE_PREFIX[9] + S.UNIQUE_SUFFIX[9] + ex.name + '</b><div class="t">全身燃燒，靠近會被灼燒<br>半血時狂暴，再叫出兩隻煉獄怪<br>必掉稀有，常掉傳奇；打倒後裂隙才關閉</div>'));
+      var bs = S.THEMES[4] && S.MONSTERS[S.THEMES[4].mobs[1]];
+      if (bs) g5.appendChild(card(actor(bs.sprite, S.infernoPal(bs.sprite, bs.pal), { size: 112, scale: 1.4, kind: 'melee', color: '#ff6a20' }), '<b style="color:#ff6a30">煉獄・' + S.UNIQUE_PREFIX[3] + S.UNIQUE_SUFFIX[4] + bs.name + '</b><div class="t">每種怪物都可能變成煉獄魔物</div>'));
     }],
     gear: ['裝備', function () {
       var gd = section('武器', '每種有 4 階底材：青銅/木 → 鐵 → 鋼 → 金。寶石顏色代表品質', 'wide');

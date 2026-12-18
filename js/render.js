@@ -153,6 +153,8 @@
       }
     });
 
+    if (S.Events) S.Events.draw(g, L, sx, sy, T, px);
+
     // ---- 物件 ----
     L.objs.forEach(function (o) {
       if (!visible(o)) return;
@@ -211,6 +213,7 @@
       var GY = Y + T * 0.3 * sc;   // 地面 (腳的位置)
       g.fillStyle = 'rgba(0,0,0,0.38)';
       g.beginPath(); g.ellipse(X, GY, T * 0.3 * sc, T * 0.09 * sc, 0, 0, 6.283); g.fill();
+      if (e.kind === 'mon' && S.Events) S.Events.drawAura(g, e, X, GY, T, px, sc, G.time || 0);
       var walking = !e.dead && (Math.abs(e.x - (e.lx == null ? e.x : e.lx)) + Math.abs(e.y - (e.ly == null ? e.y : e.ly)) > 0.0005 || (e.walkT || 0) > 0);
       if (Math.abs(e.x - (e.lx == null ? e.x : e.lx)) + Math.abs(e.y - (e.ly == null ? e.y : e.ly)) > 0.0005) e.walkT = 0.12; else e.walkT = Math.max(0, (e.walkT || 0) - 0.016);
       e.lx = e.x; e.ly = e.y;
@@ -257,7 +260,7 @@
       if (e.buffs.some(function (b) { return b.id === 'curse'; })) { g.fillStyle = '#c060ff'; g.fillRect(X - px, Y - size * 1.0, px * 2, px * 3); }
       g.globalAlpha = 1;
       // 召喚物、菁英怪的血條
-      if (!e.dead && (e.kind === 'minion' || e.champion || e.unique || e.boss) && e.hp < e.maxHp) {
+      if (!e.dead && (e.kind === 'minion' || e.champion || e.unique || e.boss || e.inferno) && e.hp < e.maxHp) {
         var bw = T * 0.8 * Math.min(1.6, sc);
         g.fillStyle = '#000'; g.fillRect(X - bw / 2, Y - size * 0.95, bw, px * 2);
         g.fillStyle = e.side === 0 ? '#40d060' : '#e03030'; g.fillRect(X - bw / 2, Y - size * 0.95, bw * Math.max(0, e.hp / e.maxHp), px * 2);
@@ -314,11 +317,11 @@
       g.fillStyle = '#000'; g.fillRect(bx - 2, by - 2, bw2 + 4, 22 * Rd.dpr);
       g.fillStyle = '#801010'; g.fillRect(bx, by, bw2 * Math.max(0, hv2.hp / hv2.maxHp), 18 * Rd.dpr);
       g.font = 'bold ' + Math.round(13 * Rd.dpr) + 'px "Microsoft JhengHei", sans-serif'; g.textAlign = 'center';
-      g.fillStyle = hv2.boss || hv2.unique ? '#d8a040' : hv2.champion ? '#8090ff' : '#ffffff';
+      g.fillStyle = hv2.inferno ? '#ff6a30' : hv2.boss || hv2.unique ? '#d8a040' : hv2.champion ? '#8090ff' : '#ffffff';
       g.fillText(hv2.name + '（' + hv2.lvl + ' 級）', W / 2, by + 14 * Rd.dpr);
       if (hv2.affixes && (hv2.unique || hv2.boss)) {
         g.font = Math.round(11 * Rd.dpr) + 'px "Microsoft JhengHei", sans-serif'; g.fillStyle = '#c0c0ff';
-        g.fillText(hv2.affixes.map(function (a) { return S.ELITE_AFFIXES[a].name; }).join('、'), W / 2, by + 32 * Rd.dpr);
+        g.fillText((hv2.inferno ? ['煉獄之火'] : []).concat(hv2.affixes.map(function (a) { return S.ELITE_AFFIXES[a].name; })).join('、'), W / 2, by + 32 * Rd.dpr);
       }
     }
 
@@ -361,7 +364,7 @@
     L.ents.forEach(function (e) {
       if (e.dead || e.kind === 'trap' || !L.seen[Math.floor(e.y) * L.w + Math.floor(e.x)]) return;
       if (e.kind === 'mon' && S.dist(e, G.me) > 10) return;
-      g.fillStyle = e === G.me ? '#ffffff' : e.side === 0 ? '#40d060' : e.boss || e.unique ? '#d8a040' : '#e03030';
+      g.fillStyle = e === G.me ? '#ffffff' : e.side === 0 ? '#40d060' : e.inferno ? '#ff6a30' : e.boss || e.unique ? '#d8a040' : '#e03030';
       g.fillRect(X0 + e.x * s - s / 2, Y0 + e.y * s - s / 2, Math.max(2, s), Math.max(2, s));
     });
     g.globalAlpha = 1;
