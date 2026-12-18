@@ -35,7 +35,16 @@
 
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function seen(L, o) { return L.town || L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]; }
-  function go(x, y) { var me = G.me; me.path = S.findPath(G.L, me.x, me.y, x, y, 8000); return !!me.path; }
+  // 走過去要多久：遠的目標 (支線入口、出口) 不能用固定 6 秒就放棄
+  function walkLim(p) { A.pickLim = 4 + p.length / Math.max(2, G.st.speed || 4) * 1.6; }
+  function go(x, y) { var me = G.me; me.path = S.findPath(G.L, me.x, me.y, x, y, 8000); if (me.path) walkLim(me.path); return !!me.path; }
+  // 有路、而且不用繞一大圈 (峭壁、牆後面的東西繞太遠就不去，免得走過去又放棄、來回走)
+  function goNear(x, y, ratio) {
+    var me = G.me, p = S.findPath(G.L, me.x, me.y, x, y, 8000);
+    if (!p || p.length > Math.hypot(x - me.x, y - me.y) * (ratio || 2.5) + 10) return 0;
+    me.path = p; walkLim(p);
+    return p.length || 1;
+  }
 
   // ---- 自動配點 ----
   A.spendPoints = function () {
@@ -130,6 +139,15 @@
       }
     }
     return null;
+  }
+
+  // 選定一個探索目標就走到看見它為止，不要每 1.5 秒換一個方向 (會來回走)
+  function nextFrontier(L, me) {
+    var t = A.ft;
+    if (t && t.L === L && !L.seen[t.i]) return t;
+    t = frontier(L, me);
+    A.ft = t ? { L: L, i: Math.floor(t.y) * L.w + Math.floor(t.x), x: t.x, y: t.y } : null;
+    return A.ft;
   }
 
   function wantItem(g) {
@@ -240,7 +258,7 @@
     if (G.pending && G.pending.target && !G.pending.target.dead && dist(me, G.pending.target) < 12) return;
     if (G.pending && (G.pending.item || G.pending.obj)) {
       A.pickT = (A.pickT || 0) + dt;
-      if (A.pickT > 6) { var P = G.pending; if (P.item) P.item.skip = 1; if (P.obj) P.obj.autoSkip = 1; G.pending = null; me.path = null; A.pickT = 0; }
+      if (A.pickT > (A.pickLim || 6)) { var P = G.pending; if (P.item) P.item.skip = 1; if (P.obj) P.obj.autoSkip = 1; G.pending = null; me.path = null; A.pickT = 0; }
       else { stuckCheck(dt, me); return; }
     }
     A.pickT = 0;
@@ -249,24 +267,24 @@
     // 撿寶
     var best = null, bd = 14;
     L.items.forEach(function (g) { if (seen(L, g) && wantItem(g)) { var dd = dist(me, g); if (dd < bd) { bd = dd; best = g; } } });
-    if (best) { A.state = '撿東西'; G.pending = { item: best }; if (!go(best.x, best.y)) { best.skip = 1; L.items = L.items.filter(function (x) { return x !== best; }).concat([best]); } return; }
+    if (best) { A.state = '撿東西'; G.pending = { item: best }; if (!goNear(best.x, best.y, 3)) { G.pending = null; best.skip = 1; L.items = L.items.filter(function (x) { return x !== best; }).concat([best]); } return; }
     // 寶箱、神殿
     var obj = null; bd = 16;
     L.objs.forEach(function (o) { if (((o.kind === 'chest' && !o.open) || (o.kind === 'shrine' && !o.used)) && !o.autoSkip && seen(L, o)) { var dd = dist(me, o); if (dd < bd) { bd = dd; obj = o; } } });
-    if (obj) { A.state = obj.kind === 'chest' ? '開寶箱' : '拜神殿'; G.pending = { obj: obj }; if (!go(obj.x, obj.y + 0.6) && !go(obj.x, obj.y)) { obj.autoSkip = 1; G.pending = null; } return; }
+    if (obj) { A.state = obj.kind === 'chest' ? '開寶箱' : '拜神殿'; G.pending = { obj: obj }; if (!goNear(obj.x, obj.y + 0.6) && !goNear(obj.x, obj.y)) { obj.autoSkip = 1; G.pending = null; } return; }
     // 醒著的怪 (附近但看不到)
     var awake = null; bd = 14;
-    L.ents.forEach(function (e) { if (e.kind === 'mon' && !e.dead && (e.awake || e.boss) && seen(L, e)) { var dd = dist(me, e); if (dd < bd) { bd = dd; awake = e; } } });
+    L.ents.forEach(function (e) { if (e.kind === 'mon' && !e.dead && (e.awake || e.boss) && !(e.autoNoReach > A.clock) && seen(L, e)) { var dd = dist(me, e); if (dd < bd) { bd = dd; awake = e; } } });
 
     A.pathT = (A.pathT || 0) - dt;
     if (me.path && me.path.length && A.pathT > 0) { stuckCheck(dt, me); return; }
     A.pathT = 1.5;
-    if (awake && go(awake.x, awake.y)) { A.state = '追擊'; return; }
+    if (awake) { if (goNear(awake.x, awake.y)) { A.state = '追擊'; return; } awake.autoNoReach = A.clock + 10; }
 
     // 支線區域：清到區域之主倒下 (或探索完)，就走回野外
     if (L.side) {
       var bossUp = L.ents.some(function (e) { return e.sideBoss && !e.dead; }) || L.spawns.some(function (s) { return s.sideBoss; });
-      var ft = !L.sideClear && A.floorT < 240 ? frontier(L, me) : null;
+      var ft = !L.sideClear && A.floorT < 240 ? nextFrontier(L, me) : null;
       if (ft) { A.state = '探索支線'; if (!go(ft.x, ft.y)) L.seen[Math.floor(ft.y) * L.w + Math.floor(ft.x)] = 1; return; }
       if (bossUp && L.sideBossAt && A.floorT < 300) { A.state = '討伐區域之主'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 0.5); return; }
       var up = L.objs.filter(function (o) { return o.kind === 'up'; })[0];
@@ -275,7 +293,7 @@
       return;
     }
     if (L.relief) {                                    // 天下行：探索完就往東走到下一區
-      var rft = A.floorT < 300 ? frontier(L, me) : null;
+      var rft = A.floorT < 300 ? nextFrontier(L, me) : null;
       if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
       var road = L.objs.filter(function (o) { return o.kind === 'road' && o.to === L.region + 1; })[0];
       if (c.mode === 'push' && road) {
@@ -288,7 +306,7 @@
     var exit = L.objs.filter(function (o) { return o.kind === 'exit'; })[0];
     var AR = S.AREAS[L.floor], gate = L.outdoor && AR.k < 3 ? L.gates[L.floor] : null;
     var bossAlive = L.bossFloor && L.ents.some(function (e) { return e.boss && !e.dead; });
-    var target = c.clear || !(exit || gate) ? frontier(L, me) : null;
+    var target = c.clear || !(exit || gate) ? nextFrontier(L, me) : null;
     if (target && A.floorT < 300) { A.state = '探索'; if (!go(target.x, target.y)) L.seen[Math.floor(target.y) * L.w + Math.floor(target.x)] = 1; return; }
     if ((bossAlive || (L.bossFloor && !exit)) && L.bossAt) { A.state = '前往首領'; go(L.bossAt.x + 0.5, L.bossAt.y + 0.5); return; }
     // 這層清完了：先去這一區還沒探索的支線
