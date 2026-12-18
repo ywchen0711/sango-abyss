@@ -105,12 +105,13 @@
       if (!o.used) label(g, sh.name, X, Y - T * 1.1, sh.color);
     } else if (o.kind === 'npc') {
       if (o.chest) {
-        g.drawImage(S.objIcon('stash', { d: o.shared ? '#5078d8' : '#c09030' }), X - T * 0.65, Y - T * 0.75, T * 1.3, T * 1.3);
+        var cs = Math.round(T * 0.8);                  // 營地的倉庫、共用寶箱：小一點，底部貼地
+        g.drawImage(S.objIcon('stash', { d: o.shared ? '#5078d8' : '#c09030' }), Math.round(X - cs / 2), Math.round(Y + T * 0.35 - cs * 13 / 16), cs, cs);
       } else {
         var img = spriteImg(o.sprite, o.pal, 0, false);
         g.drawImage(img, X - T / 2, Y - T * 0.85, T, T);
       }
-      label(g, o.name, X, Y - T, o.shared ? '#a0c0ff' : '#f0e0a0');
+      label(g, o.name, X, Y - (o.chest ? T * 0.55 : T), o.shared ? '#a0c0ff' : '#f0e0a0');
     }
   }
   S.drawObj = drawObj;
