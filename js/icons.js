@@ -366,7 +366,7 @@
     { m: '#8a5a30', M: '#b07a48', d: '#5a3818' },
     METAL[1], METAL[3]
   ];
-  var GEM = { normal: '#5a5a60', magic: '#6080ff', rare: '#f0d030', unique: '#f08a28', set: '#4cb84c' };
+  var GEM = { normal: '#5a5a60', magic: '#6080ff', rare: '#f0d030', unique: '#f08a28', set: '#4cb84c', runeword: '#c8a870' };
   var base = { x: '#0a0604', o: '#14100c', w: '#7a5030', W: '#a07040', c: '#8a2020', C: '#c04040', l: '#6a4424', L: '#8a6034', s: '#e0d8c0', k: '#d8d0b8', y: '#e8b830', Y: '#fff0a0' };
 
   var cache = {};
@@ -388,8 +388,34 @@
     return Math.max(0, t);
   };
   // 回傳 16×16 canvas
+  // 符石：灰褐色的小石板，上面刻著每顆不同的橘色紋路
+  function runeIcon(i) {
+    var ck = 'rune' + i; if (cache[ck]) return cache[ck];
+    var c = document.createElement('canvas'); c.width = c.height = 16; var g = c.getContext('2d');
+    var px = function (x, y, col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    for (var y = 2; y < 14; y++) for (var x = 3; x < 13; x++) {
+      var edge = (y === 2 || y === 13) && (x === 3 || x === 12);
+      if (edge) continue;
+      px(x, y, (x === 3 || y === 2) ? '#8a8070' : (x === 12 || y === 13) ? '#3a3428' : '#5e5646');
+    }
+    var s = (i + 1) * 2654435761 >>> 0, bit = function () { s = (s * 1103515245 + 12345) >>> 0; return (s >>> 16) & 1; };
+    for (y = 0; y < 7; y++) for (x = 0; x < 3; x++) if (bit()) { px(5 + x, 4 + y, '#e08a30'); px(10 - x, 4 + y, '#e08a30'); }
+    return (cache[ck] = c);
+  }
+  function withSockets(base, it) {
+    var ck = (base._ck || '') + '|s' + it.sockets + ':' + (it.runes || []).length + (it.q === 'runeword' ? 'rw' : '');
+    if (cache[ck]) return cache[ck];
+    var c = document.createElement('canvas'); c.width = c.height = 16; var g = c.getContext('2d'); g.drawImage(base, 0, 0);
+    for (var k = 0; k < it.sockets; k++) {
+      var x = 1 + k * 3, y = 13;
+      g.fillStyle = '#101010'; g.fillRect(x, y, 2, 2);
+      if (k < (it.runes || []).length) { g.fillStyle = it.q === 'runeword' ? '#c8a870' : '#d08030'; g.fillRect(x, y, 2, 2); }
+    }
+    return (cache[ck] = c);
+  }
   S.itemIconCanvas = function (it) {
     var key, pal = {};
+    if (it.rune != null) return runeIcon(it.rune);
     if (it.gold) key = 'gold';
     else if (it.elixir) { key = 'potion'; pal = it.elixir === 'skill' ? { r: '#7a30b0', R: '#b070e0', d: '#401860' } : { r: '#c07818', R: '#e8b050', d: '#704008' }; pal.C = '#d8c8a0'; }
     else if (it.potion) { key = 'potion'; pal = it.potion === 'hp' ? { r: '#d02828', R: '#ff8080', d: '#801010' } : { r: '#2840d0', R: '#8090ff', d: '#101880' }; pal.C = '#e8e0d8'; }
@@ -404,7 +430,8 @@
       if ((it.slot === 'amulet' || it.slot === 'ring1') && it.q === 'normal') pal.g = '#40a070';
     }
     var ck = key + JSON.stringify(pal);
-    return cache[ck] || (cache[ck] = draw(key, pal));
+    var base = cache[ck] || (cache[ck] = draw(key, pal)); base._ck = ck;
+    return it.sockets ? withSockets(base, it) : base;
   };
   S.itemIconURL = function (it) {
     var c = S.itemIconCanvas(it);

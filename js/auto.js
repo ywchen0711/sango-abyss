@@ -17,7 +17,7 @@
     equip: true,       // 自動換上更好的裝備
     clear: true        // 清完整層才離開 (false：看到出口就走)
   };
-  var QRANK = { normal: 0, magic: 1, rare: 2, set: 3, unique: 3 };
+  var QRANK = { normal: 0, magic: 1, rare: 2, set: 3, unique: 3, runeword: 3 };
   A.cfg = function () {
     var h = G.hero; h.auto = h.auto || {};
     for (var k in DEF) if (h.auto[k] == null) h.auto[k] = DEF[k];
@@ -95,7 +95,7 @@
   A.townService = function () {
     var h = G.hero, c = A.cfg(), gain = 0, n = 0;
     h.inv = h.inv.filter(function (it) {
-      if (!it.potion && !it.elixir && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set') { gain += S.itemValue(it); n++; return false; }
+      if (!it.potion && !it.elixir && it.rune == null && !(it.sockets >= 3) && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set' && it.q !== 'runeword') { gain += S.itemValue(it); n++; return false; }
       return true;
     });
     h.gold += gain;
@@ -132,7 +132,7 @@
     if (g.skip) return false;
     if (g.gold) return true;
     if (g.it.potion) return G.hero.pots[g.it.potion] < 30;
-    if (g.it.elixir) return G.hero.inv.length < G.api.INV_MAX;
+    if (g.it.elixir || g.it.rune != null || (g.it.sockets || 0) >= 3) return G.hero.inv.length < G.api.INV_MAX;
     return QRANK[g.it.q] >= QRANK[A.cfg().pick] && G.hero.inv.length < G.api.INV_MAX;
   }
 

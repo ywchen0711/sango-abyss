@@ -1,7 +1,7 @@
 // 無頭測試：資料完整、地圖可走、每個職業用機器人打幾層。node tools/sim.js [floors] [seconds-per-floor]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 global.window = {};
-for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'wild.js', 'catalog.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
+for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'wild.js', 'catalog.js', 'runes.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
 const S = window.Sango, G = S.G;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 ok(S.CLASS_KEYS.length === 10, '10 classes');

@@ -433,6 +433,8 @@
     else if (Math.random() < 0.22) n = 1;
     for (var i = 0; i < n; i++) dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl + irnd(-1, 1)), S.rollQuality(mf, bonus), { cls: G.hero.cls, src: t }));
     if (Math.random() < (t.boss ? 1 : 0.35)) dropGold(L, t.x, t.y, Math.round(t.lvl * rnd(2, 7) * (1 + G.st.gf / 100) * (t.boss ? 10 : t.inferno === 2 ? 6 : t.unique ? 3 : 1)));
+    var rp = t.boss ? 0.6 : t.inferno === 2 || t.sideBoss ? 0.4 : t.unique ? 0.12 : t.champion ? 0.05 : t.inferno ? 0.04 : 0.015;   // 符石
+    if (S.makeRune && Math.random() < rp) { dropItem(L, t.x, t.y, S.makeRune(S.rollRune(t.lvl))); if (t.boss && Math.random() < 0.5) dropItem(L, t.x, t.y, S.makeRune(S.rollRune(t.lvl + 6))); }
     var ep = t.boss ? 0.1 : t.inferno === 2 ? 0.08 : t.sideBoss ? 0.05 : t.unique ? 0.006 : t.champion ? 0.003 : 0.0008;   // 稀有藥水
     if (Math.random() < ep) { dropItem(L, t.x, t.y, S.makeElixir(Math.random() < 0.5 ? 'skill' : 'stat')); sound('loot_set', G.me); }
     if (Math.random() < 0.1) dropItem(L, t.x, t.y, { id: S.newId(), potion: Math.random() < 0.6 ? 'hp' : 'mp', aff: [], q: 'normal' });

@@ -254,6 +254,7 @@
       var n = o.rare ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
       for (var i = 0; i < n; i++) S.dropItem(L, o.x, o.y + 0.6, S.makeItem(L.mlvl, S.rollQuality(G.st.mf, o.rare ? 2.5 : 1.2), { cls: h.cls }));
       S.dropGold(L, o.x, o.y + 0.6, Math.round(L.mlvl * (5 + Math.random() * 10) * (1 + G.st.gf / 100)));
+      if (S.makeRune && Math.random() < (o.rare ? 0.35 : 0.08)) S.dropItem(L, o.x, o.y + 0.6, S.makeRune(S.rollRune(L.mlvl)));
       if (Math.random() < 0.4) S.dropItem(L, o.x, o.y + 0.6, { id: S.newId(), potion: Math.random() < 0.6 ? 'hp' : 'mp', aff: [], q: 'normal' });
       return;
     }
@@ -292,6 +293,9 @@
     var h = G.hero, lv = Math.max(1, h.wp[h.diff] + S.DIFFS[h.diff].mlvl);
     G.stock = [];
     for (var i = 0; i < 12; i++) G.stock.push(S.makeItem(lv, Math.random() < 0.7 ? 'magic' : 'normal', { cls: h.cls, slot: i < 3 ? 'weapon' : undefined }));
+    if (S.maxSockets) ['weapon', 'armor', 'helm', 'offhand'].forEach(function (slot) {   // 有孔的白色底材
+      var b = S.makeItem(lv, 'normal', { cls: h.cls, slot: slot, plain: 1 }); b.sockets = 2 + Math.floor(Math.random() * (S.maxSockets(b) - 1)); b.runes = []; G.stock.push(b);
+    });
     G.stockLvl = h.lvl;
   }
   function potPrice() { return 20 + G.hero.lvl * 4; }
@@ -470,7 +474,7 @@
 
   function itemCell(it, attrs) {
     var name = S.itemName(it);
-    return '<div class="cell q-' + (it.potion ? 'pot' : it.q) + (G.hero.lvl < (it.req || 0) ? ' low' : '') + '" ' + attrs + ' style="border-color:' + S.itemColor(it) + '">' +
+    return '<div class="cell q-' + (it.potion ? 'pot' : it.q) + (G.hero.lvl < (it.req || 0) ? ' low' : '') + (G.runeSel && it.id === G.runeSel ? ' runesel' : '') + '" ' + attrs + ' style="border-color:' + S.itemColor(it) + '">' +
            '<img class="icon" src="' + S.itemIconURL(it) + '"><span>' + esc(name) + '</span></div>';
   }
   // 紙娃娃預覽 (跟著裝備換)
@@ -608,11 +612,11 @@
   }
   function stashPanel(h) {
     var F = G.stashFilter || 'all', idx = [];
-    h.stash.forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'set' ? it.q === 'set' : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare' && it.q !== 'set')) idx.push(i); });
+    h.stash.forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'set' ? it.q === 'set' : F === 'rune' ? it.rune != null || it.sockets : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare' && it.q !== 'set')) idx.push(i); });
     var pages = Math.max(1, Math.ceil(Math.max(idx.length, F === 'all' ? STASH_MAX : 1) / STASH_PAGE));
     G.stashPage = Math.min(G.stashPage || 0, pages - 1);
     var html = '<h2>倉庫　<small>' + h.stash.length + ' / ' + STASH_MAX + '</small></h2><p class="hint">點倉庫的物品＝拿回背包；點下面背包的物品＝存入。</p>';
-    html += '<div class="stashbar">' + [['all', '全部'], ['unique', '暗金'], ['set', '套裝'], ['rare', '稀有'], ['other', '其他']].map(function (f) { return '<button data-sfilter="' + f[0] + '"' + (F === f[0] ? ' class="on"' : '') + '>' + f[1] + '</button>'; }).join('') +
+    html += '<div class="stashbar">' + [['all', '全部'], ['unique', '暗金'], ['set', '套裝'], ['rune', '符文'], ['rare', '稀有'], ['other', '其他']].map(function (f) { return '<button data-sfilter="' + f[0] + '"' + (F === f[0] ? ' class="on"' : '') + '>' + f[1] + '</button>'; }).join('') +
             '<span class="sp"></span><button data-ssort>整理</button></div><div class="stashpages">';
     for (var p = 0; p < pages; p++) html += '<button data-spage="' + p + '"' + (p === G.stashPage ? ' class="on"' : '') + '>' + (p + 1) + '</button>';
     html += '</div><div class="bag">';
@@ -628,6 +632,11 @@
     h.inv.forEach(function (it, i) { if (!it.potion && (it.q === 'magic' || it.q === 'rare')) list.push(itemCell(it, 'data-reforge="inv:' + i + '"')); });
     S.SLOT_KEYS.forEach(function (s) { var it = h.equip[s]; if (it && (it.q === 'magic' || it.q === 'rare')) list.push(itemCell(it, 'data-reforge="eq:' + s + '"')); });
     html += list.join('') || '<p>沒有可以重鑄的物品</p>';
+    html += '</div><p class="hint">拆除符石：把裝備上的符石全部敲掉（符石會碎掉，符文之語會變回白裝），費用 ' + unsocketCost() + ' 金。</p><div class="bag">';
+    var ul = [];
+    h.inv.forEach(function (it, i) { if (it.runes && it.runes.length) ul.push(itemCell(it, 'data-unsock="inv:' + i + '"')); });
+    S.SLOT_KEYS.forEach(function (s) { var it = h.equip[s]; if (it && it.runes && it.runes.length) ul.push(itemCell(it, 'data-unsock="eq:' + s + '"')); });
+    html += ul.join('') || '<p>沒有鑲了符石的裝備</p>';
     return html + '</div>';
   }
   function gamblePrice() { var h = G.hero; return Math.round((60 + h.lvl * h.lvl * 3) * (1 + h.diff)); }
@@ -687,13 +696,14 @@
     ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟噩夢、地獄難度。</p>' +
     '<p>暗金裝備依照掉落它的怪物產生，會有觸發特效、特殊規則、條件屬性，也可能有負面代價；按上方「AI 暗金」可以改由瀏覽器裡的 AI（WebLLM）設計。倉庫可以放 400 件。</p>' +
+    '<p>符石與符文之語：白色裝備有時帶孔（名字後面寫幾孔）。在背包點一顆符石，再點有孔的裝備就會鑲進去；照正確順序把剛好孔數鑲滿，就會變成符文之語（共 100 種，配方可以在美術圖鑑的「符文」分頁查）。鐵匠可以花錢敲掉符石。</p>' +
     '<p>野外每一幕的第 1、2 區各藏著一個<b>支線洞口</b>（紫色標記）：巢穴滿滿都是同一種怪、寶庫寶箱特別多、聖所神龕特別多。走到最深處打倒「區域之主」，必掉一件暗金裝備。</p>' +
     '<p>藍色名字是勇猛怪，金色名字是頭目，掉寶比較多。地上的神龕會給增益。每一層都有傳送點，下次可以直接傳送過來。</p>';
   }
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-aion],[data-aimodel],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-gamble],[data-wp]');
+    var t = ev.target.closest('[data-aion],[data-aimodel],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
@@ -702,14 +712,15 @@
     if (d.sfilter) { G.stashFilter = d.sfilter; G.stashPage = 0; renderPanel(); return; }
     if (d.spage != null) { G.stashPage = +d.spage; renderPanel(); return; }
     if (d.ssort != null) {
-      var QR = { unique: 0, set: 1, rare: 2, magic: 3, normal: 4 };
-      h.stash.sort(function (a, b) { return (a.potion ? 9 : QR[a.q]) - (b.potion ? 9 : QR[b.q]) || S.SLOT_KEYS.indexOf(a.slot) - S.SLOT_KEYS.indexOf(b.slot) || (b.ilvl || 0) - (a.ilvl || 0); });
+      var QR = { unique: 0, runeword: 0.5, set: 1, rare: 2, magic: 3, normal: 4 };
+      h.stash.sort(function (a, b) { return (a.rune != null ? 5 + (29 - a.rune) / 100 : 0) - (b.rune != null ? 5 + (29 - b.rune) / 100 : 0) || (a.potion ? 9 : QR[a.q]) - (b.potion ? 9 : QR[b.q]) - (b.potion ? 9 : QR[b.q]) || S.SLOT_KEYS.indexOf(a.slot) - S.SLOT_KEYS.indexOf(b.slot) || (b.ilvl || 0) - (a.ilvl || 0); });
       renderPanel(); G.save(); return;
     }
     if (d.autogo != null) { S.Auto.toggle(); if (S.Auto.on) close(); else renderPanel(); return; }
     if (d.tree != null) { G.tree = +d.tree; renderPanel(); return; }
     if (d.attr != null) { var n = ev.shiftKey ? Math.min(5, h.statPts) : 1; h.attr[+d.attr] += n; h.statPts -= n; G.refresh(); }
     else if (d.inv != null) equip(+d.inv);
+    else if (d.uneq && G.runeSel && trySocket(h.equip[d.uneq])) { G.refresh(); }
     else if (d.uneq) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.inv.push(h.equip[d.uneq]); h.equip[d.uneq] = null; S.sound('equip'); G.refresh(); } }
     else if (d.skill) learn(d.skill);
     else if (d.buy != null) { var it = G.stock[+d.buy], price = S.itemValue(it) * 3; if (h.gold < price) G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); else if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.gold -= price; h.inv.push(it); G.stock.splice(+d.buy, 1); S.sound('coin'); } }
@@ -718,6 +729,7 @@
     else if (d.stash != null) { if (h.stash.length >= STASH_MAX) G.msg('倉庫已滿', '#ff8080'); else h.stash.push(h.inv.splice(+d.stash, 1)[0]); }
     else if (d.unstash != null) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else h.inv.push(h.stash.splice(+d.unstash, 1)[0]); }
     else if (d.reforge) reforge(d.reforge);
+    else if (d.unsock) unsock(d.unsock);
     else if (d.gamble) gamble(d.gamble);
     else if (d.wp) { close(); if (d.wp === 'town') enter(G.town, G.town.start.x, G.town.start.y); else goFloor(+d.wp, +d.diff); return; }
     hideTip();
@@ -734,7 +746,7 @@
     hideTip(); renderPanel(); G.save();
   });
   $('panel').addEventListener('mouseover', function (ev) {
-    var t = ev.target.closest('[data-inv],[data-uneq],[data-skill],[data-buy],[data-stash],[data-unstash],[data-reforge]');
+    var t = ev.target.closest('[data-inv],[data-uneq],[data-skill],[data-buy],[data-stash],[data-unstash],[data-reforge],[data-unsock]');
     if (!t) { hideTip(); G.hoverSkill = null; return; }
     var h = G.hero, d = t.dataset, it = null;
     if (d.skill) { G.hoverSkill = d.skill; showTip(skillTip(d.skill), ev); return; }
@@ -744,6 +756,7 @@
     else if (d.buy != null) it = G.stock[+d.buy];
     else if (d.stash != null) it = h.inv[+d.stash];
     else if (d.unstash != null) it = h.stash[+d.unstash];
+    else if (d.unsock) it = d.unsock.indexOf('inv:') === 0 ? h.inv[+d.unsock.slice(4)] : h.equip[d.unsock.slice(3)];
     else if (d.reforge) it = d.reforge.indexOf('inv:') === 0 ? h.inv[+d.reforge.slice(4)] : h.equip[d.reforge.slice(3)];
     if (!it) return;
     var tip = S.itemTooltip(it, h);
@@ -773,10 +786,27 @@
     S.sound('loot_set'); G.refresh(); G.save(); renderPanel();
   }
   G.drinkElixir = drinkElixir;
+  // 把選好的符石鑲進 it
+  function trySocket(it) {
+    var h = G.hero, ri = -1;
+    h.inv.forEach(function (x, k) { if (x.id === G.runeSel) ri = k; });
+    if (ri < 0) { G.runeSel = null; return false; }
+    if (!it || !it.sockets) { G.msg('這件裝備沒有孔', '#ff8080'); return true; }
+    if (it.q !== 'normal' || (it.runes || []).length >= it.sockets) { G.msg('孔已經滿了', '#ff8080'); return true; }
+    var rune = h.inv[ri];
+    if (h.lvl < S.RUNES[rune.rune].lvl) { G.msg('等級不足，要 ' + S.RUNES[rune.rune].lvl + ' 級才能用這顆符石', '#ff8080'); return true; }
+    S.socketRune(it, rune); h.inv.splice(ri, 1); G.runeSel = null;
+    if (it.q === 'runeword') { G.msg('符文之語「' + S.itemName(it) + '」誕生了！', S.QUALITY.runeword.color); S.sound('loot_unique'); }
+    else { G.msg('鑲入「' + S.RUNES[rune.rune].name + '」（' + it.runes.length + ' / ' + it.sockets + '）', '#e09040'); S.sound('equip'); }
+    G.refresh();
+    return true;
+  }
   function equip(i) {
     var h = G.hero, it = h.inv[i];
     if (it.potion) { h.inv.splice(i, 1); h.pots[it.potion]++; return; }
     if (it.elixir) { drinkElixir(i); return; }
+    if (it.rune != null) { G.runeSel = G.runeSel === it.id ? null : it.id; if (G.runeSel) G.msg('選好了「' + S.RUNES[it.rune].name + '」符石，再點一件有空孔的白色裝備（背包或身上）就會鑲進去', '#e09040'); return; }
+    if (G.runeSel && trySocket(it)) return;
     if (h.lvl < it.req) { G.msg('等級不足（需要 ' + it.req + ' 級）', '#ff8080'); return; }
     if (it.pending) { G.msg('這件暗金裝備還在鑑定中', '#d8a040'); return; }
     var slot = it.slot;
@@ -813,6 +843,13 @@
     if (old >= 0) h.bar[old] = h.bar[slot];
     h.bar[slot] = id;
     renderPanel(); G.save();
+  }
+  function unsocketCost() { return Math.round(200 + G.hero.lvl * G.hero.lvl * 4); }
+  function unsock(ref) {
+    var h = G.hero, it = ref.indexOf('inv:') === 0 ? h.inv[+ref.slice(4)] : h.equip[ref.slice(3)], c = unsocketCost();
+    if (!it) return;
+    if (h.gold < c) { G.msg('金幣不夠（要 ' + c + '）', '#ff8080'); return; }
+    h.gold -= c; S.unsocket(it); S.sound('coin'); G.msg('敲掉了符石：' + S.itemName(it), '#a8a8a8'); G.refresh();
   }
   function reforgeCost(it) { return Math.round(S.itemValue(it) * 1.5); }
   function reforge(ref) {

@@ -136,6 +136,7 @@
       if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.3), Math.round(it.dmg[1] * 1.3)];
       if (it.def) it.def = Math.round(it.def * 1.3);
     }
+    if (it.q === 'normal' && !opts.plain && S.maybeSockets) S.maybeSockets(it);
     if (it.q === 'rare') it.rname = pick(['血', '魂', '影', '龍', '虎', '鳳', '鬼', '雷', '霜', '炎']) + pick(['之牙', '之刃', '之握', '之心', '之眼', '之魄', '之怒', '之誓']);
     it.req = Math.max(1, Math.floor(ilvl * (it.q === 'normal' ? 0.6 : 0.85)));
     return it;
@@ -161,6 +162,9 @@
   S.makeElixir = function (kind) { return { id: S.newId(), elixir: kind, q: 'normal', aff: [] }; };
   S.itemName = function (it) {
     if (it.elixir) return S.ELIXIRS[it.elixir].name;
+    if (it.rune != null) return '「' + S.RUNES[it.rune].name + '」符石';
+    if (it.q === 'runeword') return S.RUNEWORDS[it.rw].name;
+    if (it.sockets && it.q === 'normal') return it.base + '（' + it.sockets + ' 孔）';
     if (it.potion) return it.potion === 'hp' ? '生命藥水' : '法力藥水';
     if (it.q === 'unique') return it.uname;
     if (it.q === 'set') return it.sname;
@@ -168,7 +172,7 @@
     var pre = it.aff.filter(function (a) { return a.g === 'pre'; })[0], suf = it.aff.filter(function (a) { return a.g === 'suf'; })[0];
     return (pre ? pre.n : '') + it.base + (suf ? suf.n : '');
   };
-  S.itemColor = function (it) { return it.elixir ? S.ELIXIRS[it.elixir].color : it.potion ? (it.potion === 'hp' ? '#ff6060' : '#6080ff') : S.QUALITY[it.q].color; };
+  S.itemColor = function (it) { return it.rune != null ? '#e09040' : it.sockets && it.q === 'normal' ? '#a8a8a8' : it.elixir ? S.ELIXIRS[it.elixir].color : it.potion ? (it.potion === 'hp' ? '#ff6060' : '#6080ff') : S.QUALITY[it.q].color; };
 
   S.statLine = function (k, v, a) {
     if (k === 'skillsClass') return '+' + v + ' ' + S.CLASSES[a.cls].name + '技能等級';
@@ -180,21 +184,24 @@
   S.itemValue = function (it) {
     if (it.potion) return 10;
     if (it.elixir) return 2000;
-    var m = { normal: 1, magic: 3, rare: 7, set: 12, unique: 15 }[it.q];
+    if (it.rune != null) return Math.round(40 * Math.pow(it.rune + 1, 1.7));
+    var m = { normal: it.sockets ? 2 : 1, magic: 3, rare: 7, set: 12, unique: 15, runeword: 16 }[it.q];
     return Math.round((10 + it.ilvl * it.ilvl * 0.6 + it.ilvl * 5) * m * (1 + it.aff.length * 0.15));
   };
 
   S.itemTooltip = function (it, hero) {
     var h = '<div class="tt-name" style="color:' + S.itemColor(it) + '">' + S.itemName(it) + '</div>';
+    if (it.rune != null) return h + S.runeTooltip(it) + '<div class="' + (hero && hero.lvl < it.req ? 'tt-bad' : 'tt-sub') + '">需求等級 ' + it.req + '</div>';
     if (it.elixir) return h + '<div class="tt-sub">稀有藥水</div><div>' + S.ELIXIRS[it.elixir].desc + '</div><div class="tt-sub">在背包裡點兩下使用</div>';
     if (it.potion) return h + '<div>' + (it.potion === 'hp' ? '回復 40% 生命 (Q)' : '回復 40% 法力 (E)') + '</div>';
-    if (it.q === 'unique' || it.q === 'rare' || it.q === 'set') h += '<div style="color:' + S.itemColor(it) + '">' + it.base + '</div>';
+    if (it.q === 'unique' || it.q === 'rare' || it.q === 'set' || it.q === 'runeword') h += '<div style="color:' + S.itemColor(it) + '">' + it.base + '</div>';
     h += '<div class="tt-sub">' + S.SLOTS[it.slot] + '　' + S.QUALITY[it.q].name + '　物品等級 ' + it.ilvl + '</div>';
     if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + '</div>';
     if (it.def) h += '<div>防禦：' + it.def + '</div>';
     if (it.block) h += '<div>格擋：' + it.block + '%</div>';
     it.aff.forEach(function (a) { h += '<div class="tt-aff' + (a.v < 0 ? ' tt-neg' : '') + '">' + S.statLine(a.k, a.v, a) + '</div>'; });
     if (it.gen && S.Legend) h += S.Legend.tooltip(it);
+    if (it.sockets && S.socketTooltip) h += S.socketTooltip(it);
     if (it.q === 'set' && S.setTooltip) h += S.setTooltip(it, hero);
     var low = hero && hero.lvl < it.req;
     h += '<div class="' + (low ? 'tt-bad' : 'tt-sub') + '">需求等級 ' + it.req + '</div>';

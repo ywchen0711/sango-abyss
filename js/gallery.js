@@ -153,6 +153,21 @@
         D.pieces.forEach(function (p, i) { var it = S.makeSetItem(30, { set: id, piece: i }); gs.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
       });
     }],
+    runes: ['符文', function () {
+      if (!S.RUNES) return;
+      function icon(it) { var c = cv(48, 48), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.itemIconCanvas(it), 0, 0, 48, 48); return c; }
+      var gr = section('符石 (30 種)', '鑲在武器、防具各有不同效果。越後面越稀有，怪物等級太低不會掉', 'wide');
+      S.RUNES.forEach(function (r) { var it = S.makeRune(r.i); gr.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
+      var gb = section('有孔的白色底材', '白色裝備約 30% 帶孔 (武器、鎧甲最多 5 孔，盾 4 孔，頭盔 3 孔)；營地商人也會賣', 'wide');
+      ['weapon', 'armor', 'helm', 'offhand'].forEach(function (slot, i) { var it = S.makeItem(30, 'normal', { slot: slot, plain: 1, kind: slot === 'weapon' ? 'sword' : undefined }); it.sockets = 2 + i % 3; it.runes = []; gb.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
+      var byType = {};
+      S.RUNEWORDS.forEach(function (W) { (byType[W.type] = byType[W.type] || []).push(W); });
+      Object.keys(S.RW_TYPES).forEach(function (t) {
+        if (!byType[t]) return;
+        var g = section('符文之語：' + S.RW_TYPES[t] + '（' + byType[t].length + '）', '照順序把符石鑲滿剛好孔數的白色' + S.RW_TYPES[t], 'wide');
+        byType[t].sort(function (a, b) { return a.lvl - b.lvl; }).forEach(function (W) { var d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<div class="tt">' + S.rwTooltip(W) + '</div>'; g.appendChild(d); });
+      });
+    }],
     affixes: ['詞綴', function () {
       var m = $('main');
       [['前綴', S.PREFIXES], ['後綴', S.SUFFIXES]].forEach(function (p) {

@@ -181,6 +181,7 @@
     var n = irnd(D.items[0], D.items[1]);
     for (var i = 0; i < n; i++) S.dropItem(L, at.x, at.y, S.makeItem(ilvl, S.rollQuality(G.st.mf, D.bonus), { cls: G.hero.cls }));
     S.dropItem(L, at.x, at.y, S.makeItem(ilvl, H.kind === 'mob' ? 'rare' : Math.random() < 0.15 ? 'set' : 'rare', { cls: G.hero.cls }));
+    if (S.makeRune) for (i = 0; i < D.bonus - 1; i++) S.dropItem(L, at.x, at.y, S.makeRune(S.rollRune(ilvl + 2)));
     for (i = 0; i < 3; i++) S.dropGold(L, at.x, at.y, Math.round(ilvl * rnd(10, 25) * D.bonus));
     S.gainXp(S.monXp(L.mlvl) * H.total * D.xp);
     burst(at, '#e0b040', 3);
