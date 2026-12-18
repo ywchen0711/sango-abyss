@@ -284,7 +284,8 @@
       });
       // 城門兩側的烽火台
       mark('萬里長城・雁門關', gx, wy(gx) - 4);
-      road = [[2, gyW], [gx - 10, wy(gx) + 12], [gx, wy(gx) + 6], [gx, wy(gx) - 6], [gx + 12, wy(gx) - 12], [W - 3, gyE]];
+      // 東出口放在城牆北側 (固定高度的話有時候會剛好落在城牆上，走不出去)
+      road = [[2, gyW], [gx - 10, wy(gx) + 12], [gx, wy(gx) + 6], [gx, wy(gx) - 6], [gx + 12, wy(gx) - 12], [W - 3, Math.min(wy(W - 3), wy(W - 4), wy(W - 5)) - 10]];
       lord = { x: towers[2] || gx - 23, y: wy(towers[2] || gx - 23) };
       chestsAt.push({ x: towers[1], y: wy(towers[1]) + 1 }, { x: towers[towers.length - 3] || towers[0], y: wy(towers[towers.length - 3] || towers[0]) - 1 });
       lmPts.push({ x: gx, y: wy(gx) });
@@ -562,6 +563,20 @@
   };
 
   // ======================= 移動、傳送 =======================
+  // 生成後檢查：西入口要走得到每個出口 (蜿蜒的城牆偶爾會把路擋死)，走不到就換種子重做
+  var make0 = R.make;
+  R.connected = function (L) {
+    var d = L.dist(L.westIn.x, L.westIn.y);
+    return L.objs.filter(function (o) { return o.kind === 'road'; }).every(function (o) {
+      var x = Math.floor(o.x), y = Math.floor(o.y), x2 = Math.floor(o.x - (o.x > L.w / 2 ? 1 : -1));
+      return d[y * L.w + x2] >= 0 || d[y * L.w + x] >= 0;
+    });
+  };
+  R.make = function (ri, diff, seed) {
+    var s0 = seed || (ri * 9973 + diff * 7919 + (Date.now() & 0xffff)), L = null;
+    for (var t = 0; t < 8; t++) { L = make0(ri, diff, s0 + t * 104729); if (R.connected(L)) return L; }
+    return L;
+  };
   R.go = function (ri, diff, at, fresh) {
     var h = G.hero;
     if (diff == null) diff = h.diff;
