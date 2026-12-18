@@ -95,7 +95,7 @@
   A.townService = function () {
     var h = G.hero, c = A.cfg(), gain = 0, n = 0;
     h.inv = h.inv.filter(function (it) {
-      if (!it.potion && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set') { gain += S.itemValue(it); n++; return false; }
+      if (!it.potion && !it.elixir && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set') { gain += S.itemValue(it); n++; return false; }
       return true;
     });
     h.gold += gain;
@@ -132,6 +132,7 @@
     if (g.skip) return false;
     if (g.gold) return true;
     if (g.it.potion) return G.hero.pots[g.it.potion] < 30;
+    if (g.it.elixir) return G.hero.inv.length < G.api.INV_MAX;
     return QRANK[g.it.q] >= QRANK[A.cfg().pick] && G.hero.inv.length < G.api.INV_MAX;
   }
 

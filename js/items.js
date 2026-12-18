@@ -153,7 +153,14 @@
     }
   }
 
+  // 稀有藥水：洗技能點 / 洗能力點
+  S.ELIXIRS = {
+    skill: { name: '忘川之水', color: '#b070e0', desc: '喝下後忘掉所有技能，退回全部技能點（技能列也會清空）' },
+    stat:  { name: '易筋洗髓丹', color: '#e0a040', desc: '喝下後重新分配體質，退回全部能力點' }
+  };
+  S.makeElixir = function (kind) { return { id: S.newId(), elixir: kind, q: 'normal', aff: [] }; };
   S.itemName = function (it) {
+    if (it.elixir) return S.ELIXIRS[it.elixir].name;
     if (it.potion) return it.potion === 'hp' ? '生命藥水' : '法力藥水';
     if (it.q === 'unique') return it.uname;
     if (it.q === 'set') return it.sname;
@@ -161,7 +168,7 @@
     var pre = it.aff.filter(function (a) { return a.g === 'pre'; })[0], suf = it.aff.filter(function (a) { return a.g === 'suf'; })[0];
     return (pre ? pre.n : '') + it.base + (suf ? suf.n : '');
   };
-  S.itemColor = function (it) { return it.potion ? (it.potion === 'hp' ? '#ff6060' : '#6080ff') : S.QUALITY[it.q].color; };
+  S.itemColor = function (it) { return it.elixir ? S.ELIXIRS[it.elixir].color : it.potion ? (it.potion === 'hp' ? '#ff6060' : '#6080ff') : S.QUALITY[it.q].color; };
 
   S.statLine = function (k, v, a) {
     if (k === 'skillsClass') return '+' + v + ' ' + S.CLASSES[a.cls].name + '技能等級';
@@ -172,12 +179,14 @@
 
   S.itemValue = function (it) {
     if (it.potion) return 10;
+    if (it.elixir) return 2000;
     var m = { normal: 1, magic: 3, rare: 7, set: 12, unique: 15 }[it.q];
     return Math.round((10 + it.ilvl * it.ilvl * 0.6 + it.ilvl * 5) * m * (1 + it.aff.length * 0.15));
   };
 
   S.itemTooltip = function (it, hero) {
     var h = '<div class="tt-name" style="color:' + S.itemColor(it) + '">' + S.itemName(it) + '</div>';
+    if (it.elixir) return h + '<div class="tt-sub">稀有藥水</div><div>' + S.ELIXIRS[it.elixir].desc + '</div><div class="tt-sub">在背包裡點兩下使用</div>';
     if (it.potion) return h + '<div>' + (it.potion === 'hp' ? '回復 40% 生命 (Q)' : '回復 40% 法力 (E)') + '</div>';
     if (it.q === 'unique' || it.q === 'rare' || it.q === 'set') h += '<div style="color:' + S.itemColor(it) + '">' + it.base + '</div>';
     h += '<div class="tt-sub">' + S.SLOTS[it.slot] + '　' + S.QUALITY[it.q].name + '　物品等級 ' + it.ilvl + '</div>';

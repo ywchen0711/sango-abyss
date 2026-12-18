@@ -1,7 +1,7 @@
 // 無頭測試：資料完整、地圖可走、每個職業用機器人打幾層。node tools/sim.js [floors] [seconds-per-floor]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 global.window = {};
-for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'catalog.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
+for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'wild.js', 'catalog.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
 const S = window.Sango, G = S.G;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 ok(S.CLASS_KEYS.length === 10, '10 classes');
@@ -110,7 +110,7 @@ function checkLeg(s, ilvl, bad, tag) {
       it.q = 'unique'; it.gen = 1; it.ctx = { type: 'wolf', mon: '野狼', area: '狼穴' };
       const fx = [0, 1].map(j => ({ on: TRIG[(si * 2 + j + round) % TRIG.length], do: ACT[(round + si + j) % ACT.length], chance: 100, cd: 0.3, power: 150, minion: 'victim', count: 3, radius: 3, dur: 3, stat: 'ias', val: 20 }));
       Lg.apply(it, { name: '測試' + si, stats: [{ k: 'dmgPct', v: 50 }, { k: 'lifePct', v: -10 }], effects: fx,
-        rules: [{ rule: 'convert', elem: 'cold', pct: 50 }, { rule: 'multishot', count: 3 }, { rule: 'cleave', radius: 2, pct: 50 }].slice(0, si % 3 + 1).concat(si === 0 ? [{ rule: 'execute', pct: 15 }, { rule: 'berserk', pct: 100 }] : si === 1 ? [{ rule: 'size', scale: 1.4 }, { rule: 'pierce' }] : []),
+        rules: [{ rule: 'convert', elem: 'cold', pct: 50 }, { rule: 'multishot', count: 3 }, { rule: 'cleave', radius: 2, pct: 50 }].slice(0, si % 3 + 1).concat(si === 0 ? [{ rule: 'execute', pct: 15 }, { rule: 'berserk', pct: 100 }] : si === 1 ? [{ rule: 'size', scale: 1.4 }, { rule: 'pierce' }] : si === 2 ? [{ rule: 'glass', pct: 100 }, { rule: 'gamble' }] : si === 3 ? [{ rule: 'slayer', pct: 100 }, { rule: 'trail', elem: 'fire', pct: 60 }] : [{ rule: 'bounce', count: 3 }]),
         cond: [{ when: ['lowhp', 'fullhp', 'moving', 'still', 'crowd', 'alone', 'boss'][(si + round) % 7], k: 'crit', v: 10 }] }, 'proc');
       G.hero.equip[slot] = it;
     });

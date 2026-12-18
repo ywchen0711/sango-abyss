@@ -755,9 +755,28 @@
   });
   $('panel').addEventListener('mousemove', function (ev) { moveTip(ev); });
 
+  // 稀有藥水：點兩下才喝 (怕誤點)
+  function drinkElixir(i) {
+    var h = G.hero, it = h.inv[i];
+    if (G.elixirArm !== it.id || (G.time || 0) - G.elixirArmT > 4) { G.elixirArm = it.id; G.elixirArmT = G.time || 0; G.msg('再點一次就會喝下 ' + S.itemName(it) + '：' + S.ELIXIRS[it.elixir].desc, S.itemColor(it)); return; }
+    G.elixirArm = null;
+    h.inv.splice(i, 1);
+    if (it.elixir === 'skill') {
+      var n = 0; Object.keys(h.skills).forEach(function (k) { n += h.skills[k]; });
+      h.skills = {}; h.skillPts += n; h.bar = [null, null, null, null, null, null, null, null]; h.aura = null;
+      G.msg('你忘掉了所有技能，拿回 ' + n + ' 點技能點。', S.itemColor(it));
+    } else {
+      var m = h.attr.reduce(function (a, b) { return a + b; }, 0);
+      h.attr = [0, 0, 0, 0]; h.statPts += m;
+      G.msg('全身筋骨重塑，拿回 ' + m + ' 點能力點。', S.itemColor(it));
+    }
+    S.sound('loot_set'); G.refresh(); G.save(); renderPanel();
+  }
+  G.drinkElixir = drinkElixir;
   function equip(i) {
     var h = G.hero, it = h.inv[i];
     if (it.potion) { h.inv.splice(i, 1); h.pots[it.potion]++; return; }
+    if (it.elixir) { drinkElixir(i); return; }
     if (h.lvl < it.req) { G.msg('等級不足（需要 ' + it.req + ' 級）', '#ff8080'); return; }
     if (it.pending) { G.msg('這件暗金裝備還在鑑定中', '#d8a040'); return; }
     var slot = it.slot;

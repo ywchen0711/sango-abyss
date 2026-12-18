@@ -136,28 +136,34 @@
       'summon 召喚（minion, count, dur；minion 用 victim 代表召喚剛被殺的那種怪物當隊友，或用怪物代碼）、heal 回血（power=回復%）、mana 回魔、',
       'buff 增益（stat=屬性代碼, val, dur）、curse 詛咒（stat=def/res/slow/leech, val, radius, dur）、stun 暈眩、explode 屍爆（只能配 kill）、',
       'blink 瞬移、gold 撒金幣、pull 把敵人吸過來、echo 追加打擊（count）。',
+      '瘋狂效果（很推薦，越意外越好）：polymorph 把敵人變小豬（radius, dur）、timestop 時間停止（dur）、blackhole 黑洞吸怪（radius, dur）、',
+      'orbit 刀刃繞身旋轉（count, dur）、rain 天降劍雨（count, dur）、spiral 螺旋彈幕（count）、quake 地震暈眩（radius）、swap 跟最遠的敵人換位、',
+      'midas 把敵人變成金幣、giant 自己變巨人（dur）、charm 魅惑敵人替你打（dur）、fear 讓敵人逃跑（radius, dur）、shrink 把敵人縮小（radius, dur）、',
+      'leap 跳到敵人身上砸地（radius）、doom 末日印記 3 秒後爆炸（radius）、rewind 時光倒流回到 3 秒前、chaos 每次隨機一種瘋狂效果。',
       'elem：phys 物理、fire 火、cold 冰、light 雷、poison 毒、magic 魔法。chance 是機率 1～100，cd 冷卻秒數，power 威力百分比 10～300。',
       '',
       'rules：0～2 個特殊規則 {rule, ...}：convert 物理轉元素（elem, pct）、multishot 多射（count，弓弩用）、cleave 揮砍波及（radius, pct）、',
-      'execute 處決殘血敵人（pct）、berserk 越殘血越痛（pct）、size 角色體型（scale 0.6～1.6）、pierce 箭矢穿透。',
+      'execute 處決殘血敵人（pct）、berserk 越殘血越痛（pct）、size 角色體型（scale 0.6～1.6）、pierce 箭矢穿透、',
+      'glass 玻璃大砲（pct，傷害大增但生命減半）、gamble 賭徒之手（每次傷害隨機 ×0～×6）、slayer 屠魔（pct，打菁英首領更痛）、trail 足跡（elem, pct，走過的地方會傷人）、bounce 彈射（count）。',
       'cond：0～2 個條件屬性 {when, k, v}；when：lowhp、fullhp、moving、still、crowd、alone、boss。',
       'look：裝備顏色 {metal, wood, gem}，用 #rrggbb，要配合怪物與元素，不要用白色。',
       '',
-      '風格：越瘋狂、越有個性越好，但每個效果都要跟這隻怪物有關（例如狼→召喚狼群、移動速度；冰熊→冰冷新星、暈眩、體型變大）。',
+      '風格：要讓玩家嚇一跳、笑出來或大喊「這也太扯」。不用管平衡，破壞平衡也沒關係。效果要跟這隻怪物有點關聯，但可以用聯想、反差或幽默',
+      '（例如野豬→把敵人變小豬；冰熊→時間停止，因為冬眠；蝙蝠→換位；守財的頭目→點石成金；毒蛇→縮小術；煉獄魔物→黑洞或混沌）。',
       '',
-      '每件裝備的效果組合都要不一樣，不要每次都用召喚；先想這隻怪物最有特色的地方，再挑最能表現它的效果。',
+      '重要：不要用 summon 召喚，除非這隻怪物真的就是召喚系（例如死靈法師）。一件裝備最多一個 summon。至少要有一個上面的「瘋狂效果」或特殊規則。',
       '',
       '兩個範例（只示範格式，名字、效果都不要照抄）：',
       '殺死「火焰強化 野狼」掉的靴子：',
       '{"name":"焚嚎狼蹤","lore":"落日荒原的狼群追著火光奔跑，直到燒成灰燼。","look":{"metal":"#a04020","wood":"#5a2a14","gem":"#d06020"},' +
       '"stats":[{"k":"frw","v":30},{"k":"fireDmg","v":12},{"k":"resCold","v":-20},{"k":"ias","v":15}],' +
-      '"effects":[{"on":"kill","do":"nova","elem":"fire","chance":25,"cd":1,"power":130,"radius":3}],' +
-      '"rules":[],"cond":[{"when":"moving","k":"dodge","v":10}]}',
+      '"effects":[{"on":"kill","do":"nova","elem":"fire","chance":25,"cd":1,"power":130,"radius":3},{"on":"crit","do":"leap","elem":"fire","chance":30,"cd":3,"power":140,"radius":2}],' +
+      '"rules":[{"rule":"trail","elem":"fire","pct":60}],"cond":[{"when":"moving","k":"dodge","v":10}]}',
       '殺死「冰熊」掉的鎧甲：',
       '{"name":"冬眠未醒","lore":"穿上它的人會覺得很睏，但沒有人推得動他。","look":{"metal":"#7a90a8","wood":"#3a4050","gem":"#5a8ad8"},' +
       '"stats":[{"k":"defPct","v":150},{"k":"vit","v":20},{"k":"frw","v":-25},{"k":"resCold","v":40}],' +
       '"effects":[{"on":"struck","do":"stun","elem":"cold","chance":15,"cd":3,"power":100,"radius":2.5,"dur":2},' +
-      '{"on":"lowhp","do":"heal","elem":"cold","chance":100,"cd":30,"power":35}],' +
+      '{"on":"lowhp","do":"timestop","elem":"cold","chance":100,"cd":30,"power":100,"dur":3}],' +
       '"rules":[{"rule":"size","scale":1.35}],"cond":[{"when":"still","k":"thorns","v":40}]}'
     ].join('\n');
   }

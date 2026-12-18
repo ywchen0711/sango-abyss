@@ -34,11 +34,20 @@
   Level.prototype.walk = function (i) { var t = this.tiles[i]; return t === 0 || t === 5; };
   Level.prototype.set = function (x, y, v) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.tiles[y * this.w + x] = v; };
   // 兩點之間是否看得到 (牆會擋)
-  Level.prototype.los = function (x0, y0, x1, y1) {
-    var dx = x1 - x0, dy = y1 - y0, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 2);
-    for (var i = 1; i < n; i++) if (this.opaque(x0 + dx * i / n, y0 + dy * i / n)) return false;
-    return true;
+  // 線段經過的每一格 (精確的格子走訪)；視線和投射物用同一套，才不會「看得到卻射到牆角」
+  Level.prototype.segBlocked = function (x0, y0, x1, y1, skipEnd) {
+    var cx = Math.floor(x0), cy = Math.floor(y0), ex = Math.floor(x1), ey = Math.floor(y1);
+    var dx = x1 - x0, dy = y1 - y0, sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+    var tdx = dx ? Math.abs(1 / dx) : 1e9, tdy = dy ? Math.abs(1 / dy) : 1e9;
+    var tx = dx ? (dx > 0 ? cx + 1 - x0 : x0 - cx) * tdx : 1e9, ty = dy ? (dy > 0 ? cy + 1 - y0 : y0 - cy) * tdy : 1e9;
+    for (var guard = 0; guard < 400; guard++) {
+      if (cx === ex && cy === ey) return !skipEnd && this.opaque(cx + 0.5, cy + 0.5);
+      if (tx < ty) { tx += tdx; cx += sx; } else { ty += tdy; cy += sy; }
+      if ((cx !== ex || cy !== ey) && this.opaque(cx + 0.5, cy + 0.5)) return true;
+    }
+    return false;
   };
+  Level.prototype.los = function (x0, y0, x1, y1) { return !this.segBlocked(x0, y0, x1, y1, true); };
   // 從某格出發的步數 (BFS)
   Level.prototype.dist = function (sx, sy) {
     var d = new Int32Array(this.w * this.h).fill(-1), q = [this.idx(sx, sy)], w = this.w;
@@ -210,7 +219,7 @@
     for (k = 0; k < packs; k++) {
       var pp = freeSpot(12);
       if (!pp) continue;
-      var r = rnd(), elite = r < 0.08 ? 'unique' : r < 0.22 ? 'champion' : null;
+      var r = rnd(), eo = S.eliteOdds(L.mlvl), elite = r < eo[0] ? 'unique' : r < eo[1] ? 'champion' : null;
       var type = theme.mobs[Math.floor(rnd() * theme.mobs.length)];
       var n = elite === 'champion' ? 3 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 4);
       L.spawns.push({ x: pp.x, y: pp.y, type: type, n: n, elite: elite });
@@ -506,7 +515,7 @@
       n = 15 + Math.floor(rnd() * 6);
       for (k = 0; k < n; k++) {
         p = spot(12); if (!p) continue;
-        var r = rnd(), elite = r < 0.08 ? 'unique' : r < 0.22 ? 'champion' : null;
+        var r = rnd(), eo = S.eliteOdds(f + S.DIFFS[diff].mlvl), elite = r < eo[0] ? 'unique' : r < eo[1] ? 'champion' : null;
         L.spawns.push({ x: p.x, y: p.y, type: theme.mobs[Math.floor(rnd() * theme.mobs.length)], n: elite === 'champion' ? 3 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 4), elite: elite, mlvl: f + S.DIFFS[diff].mlvl });
       }
     });

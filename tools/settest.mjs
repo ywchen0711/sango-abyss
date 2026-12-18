@@ -44,5 +44,14 @@ await page.evaluate(() => { const G = Sango.G, h = G.hero, S = Sango; h.inv.push
 await page.keyboard.press('i'); await wait(400);
 const cell = await page.$$('[data-inv]'); if (cell.length) { await cell[cell.length - 2].hover(); await wait(300); }
 if (shots) await page.screenshot({ path: path.join(shots, 'set-tip.png') });
+// 稀有藥水：點兩下洗點
+const ex = await page.evaluate(() => { const G = Sango.G, h = G.hero, S = Sango; h.skills = {}; h.skillPts = 0; h.attr = [10, 5, 0, 3]; h.statPts = 1;
+  const any = S.CLASS_SKILLS[h.cls].find(id => S.SKILLS[id].req === 1); h.skills[any] = 4; h.bar[0] = any;
+  h.inv = [S.makeElixir('skill'), S.makeElixir('stat')];
+  G.drinkElixir(0); const armed = h.inv.length === 2; G.drinkElixir(0);
+  const r1 = { armed, pts: h.skillPts, skills: Object.keys(h.skills).length, bar: h.bar[0] };
+  G.drinkElixir(0); G.drinkElixir(0);
+  return Object.assign(r1, { stat: h.statPts, attr: h.attr.join(','), inv: h.inv.length, name: S.itemName(S.makeElixir('stat')), tip: S.itemTooltip(S.makeElixir('skill')).length > 20 }); });
+ok(ex.armed && ex.pts === 4 && !ex.skills && !ex.bar && ex.stat === 19 && ex.attr === '0,0,0,0' && ex.inv === 0 && ex.tip, 'elixirs reset skills / stats ' + JSON.stringify(ex));
 ok(!errs.length, 'no page errors ' + errs.slice(0, 3));
 await b.close();

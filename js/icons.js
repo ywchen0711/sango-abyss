@@ -391,6 +391,7 @@
   S.itemIconCanvas = function (it) {
     var key, pal = {};
     if (it.gold) key = 'gold';
+    else if (it.elixir) { key = 'potion'; pal = it.elixir === 'skill' ? { r: '#7a30b0', R: '#b070e0', d: '#401860' } : { r: '#c07818', R: '#e8b050', d: '#704008' }; pal.C = '#d8c8a0'; }
     else if (it.potion) { key = 'potion'; pal = it.potion === 'hp' ? { r: '#d02828', R: '#ff8080', d: '#801010' } : { r: '#2840d0', R: '#8090ff', d: '#101880' }; pal.C = '#e8e0d8'; }
     else {
       key = it.kind || it.slot;

@@ -28,6 +28,7 @@
               bar: [null, null, null, null, null, null, null, null], inv: [], equip: {}, stash: [], gold: 80,
               pots: { hp: 4, mp: 4 }, wp: [1, 0, 0], diff: 0, aura: null, best: 0, v: 1 };
     var w = S.makeItem(1, 'normal', { slot: 'weapon', kind: C.weapon });
+    w.dmg = [w.dmg[0] + 1, w.dmg[1] + 2];                // 起始武器稍微好一點
     h.equip.weapon = w;
     return h;
   };
@@ -145,13 +146,14 @@
     opts = opts || {};
     var M = opts.def || S.MONSTERS[type], lv = (opts.mlvl || L.mlvl) + (opts.lvBonus || 0);
     var hp = S.monHp(lv) * M.hp, dmg = S.monDmg(lv) * M.dmg;
+    if (!L.diff && lv <= 3 && !opts.boss) { var soft = [0.6, 0.7, 0.85][Math.max(0, lv - 1)]; hp *= soft; dmg *= soft + 0.05; }   // 新手前幾級的怪弱一點
     var e = new Ent({ kind: 'mon', side: 1, type: type, name: M.name, x: x, y: y, lvl: lv, sprite: M.sprite, pal: M.pal, scale: M.scale || 1,
                       ai: M.ai, elem: M.elem, speed: M.speed || 3, poison: M.poison, def: 5 + lv * 4,
                       res: { fire: 0, cold: 0, light: 0, poison: 0, magic: 0, phys: 0 }, xp: S.monXp(lv) * (M.xp || 1), home: { x: x, y: y } });
     if (M.elem) e.res[M.elem] = 50;
     var dr = 15 * L.diff;
     ['fire', 'cold', 'light', 'poison'].forEach(function (k) { e.res[k] += Math.floor(Math.random() * 20) + dr; });
-    if (opts.elite === 'champion') { hp *= 3; dmg *= 1.5; e.xp *= 3; e.champion = 1; e.name = '勇猛的 ' + e.name; e.speed *= 1.15; }
+    if (opts.elite === 'champion') { hp *= lv <= 3 ? 2 : 3; dmg *= 1.5; e.xp *= 3; e.champion = 1; e.name = '勇猛的 ' + e.name; e.speed *= 1.15; }
     if (opts.elite === 'unique') {
       hp *= 4; dmg *= 1.7; e.xp *= 5; e.unique = 1;
       e.name = S.UNIQUE_PREFIX[irnd(0, S.UNIQUE_PREFIX.length - 1)] + S.UNIQUE_SUFFIX[irnd(0, S.UNIQUE_SUFFIX.length - 1)] + '・' + M.name;
@@ -430,6 +432,8 @@
     else if (Math.random() < 0.22) n = 1;
     for (var i = 0; i < n; i++) dropItem(L, t.x, t.y, S.makeItem(Math.max(1, t.lvl + irnd(-1, 1)), S.rollQuality(mf, bonus), { cls: G.hero.cls, src: t }));
     if (Math.random() < (t.boss ? 1 : 0.35)) dropGold(L, t.x, t.y, Math.round(t.lvl * rnd(2, 7) * (1 + G.st.gf / 100) * (t.boss ? 10 : t.inferno === 2 ? 6 : t.unique ? 3 : 1)));
+    var ep = t.boss ? 0.1 : t.inferno === 2 ? 0.08 : t.sideBoss ? 0.05 : t.unique ? 0.006 : t.champion ? 0.003 : 0.0008;   // 稀有藥水
+    if (Math.random() < ep) { dropItem(L, t.x, t.y, S.makeElixir(Math.random() < 0.5 ? 'skill' : 'stat')); sound('loot_set', G.me); }
     if (Math.random() < 0.1) dropItem(L, t.x, t.y, { id: S.newId(), potion: Math.random() < 0.6 ? 'hp' : 'mp', aff: [], q: 'normal' });
   }
   function dropItem(L, x, y, it) {
@@ -868,6 +872,12 @@
     e.cd = Math.max(0, e.cd - dt);
     e.atkAnim = Math.max(0, (e.atkAnim || 0) - dt);
     if (e.has('stun')) return;
+    if (e.fearT > 0) {                       // 恐懼：往英雄的反方向逃
+      e.fearT -= dt; e.awake = true;
+      var fa = Math.atan2(e.y - G.me.y, e.x - G.me.x);
+      moveToward(L, e, e.x + Math.cos(fa) * 3, e.y + Math.sin(fa) * 3, e.speed * e.slowMul() * 0.9, dt);
+      return;
+    }
     var me = G.me, spd = e.speed * e.slowMul();
     // 選目標：英雄或召喚物 (嘲諷的優先)
     var tgt = null, td = 99;
@@ -1028,8 +1038,9 @@
       }
       var steps = Math.ceil(Math.hypot(p.vx, p.vy) * dt / 0.25), alive = true;
       for (var s = 0; s < steps && alive; s++) {
+        var px0 = p.x, py0 = p.y;
         p.x += p.vx * dt / steps; p.y += p.vy * dt / steps;
-        if (L.opaque(p.x, p.y)) { if (p.explode) explodeAt(p); alive = false; break; }
+        if (L.segBlocked(px0, py0, p.x, p.y)) { if (p.explode) explodeAt(p); alive = false; break; }
         for (var i = 0; i < L.ents.length; i++) {
           var e = L.ents[i];
           if (e.dead || e.side === p.side || e.kind === 'trap' || p.hitSet.indexOf(e) >= 0) continue;

@@ -129,9 +129,9 @@
       L.evT -= dt;
       if (L.evT <= 0) {
         var live = L.ents.filter(function (e) { return e.kind === 'mon' && !e.dead && (e.champion || e.unique || e.inferno) && e.awake; }).length;
-        if (live >= 4) L.evT = 10;
+        if (live >= 4 || G.hero.lvl < 5) L.evT = 10;
         else {
-          var pInf = (L.infernoN || 0) >= 2 || L.mlvl < 3 ? 0 : 0.3 + 0.1 * L.diff + (L.outdoor ? 0 : 0.05);
+          var pInf = (L.infernoN || 0) >= 2 || L.mlvl < 3 || G.hero.lvl < 10 ? 0 : 0.3 + 0.1 * L.diff + (L.outdoor ? 0 : 0.05);
           var done = Math.random() < pInf ? openRift(L) : ambush(L);
           L.evT = done ? rnd(55, 100) : 8;
         }

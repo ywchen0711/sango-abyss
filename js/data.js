@@ -172,6 +172,11 @@ window.Abyss = window.Sango = window.Sango || {};
   S.MAX_FLOOR = S.THEMES.length * S.FLOORS_PER_THEME;   // 30 層
   S.DIFFS = [{ name: '普通', mlvl: 0, res: 0 }, { name: '噩夢', mlvl: 30, res: -30 }, { name: '地獄', mlvl: 60, res: -60 }];
 
+  // 菁英出現率 [頭目, 頭目+勇猛]：第一張地圖幾乎沒有，之後慢慢增加到 8% / 22%
+  S.eliteOdds = function (mlvl) {
+    var k = Math.max(0, Math.min(1, (mlvl - 1) / 5));
+    return [0.08 * k, 0.05 + (0.22 - 0.05) * k];
+  };
   // 菁英怪的詞綴
   S.ELITE_AFFIXES = {
     strong:  { name: '狂暴', dmg: 1.6 },

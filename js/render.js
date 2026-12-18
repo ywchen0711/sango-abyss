@@ -114,6 +114,7 @@
     Rd.cw = W; Rd.ch = H; Rd.T = T;
     Rd.camX = me.x; Rd.camY = me.y;
     var ox = W / 2 - me.x * T, oy = H / 2 - me.y * T;
+    if (S.Wild && S.Wild.shakeT > 0) { var sh = T * 0.12 * S.Wild.shakeT / 0.4; ox += Math.round((Math.random() - 0.5) * sh); oy += Math.round((Math.random() - 0.5) * sh); }
     function sx(x) { return x * T + ox; }
     function sy(y) { return y * T + oy; }
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
@@ -309,6 +310,8 @@
         g.globalAlpha = 1;
       }
     });
+
+    if (S.Wild) S.Wild.draw(g, L, sx, sy, T, px, W, H);
 
     // ---- 滑鼠指著的怪物：上方顯示名字與血量 ----
     var hv2 = G.hover;

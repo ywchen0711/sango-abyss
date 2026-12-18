@@ -120,13 +120,23 @@
         if (f.minion === 'victim' && f.on !== 'kill') f.minion = own;
       }
       // 強度限制：威力 × 機率 ÷ 冷卻 不能太高
-      if (!heal && ['buff', 'curse', 'stun', 'blink', 'gold', 'pull'].indexOf(f.do) < 0) {
-        var mult = f.do === 'bolt' || f.do === 'chain' || f.do === 'echo' ? f.count : f.do === 'storm' ? f.dur * 2 : f.do === 'summon' ? f.count * 2 : 1;
+      var WD = Lg.WILD && Lg.WILD[f.do];
+      if (!heal && !(WD && WD.nodmg) && ['buff', 'curse', 'stun', 'blink', 'gold', 'pull'].indexOf(f.do) < 0) {
+        var mult = WD && WD.mult ? WD.mult(f) : f.do === 'bolt' || f.do === 'chain' || f.do === 'echo' ? f.count : f.do === 'storm' ? f.dur * 2 : f.do === 'summon' ? f.count * 2 : 1;
         var eff = f.power * mult * f.chance / 100 / Math.max(f.cd, 0.5);
         if (eff > 260) f.power = Math.max(10, Math.round(f.power * 260 / eff));
       }
+      if (Lg.WILD && Lg.WILD[f.do] && Lg.WILD[f.do].fix) Lg.WILD[f.do].fix(f, e, ilvl);
       f.text = txt(e.text, 30, '');
       out.fx.push(f);
+    });
+    // 召喚最多一個，而且常常換成別的瘋狂效果 (不要每件都在召喚)
+    var nSum = 0, WK = Lg.WILD ? Object.keys(Lg.WILD) : [];
+    out.fx.forEach(function (f) {
+      if (f.do !== 'summon' || !WK.length) return;
+      if (nSum++ === 0 && Math.random() < 0.4) return;
+      f.do = WK[Math.floor(Math.random() * WK.length)]; f.power = Math.min(f.power, 150);
+      if (Lg.WILD[f.do].fix) Lg.WILD[f.do].fix(f, {}, ilvl);
     });
     // ---- 特殊規則 ----
     var seen = {};
@@ -142,6 +152,7 @@
       if (k === 'execute') o.pct = Math.round(num(r.pct, 3, 25, 10));
       if (k === 'berserk') o.pct = Math.round(num(r.pct, 20, 200, 80));
       if (k === 'size') o.scale = Math.round(num(r.scale, 0.6, 1.6, 1.3) * 100) / 100;
+      if (Lg.WILD_RULES && Lg.WILD_RULES[k]) Lg.WILD_RULES[k].parse(r, o, defElem);
       out.rules.push(o);
     });
     // ---- 條件屬性 ----
@@ -182,7 +193,7 @@
       case 'gold': a = '撒出金幣'; break;
       case 'pull': a = '把半徑 ' + f.radius + ' 內的敵人拉過來'; break;
       case 'echo': a = '追加 ' + f.count + ' 次打擊（威力 ' + f.power + '%）'; break;
-      default: a = f.do;
+      default: a = Lg.WILD && Lg.WILD[f.do] ? Lg.WILD[f.do].text(f) : f.do;
     }
     var when = f.on === 'tick' ? '每 ' + f.cd + ' 秒' : Lg.TRIGGERS[f.on];
     return when + (f.chance < 100 ? ' ' + f.chance + '% 機率' : '') + '：' + a + (f.on !== 'tick' && f.cd >= 1 ? '（冷卻 ' + f.cd + ' 秒）' : '');
@@ -197,6 +208,7 @@
       case 'size': return r.scale > 1 ? '角色變大 ' + Math.round((r.scale - 1) * 100) + '%' : '角色縮小 ' + Math.round((1 - r.scale) * 100) + '%';
       case 'pierce': return '箭矢與飛彈全部穿透';
     }
+    if (Lg.WILD_RULES && Lg.WILD_RULES[r.rule]) return Lg.WILD_RULES[r.rule].text(r);
     return r.rule;
   };
   Lg.condText = function (c) { return Lg.CONDS[c.when] + '：' + S.statLine(c.k, c.v, {}); };
@@ -242,7 +254,7 @@
     var s = Lg.sanitize(raw, it), c = it.ctx || {};
     it.uname = s.name; it.aff = s.aff;
     it.lg = { fx: s.fx, rules: s.rules, cond: s.cond, lore: s.lore, look: s.look, by: by,
-              from: '掉落自：' + (c.mon ? c.area + '的' + c.mon : c.area) };
+              from: '掉落自：' + (c.mon ? (c.area || '魔域') + '的' + c.mon : c.area || '魔域') };
     delete it.pending;
     return it;
   };
@@ -323,14 +335,29 @@
     if (animal || c.boss) opts.push({ on: 'kill', do: 'summon', chance: 20, minion: 'victim', count: c.boss ? 2 : 1, dur: 15 }, { on: 'hit', do: 'summon', chance: 6, minion: c.type, count: 1, dur: 10 });
     if (ai === 'caster') opts.push({ on: 'cast', do: 'nova', chance: 30, radius: 3, power: 130 }, { on: 'tick', do: 'bolt', cd: 2, count: 2, power: 70 });
     var nfx = c.boss ? 2 + (Math.random() < 0.5 ? 1 : 0) : 1 + (Math.random() < 0.45 ? 1 : 0);
+    var wildOpts = [
+      { on: 'hit', do: 'polymorph', chance: 8, radius: 2.5, dur: 5 }, { on: 'struck', do: 'timestop', chance: 8, dur: 3, cd: 12 },
+      { on: 'kill', do: 'blackhole', chance: 15, radius: 3, dur: 4, power: 50, cd: 6 }, { on: 'tick', do: 'orbit', cd: 12, count: 3, dur: 6, power: 60 },
+      { on: 'cast', do: 'rain', chance: 25, count: 3, dur: 3, power: 70, cd: 5 }, { on: 'crit', do: 'spiral', chance: 30, count: 3, power: 60, cd: 3 },
+      { on: 'struck', do: 'quake', chance: 10, radius: 3, power: 120, cd: 5 }, { on: 'struck', do: 'swap', chance: 10, cd: 5 },
+      { on: 'hit', do: 'midas', chance: 3 }, { on: 'lowhp', do: 'giant', dur: 8, cd: 30 }, { on: 'hit', do: 'charm', chance: 6, dur: 10, cd: 4 },
+      { on: 'struck', do: 'fear', chance: 12, radius: 3.5, dur: 3, cd: 6 }, { on: 'hit', do: 'shrink', chance: 10, radius: 2.5, dur: 6 },
+      { on: 'attack', do: 'leap', chance: 12, radius: 2, power: 130, cd: 3 }, { on: 'crit', do: 'doom', chance: 40, radius: 2.5, power: 120, cd: 2 },
+      { on: 'lowhp', do: 'rewind', cd: 30 }, { on: 'kill', do: 'chaos', chance: 15, cd: 3 }
+    ];
+    if (Lg.WILD && Math.random() < 0.65) {                         // 大多數傳奇帶一個瘋狂效果
+      var wo = JSON.parse(JSON.stringify(pick(wildOpts))); wo.elem = elem; wo.power = (wo.power || 100) * r01(0.8, 1.5); fx.push(wo); nfx = Math.max(0, nfx - 1);
+    }
     for (i = 0; i < nfx; i++) { var oi = Math.floor(Math.random() * opts.length), o = JSON.parse(JSON.stringify(opts.splice(oi, 1)[0])); o.elem = Math.random() < 0.8 ? elem : pick(ELEMS); o.power = (o.power || 100) * r01(0.8, 1.6); fx.push(o); }
     // 規則
     if (it.slot === 'weapon' && Math.random() < 0.45) {
       var W = S.WEAPONS[it.kind] || {};
       var rl = W.ranged ? [{ rule: 'multishot', count: 1 + Math.floor(Math.random() * 3) }, { rule: 'pierce' }] : [{ rule: 'cleave', radius: 1.8, pct: 60 }, { rule: 'execute', pct: 8 }];
       rl.push({ rule: 'convert', elem: elem === 'phys' ? pick(['fire', 'cold', 'light', 'poison']) : elem, pct: 30 + Math.floor(Math.random() * 70) }, { rule: 'berserk', pct: 120 });
+      if (Lg.WILD_RULES) rl.push({ rule: 'gamble' }, { rule: 'glass', pct: 100 }, W.ranged ? { rule: 'bounce', count: 2 } : { rule: 'slayer', pct: 120 });
       rules.push(pick(rl));
     }
+    if (Lg.WILD_RULES && Math.random() < 0.15) rules.push(pick([{ rule: 'slayer', pct: 100 }, { rule: 'trail', elem: elem, pct: 60 }, { rule: 'glass', pct: 80 }, { rule: 'gamble' }]));
     if (c.boss || Math.random() < 0.06) rules.push({ rule: 'size', scale: Math.random() < 0.7 ? r01(1.2, 1.5) : r01(0.65, 0.85) });
     if (Math.random() < 0.35) cond.push({ when: pick(Object.keys(Lg.CONDS)), k: pick(['dmgPct', 'ias', 'frw', 'crit', 'leech', 'defPct', 'regen']), v: 999 });
     cond.forEach(function (cc) { cc.v = Lg.cap(cc.k, ilvl) * r01(0.8, 1.4); });
@@ -347,35 +374,28 @@
 
   // ======================= 戰鬥中 =======================
   // heroStats 呼叫：把身上裝備的特效、規則整理到 st.lg
+  function addRule(R, r) {
+    if (r.rule === 'convert') R.convert.push(r);
+    else if (r.rule === 'multishot') R.multishot += r.count;
+    else if (r.rule === 'cleave') R.cleave = !R.cleave || r.pct > R.cleave.pct ? r : R.cleave;
+    else if (r.rule === 'execute') R.execute = Math.max(R.execute, r.pct);
+    else if (r.rule === 'berserk') R.berserk += r.pct;
+    else if (r.rule === 'size') R.size *= r.scale;
+    else if (r.rule === 'pierce') R.pierce = 1;
+    else if (Lg.WILD_RULES && Lg.WILD_RULES[r.rule]) Lg.WILD_RULES[r.rule].add(R, r);
+  }
   Lg.collect = function (h, st) {
     var R = { convert: [], multishot: 0, cleave: null, execute: 0, berserk: 0, size: 1, pierce: 0 }, fx = [], cond = [];
     S.SLOT_KEYS.forEach(function (slot) {
       var it = h.equip[slot]; if (!it || !it.lg) return;
       it.lg.fx.forEach(function (f, i) { fx.push({ fx: f, key: it.id + ':' + i, ilvl: it.ilvl, it: it }); });
-      it.lg.rules.forEach(function (r) {
-        if (r.rule === 'convert') R.convert.push(r);
-        else if (r.rule === 'multishot') R.multishot += r.count;
-        else if (r.rule === 'cleave') R.cleave = !R.cleave || r.pct > R.cleave.pct ? r : R.cleave;
-        else if (r.rule === 'execute') R.execute = Math.max(R.execute, r.pct);
-        else if (r.rule === 'berserk') R.berserk += r.pct;
-        else if (r.rule === 'size') R.size *= r.scale;
-        else if (r.rule === 'pierce') R.pierce = 1;
-      });
+      it.lg.rules.forEach(function (r) { addRule(R, r); });
       it.lg.cond.forEach(function (c) { cond.push(c); });
     });
     var SB = h._setLg;                                       // 套裝加成的特效 / 規則
-    if (SB) {
-      fx = fx.concat(SB.fx); cond = cond.concat(SB.cond);
-      SB.rules.forEach(function (r) {
-        if (r.rule === 'convert') R.convert.push(r);
-        else if (r.rule === 'multishot') R.multishot += r.count;
-        else if (r.rule === 'cleave') R.cleave = !R.cleave || r.pct > R.cleave.pct ? r : R.cleave;
-        else if (r.rule === 'execute') R.execute = Math.max(R.execute, r.pct);
-        else if (r.rule === 'berserk') R.berserk += r.pct;
-        else if (r.rule === 'pierce') R.pierce = 1;
-      });
-    }
+    if (SB) { fx = fx.concat(SB.fx); cond = cond.concat(SB.cond); SB.rules.forEach(function (r) { addRule(R, r); }); }
     R.size = Math.max(0.55, Math.min(1.8, R.size));
+    if (R.glass) st.lifePct = (st.lifePct + 100) / 2 - 100;    // 玻璃大砲：生命上限減半
     st.lg = { fx: fx, rules: R, cond: cond };
   };
   // 武器封包：物理轉元素
@@ -486,8 +506,11 @@
           S.hit(me, tgt, pk, { proc: 1, color: '#e0c080' });
         });
         break;
+      default:
+        if (Lg.WILD && Lg.WILD[f.do]) Lg.WILD[f.do].act(f, ilvl, c, center, key);
     }
   }
+  Lg.act = act;
   function it0(key) { var list = G.st && G.st.lg ? G.st.lg.fx : []; for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i].it; return null; }
 
   // 觸發：evt 是 TRIGGERS 的代碼
@@ -536,7 +559,7 @@
     on.forEach(function (s, i) { var p = s.split(':'), o = {}; o[p[1]] = +p[2]; me.buffs.push({ id: 'lgcond' + i, stats: o, t: 1e9 }); });
     G.refresh();
   };
-  Lg.reset = function () { condSig = ''; Lg.cd = {}; lastPos = null; };
+  Lg.reset = function () { condSig = ''; Lg.cd = {}; lastPos = null; if (S.Wild) S.Wild.reset(); };
 
   // 包裝攻擊、施法 (S.attack / S.cast 都是外部呼叫)
   if (S.attack) {
