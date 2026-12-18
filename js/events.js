@@ -119,6 +119,75 @@
     G.msg(lord.name + ' 從煉獄爬了出來！', '#ff5030');
   }
 
+  // ======================= 魔物群 =======================
+  // 一大群怪從同一個方向湧過來；全部打倒才算擊退，給一大包戰利品
+  var HORDE = {
+    mob:     { name: '魔物群', color: '#e07050', items: [4, 6], bonus: 2, xp: 0.5 },
+    elite:   { name: '菁英魔物群', color: '#8090ff', items: [6, 9], bonus: 3, xp: 1 },
+    inferno: { name: '煉獄魔物群', color: '#ff5030', items: [8, 12], bonus: 4, xp: 1.5 }
+  };
+  function around(L, p, r) {
+    for (var t = 0; t < 20; t++) { var x = p.x + rnd(-r, r), y = p.y + rnd(-r, r); if (!L.solid(x, y)) return { x: x, y: y }; }
+    return { x: p.x, y: p.y };
+  }
+  function horde(L, kind) {
+    if (L.horde) return false;
+    var p = spotNear(L, 9, 13);
+    if (!p) return false;
+    var H = { kind: kind, ents: [], at: p, waves: 0 }, type = mobType(L), i, q, e;
+    if (kind === 'mob') {
+      var n = irnd(20, 28);
+      for (i = 0; i < n; i++) {
+        q = around(L, p, 2.5); e = S.spawnMonster(L, i % 3 ? type : mobType(L), q.x, q.y, { lvBonus: 1 });
+        e.maxHp = e.hp = Math.round(e.maxHp * 1.3); e.dmg *= 1.15; e.awake = true; H.ents.push(e);
+      }
+    } else if (kind === 'elite') {
+      var packs = irnd(3, 4);
+      for (var k = 0; k < packs; k++) for (i = 0; i < 4; i++) { q = around(L, p, 3); e = S.spawnMonster(L, k % 2 ? type : mobType(L), q.x, q.y, { elite: 'champion', lvBonus: 1 }); e.awake = true; H.ents.push(e); }
+      for (k = 0; k < irnd(1, 2); k++) {
+        q = around(L, p, 2); var lead = S.spawnMonster(L, mobType(L), q.x, q.y, { elite: 'unique', lvBonus: 1 }); lead.awake = true; H.ents.push(lead);
+        for (i = 0; i < 3; i++) { q = around(L, lead, 1.5); e = S.spawnMonster(L, lead.type, q.x, q.y, { minionOf: lead }); e.awake = true; H.ents.push(e); }
+      }
+    } else {                                              // 煉獄：一道大裂隙，分 5 波湧出，最後是煉獄魔物
+      L.rifts = L.rifts || [];
+      H.rift = { x: p.x, y: p.y, t: 0, open: 2.5, lord: null, closing: 0, big: 1, horde: H, wave: 0, waveT: 0 };
+      L.rifts.push(H.rift);
+      L.infernoN = (L.infernoN || 0) + 1;
+    }
+    L.horde = H; L.hordeN = (L.hordeN || 0) + 1;
+    H.total = H.ents.length;
+    G.msg(kind === 'mob' ? '地面在震動…… 大批魔物湧過來了！' : kind === 'elite' ? '菁英魔物群來襲！' : '煉獄大門打開了…… 煉獄魔物群湧出！', HORDE[kind].color);
+    burst(p, HORDE[kind].color, 3);
+    S.sound(kind === 'inferno' ? 'tac_thunder' : 'bossAlert', G.me);
+    return true;
+  }
+  function hordeWave(L, H) {
+    var r = H.rift, last = r.wave === 4, n = last ? 2 : irnd(4, 6);
+    for (var i = 0; i < n; i++) {
+      var q = around(L, r, 1.5), m = S.spawnMonster(L, mobType(L), q.x, q.y, { lvBonus: 1 });
+      S.makeInferno(L, m, false); H.ents.push(m);
+    }
+    if (last) {
+      var lord = S.spawnMonster(L, mobType(L), r.x, r.y, { elite: 'unique', lvBonus: 3 });
+      S.makeInferno(L, lord, true); lord.maxHp = lord.hp = Math.round(lord.maxHp * 1.5); r.lord = lord; H.ents.push(lord);
+      G.msg(lord.name + ' 帶著最後一波爬了出來！', '#ff5030'); S.sound('bossAlert', G.me);
+    }
+    burst(r, '#ff5020', 2.6);
+    r.wave++; H.total = Math.max(H.total, H.ents.length);
+  }
+  function hordeDone(L, H) {
+    var D = HORDE[H.kind], at = H.lastAt || H.at, ilvl = Math.max(1, L.mlvl + 1);
+    G.msg('擊退了' + D.name + '！', '#ffd070');
+    var n = irnd(D.items[0], D.items[1]);
+    for (var i = 0; i < n; i++) S.dropItem(L, at.x, at.y, S.makeItem(ilvl, S.rollQuality(G.st.mf, D.bonus), { cls: G.hero.cls }));
+    S.dropItem(L, at.x, at.y, S.makeItem(ilvl, H.kind === 'mob' ? 'rare' : Math.random() < 0.15 ? 'set' : 'rare', { cls: G.hero.cls }));
+    for (i = 0; i < 3; i++) S.dropGold(L, at.x, at.y, Math.round(ilvl * rnd(10, 25) * D.bonus));
+    S.gainXp(S.monXp(L.mlvl) * H.total * D.xp);
+    burst(at, '#e0b040', 3);
+    S.sound('loot_set', G.me);
+    L.horde = null;
+  }
+
   // 每一幀
   S.Events = {
     update: function (L, dt) {
@@ -129,20 +198,41 @@
       L.evT -= dt;
       if (L.evT <= 0) {
         var live = L.ents.filter(function (e) { return e.kind === 'mon' && !e.dead && (e.champion || e.unique || e.inferno) && e.awake; }).length;
-        if (live >= 4 || G.hero.lvl < 5) L.evT = 10;
+        var lv = G.hero.lvl, opts = [];
+        if (lv >= 5) opts.push(['ambush', 40]);
+        if (lv >= 10 && L.mlvl >= 3 && (L.infernoN || 0) < 2) opts.push(['rift', 20 + 8 * L.diff]);
+        if ((L.hordeN || 0) < 2) {
+          if (lv >= 4) opts.push(['mob', 20]);
+          if (lv >= 8) opts.push(['elite', 12 + 4 * L.diff]);
+          if (lv >= 12 && L.mlvl >= 5 && (L.infernoN || 0) < 2) opts.push(['inferno', 8 + 4 * L.diff]);
+        }
+        if (live >= 4 || L.horde || !opts.length) L.evT = 10;
         else {
-          var pInf = (L.infernoN || 0) >= 2 || L.mlvl < 3 || G.hero.lvl < 10 ? 0 : 0.3 + 0.1 * L.diff + (L.outdoor ? 0 : 0.05);
-          var done = Math.random() < pInf ? openRift(L) : ambush(L);
+          var sum = opts.reduce(function (s, o) { return s + o[1]; }, 0), r0 = Math.random() * sum, pickK = opts[0][0];
+          for (var oi = 0; oi < opts.length; oi++) { r0 -= opts[oi][1]; if (r0 < 0) { pickK = opts[oi][0]; break; } }
+          var done = pickK === 'ambush' ? ambush(L) : pickK === 'rift' ? openRift(L) : horde(L, pickK);
           L.evT = done ? rnd(55, 100) : 8;
         }
       }
       // 裂隙
       (L.rifts || []).forEach(function (r) {
         r.t += dt;
+        if (r.horde) {                                    // 煉獄魔物群的大裂隙：每 2.5 秒一波
+          if (r.wave < 5 && r.t >= r.open + r.wave * 2.5) hordeWave(L, r.horde);
+          if (r.wave >= 5 && !r.closing && r.horde.ents.every(function (e) { return e.dead; })) { r.closing = r.t; G.msg('煉獄大門關閉了。', '#ffb070'); }
+          return;
+        }
         if (!r.lord && r.t >= r.open) riftSpawn(L, r);
         if (r.lord && r.lord.dead && !r.closing) { r.closing = r.t; G.msg('煉獄裂隙關閉了。', '#ffb070'); }
       });
       if (L.rifts) L.rifts = L.rifts.filter(function (r) { return !r.closing || r.t - r.closing < 1.5; });
+      // 魔物群：全部倒下就擊退
+      var H = L.horde;
+      if (H) {
+        H.ents.forEach(function (e) { if (e.dead && !e.hordeSeen) { e.hordeSeen = 1; H.lastAt = { x: e.x, y: e.y }; } });
+        H.left = H.ents.filter(function (e) { return !e.dead && e.side !== 0; }).length;
+        if (H.left === 0 && (!H.rift || H.rift.wave >= 5)) hordeDone(L, H);
+      }
       // 煉獄魔物：身邊的灼燒光環、半血狂暴
       L.infT = (L.infT || 0) - dt;
       var tick = L.infT <= 0;
@@ -163,7 +253,17 @@
         }
       }
     },
-    force: function (L, kind) { return kind === 'rift' ? openRift(L) : ambush(L); },   // 測試用
+    force: function (L, kind) { return kind === 'rift' ? openRift(L) : kind === 'ambush' ? ambush(L) : horde(L, kind); },   // 測試用
+    // 畫面上方：魔物群剩幾隻
+    hud: function (g, L, W, H, dpr) {
+      var Hd = L.horde; if (!Hd || !Hd.total) return;
+      var D = HORDE[Hd.kind], bw = Math.min(W * 0.32, 280 * dpr), x = W / 2 - bw / 2, y = 38 * dpr, left = Hd.left == null ? Hd.total : Hd.left;
+      var waiting = Hd.rift && Hd.rift.wave < 5;
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 2, y - 2, bw + 4, 16 * dpr + 4);
+      g.fillStyle = D.color; g.globalAlpha = 0.75; g.fillRect(x, y, bw * left / Math.max(1, Hd.total), 16 * dpr); g.globalAlpha = 1;
+      g.font = 'bold ' + Math.round(12 * dpr) + 'px "Microsoft JhengHei", sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f0e0c0';
+      g.fillText(D.name + '　剩下 ' + left + (waiting ? '（還有 ' + (5 - Hd.rift.wave) + ' 波）' : ' / ' + Hd.total), W / 2, y + 12.5 * dpr);
+    },
     // 煉獄魔物死亡：火焰爆發 + 掉寶
     onKill: function (t) {
       if (!t.inferno) return;
@@ -173,7 +273,7 @@
     // 畫裂隙 (在地面、人物底下)
     draw: function (g, L, sx, sy, T, px) {
       (L.rifts || []).forEach(function (r) {
-        var X = sx(r.x), Y = sy(r.y + 0.3), k = Math.min(1, r.t / r.open), w = T * 1.6 * k, h = T * 0.55 * k;
+        var X = sx(r.x), Y = sy(r.y + 0.3), k = Math.min(1, r.t / r.open) * (r.big ? 1.7 : 1), w = T * 1.6 * k, h = T * 0.55 * k;
         if (r.closing) { var c = 1 - (r.t - r.closing) / 1.5; w *= c; h *= c; }
         if (w < 1) return;
         var pul = 0.85 + 0.15 * Math.sin(r.t * 6);

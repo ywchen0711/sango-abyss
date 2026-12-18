@@ -312,6 +312,7 @@
     });
 
     if (S.Wild) S.Wild.draw(g, L, sx, sy, T, px, W, H);
+    if (S.Events && S.Events.hud) S.Events.hud(g, L, W, H, Rd.dpr);
 
     // ---- 滑鼠指著的怪物：上方顯示名字與血量 ----
     var hv2 = G.hover;

@@ -48,6 +48,19 @@ const a1 = await page.evaluate(() => { const L = Sango.G.L, el = L.ents.filter(e
   return { n: el.length, champ: el.filter(e => e.champion).length, uniq: el.filter(e => e.unique).length, awake: el.every(e => e.awake), d: Math.min(...el.map(e => Sango.dist(e, Sango.G.me))) }; });
 ok(a1.n >= 3 && (a1.champ >= 3 || a1.uniq === 1) && a1.awake && a1.d > 5, 'elite ambush ' + JSON.stringify(a1));
 await wait(1200); if (shots) await page.screenshot({ path: path.join(shots, 'ambush.png') });
+// 魔物群：一般 / 菁英 / 煉獄，全部打倒會掉一大包
+for (const kind of ['mob', 'elite', 'inferno']) {
+  const h = await page.evaluate((kind) => { const G = Sango.G, L = G.L; L.ents.forEach(e => { if (e.kind === 'mon') e.dead = true; }); L.horde = null; L.hordeN = 0; L.infernoN = 0; L.rifts = [];
+    let ok = false; for (let i = 0; i < 10 && !ok; i++) ok = Sango.Events.force(L, kind); return { ok, n: L.horde && L.horde.ents.length }; }, kind);
+  await hold();
+  if (kind === 'inferno') { for (let w = 0; w < 6; w++) { await page.evaluate(() => { const r = Sango.G.L.rifts.find(r => r.horde); r.t = r.open + r.wave * 2.5 + 0.01; }); await wait(150); await hold(); } }
+  await wait(700); await hold(); if (shots) await page.screenshot({ path: path.join(shots, 'horde-' + kind + '.png') });
+  const r = await page.evaluate(async () => { const G = Sango.G, L = G.L, H = L.horde; const n = H.ents.length, champ = H.ents.filter(e => e.champion).length, inf = H.ents.filter(e => e.inferno).length, lords = H.ents.filter(e => e.inferno === 2).length;
+    const i0 = L.items.length, lv0 = G.hero.lvl, xp0 = G.hero.xp; H.ents.forEach(e => { if (!e.dead) Sango.hit(G.me, e, { phys: 1e12 }, {}); });
+    await new Promise(r => setTimeout(r, 400)); return { n, champ, inf, lords, cleared: !L.horde, loot: L.items.length - i0, lvlUp: G.hero.lvl > lv0 || G.hero.xp > xp0 }; });
+  const enough = kind === 'mob' ? r.n >= 20 : kind === 'elite' ? r.champ >= 12 : r.inf >= 15 && r.lords === 1;
+  ok(h.ok && enough && r.cleared && r.loot >= 5 && r.lvlUp, 'horde ' + kind + ' ' + JSON.stringify(r));
+}
 // 城裡不會發生
 const t = await page.evaluate(async () => { const G = Sango.G; G.enter(G.town, G.town.start.x, G.town.start.y); G.L.evT = 0.01; await new Promise(r => setTimeout(r, 300)); return G.L.ents.filter(e => e.kind === 'mon').length; });
 ok(t === 0, 'nothing happens in town');
