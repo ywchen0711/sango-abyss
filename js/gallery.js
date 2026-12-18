@@ -77,7 +77,7 @@
   // ======================= 分頁 =======================
   var TABS = {
     classes: ['職業角色', function () {
-      var gd = section('十種職業', '每個職業 20 棵技能樹、100 個技能。圖會循環播放走路與攻擊動作', 'cls');
+      var gd = section('十二種職業', '每個職業 20 棵技能樹、100 個技能。圖會循環播放走路與攻擊動作', 'cls');
       S.CLASS_KEYS.forEach(function (k) {
         var C = S.CLASSES[k], w = S.WEAPONS[C.weapon];
         var a = ['力量', '敏捷', '體力', '精力'].map(function (n, i) { return n + ' ' + C.attr[i]; }).join('　');

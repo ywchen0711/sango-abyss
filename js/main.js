@@ -540,13 +540,16 @@
   function treePoints(h, ti) { var n = 0; S.CLASS_SKILLS[h.cls].forEach(function (id) { if (S.SKILLS[id].tree === ti) n += h.skills[id] || 0; }); return n; }
   function skillPanel(h) {
     var C = S.CLASSES[h.cls], sel = G.tree || 0;
+    if (sel !== 'style' && !C.trees[sel]) sel = 0;
     var html = '<h2>技能　<small>剩餘技能點：' + h.skillPts + '（每升一級 +' + S.SKILL_PER_LVL + '）</small></h2>' +
-               '<p class="hint">左邊選技能樹（20 棵），右邊左鍵學技能；滑鼠指著技能按 1–8 設定快捷鍵。同一棵樹要依序學；同一棵樹每投 1 點，該樹其他技能傷害 +3%。被動技能自動生效。</p>';
-    html += '<div class="tree-wrap"><div class="tree-list">';
+               '<p class="hint">左邊選技能樹（20 棵），右邊左鍵學技能；滑鼠指著技能按 1–8 設定快捷鍵。同一棵樹要依序學。<b>連動</b>：每個技能都會從同樹和別棵樹的指定技能拿到每點 +N% 加成（滑過技能看）。<b>流派</b>：兩棵樹一起投點會開啟流派特效（最上面「流派」）。</p>';
+    var stOn = (h._styles || []).length;
+    html += '<div class="tree-wrap"><div class="tree-list"><button data-tree="style" class="stylebtn' + (sel === 'style' ? ' sel' : '') + (stOn ? ' used' : '') + '">流派' + (stOn ? '<em>' + stOn + '</em>' : '') + '<small>雙樹組合</small></button>';
     C.trees.forEach(function (tn, ti) {
       var pts = treePoints(h, ti), can = S.CLASS_SKILLS[h.cls].some(function (id) { return S.SKILLS[id].tree === ti && S.canLearn(h, id); });
       html += '<button data-tree="' + ti + '" class="' + (ti === sel ? 'sel' : '') + (pts ? ' used' : '') + (can && h.skillPts ? ' can' : '') + '">' + tn + (pts ? '<em>' + pts + '</em>' : '') + '<small>' + KIND[C.treeKind[ti]] + '</small></button>';
     });
+    if (sel === 'style') return html + '</div>' + stylePanel(h) + '</div>';
     html += '</div><div class="tree"><h3>' + C.trees[sel] + '　<small>' + KIND[C.treeKind[sel]] + '</small></h3>';
     S.CLASS_SKILLS[h.cls].filter(function (id) { return S.SKILLS[id].tree === sel; }).forEach(function (id) {
       var sk = S.SKILLS[id], pts = h.skills[id] || 0, lv = S.slvl(h, id), can = S.canLearn(h, id);
@@ -559,7 +562,7 @@
   }
   var KIND = { melee: '近戰', heavy: '重擊', blade: '連擊', elemMelee: '元素武技', bow: '射擊', bow2: '連射', elemBow: '元素射擊', spell: '法術', spell2: '大法術',
                summon: '召喚', army: '統御', curse: '詛咒', aura: '光環', aura2: '光環', cry: '戰吼', holy: '治療', trap: '機關', guard: '防禦', move: '身法',
-               poison: '毒', beast: '化形', crit: '致命', mind: '心法', shadow: '影' };
+               poison: '毒', beast: '化形', crit: '致命', mind: '心法', shadow: '影', song: '樂曲', echo: '迴響', flysword: '飛劍', swordheart: '劍心' };
   function typeName(sk) {
     return { melee: '近戰', shot: '射擊', spin: '範圍攻擊', bolt: '法術', nova: '新星', area: '範圍法術', buff: '增益', aura: '光環', summon: '召喚',
              passive: '被動', dash: '位移', trap: '機關', curse: '詛咒', heal: '治療' }[sk.type];
@@ -569,7 +572,7 @@
   S.skillDesc = function (id, lv) {
     var sk = S.SKILLS[id], h = G.hero, st = G.st, out = [];
     var spell = function (base, elem) {
-      var v = base * S.spellPower(h.lvl) * (1 + 0.14 * (lv - 1)) * (1 + 0.03 * treePts(sk)) * (1 + (st.dmgPct + st.spellPct + (st[elem + 'Pct'] || 0)) / 100);
+      var v = base * S.spellPower(h.lvl) * (1 + 0.14 * (lv - 1)) * S.synMul(h, sk) * (1 + (st.dmgPct + st.spellPct + (st[elem + 'Pct'] || 0)) / 100);
       return Math.round(v * 0.85) + ' - ' + Math.round(v * 1.15) + ' ' + S.ELEMS[elem] + '傷害';
     };
     var pct = (sk.pct || 0) + (lv - 1) * (sk.pct > 0 ? 12 : 8);
@@ -624,7 +627,20 @@
     if (sk.mp) out.push('消耗法力 ' + Math.round(sk.mp + Math.floor(lv / 4)));
     return out;
   };
-  function treePts(sk) { var n = 0; S.CLASS_SKILLS[sk.cls].forEach(function (id) { if (id !== sk.id && S.SKILLS[id].tree === sk.tree) n += G.hero.skills[id] || 0; }); return n; }
+  function stylePanel(h) {
+    var C = S.CLASSES[h.cls], R = S.STYLE_REQ;
+    var html = '<div class="tree styles"><h3>流派　<small>兩棵樹各投 ' + R[0].each + ' 點、合計 ' + R[0].sum + ' 點＝入門；各 ' + R[1].each + ' 點、合計 ' + R[1].sum + ' 點＝大成。可以同時開好幾個流派。</small></h3>';
+    (S.STYLES[h.cls] || []).forEach(function (sy) {
+      var t = S.styleTier(h, sy), a = S.treePts(h, sy.trees[0]), b = S.treePts(h, sy.trees[1]);
+      html += '<div class="style' + (t ? ' on t' + t : '') + '"><div class="sh"><b>' + sy.name + '</b><span>' + (t ? R[t - 1].name : '未開啟') + '</span><small>' + sy.desc + '</small></div>' +
+              '<div class="sreq"><button data-tree="' + sy.trees[0] + '">' + C.trees[sy.trees[0]] + ' ' + a + '</button>＋<button data-tree="' + sy.trees[1] + '">' + C.trees[sy.trees[1]] + ' ' + b + '</button></div>';
+      [1, 2].forEach(function (k) {
+        html += '<div class="sperk' + (t >= k ? ' got' : '') + '"><em>' + R[k - 1].name + '</em>' + S.styleText(sy, k, h.lvl).join('；') + '</div>';
+      });
+      html += '</div>';
+    });
+    return html + '</div>';
+  }
 
   function skillTip(id) {
     var sk = S.SKILLS[id], h = G.hero, lv = S.slvl(h, id);
@@ -632,6 +648,7 @@
                (sk.pre ? '　前置：' + S.SKILLS[sk.pre].name : '') + '</div>';
     if (lv) html += '<div class="tt-h">目前 ' + lv + ' 級</div>' + S.skillDesc(id, lv).map(function (l) { return '<div>' + l + '</div>'; }).join('');
     if ((h.skills[id] || 0) < S.SKILL_MAX) html += '<div class="tt-h">' + (lv ? '下一級' : '第 1 級') + '</div>' + S.skillDesc(id, lv + 1).map(function (l) { return '<div class="tt-next">' + l + '</div>'; }).join('');
+    if (S.synText) html += S.synText(h, sk);
     return html;
   }
 
@@ -756,7 +773,7 @@
       renderPanel(); G.save(); return;
     }
     if (d.autogo != null) { S.Auto.toggle(); if (S.Auto.on) close(); else renderPanel(); return; }
-    if (d.tree != null) { G.tree = +d.tree; renderPanel(); return; }
+    if (d.tree != null) { G.tree = d.tree === 'style' ? 'style' : +d.tree; renderPanel(); return; }
     if (d.attr != null) { var n = ev.shiftKey ? Math.min(5, h.statPts) : 1; h.attr[+d.attr] += n; h.statPts -= n; G.refresh(); }
     else if (d.inv != null) equip(+d.inv);
     else if (d.uneq && G.runeSel && trySocket(h.equip[d.uneq])) { G.refresh(); }

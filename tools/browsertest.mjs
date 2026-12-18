@@ -18,13 +18,13 @@ await page.evaluate(() => { for (let i = 0; i < 3; i++) localStorage.removeItem(
 await page.reload(); await wait(500);
 await page.click('[data-new="0"]'); await wait(300);
 await shot('01-classes');
-const nCls = await page.$$eval('.cls', l => l.length); ok(nCls === 10, '10 class cards');
+const nCls = await page.$$eval('.cls', l => l.length); ok(nCls === 12, '12 class cards');
 await page.click('[data-cls="elementalist"]'); await wait(600);
 ok(await page.$eval('#game', e => !e.hidden), 'game screen shown');
 await shot('02-town');
 // 學技能
 await page.keyboard.press('k'); await wait(200);
-ok(await page.$$eval('[data-tree]', l => l.length) === 20, '20 trees listed');
+ok(await page.$$eval('.tree-list [data-tree]:not([data-tree="style"])', l => l.length) === 20, '20 trees listed');
 await page.click('[data-skill="elementalist.0.0"]'); await wait(100);
 ok(await page.evaluate(() => Sango.G.hero.skills['elementalist.0.0'] === 1 && Sango.G.hero.bar[0] === 'elementalist.0.0'), 'learn skill and auto-bind to bar');
 await page.click('[data-tree="4"]'); await wait(100);

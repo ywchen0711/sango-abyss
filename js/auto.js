@@ -42,6 +42,9 @@
     var h = G.hero, C = S.CLASSES[h.cls], any = false;
     var barTrees = {};
     h.bar.forEach(function (id) { if (id) barTrees[S.SKILLS[id].tree] = 1; });
+    // 快捷列上攻擊技能的連動來源 (投點會讓主力技能變強)
+    var feeds = {};
+    h.bar.forEach(function (id) { if (id && S.SKILLS[id].syn) S.SKILLS[id].syn.forEach(function (s) { if (S.SKILLS[s.id].tree !== S.SKILLS[id].tree) feeds[s.id] = (feeds[s.id] || 0) + s.pct; }); });
     var TB = { bolt: 5, nova: 3, melee: 5, shot: 5, summon: 5, spin: 3, area: 3, aura: 2, curse: 1, trap: 3, buff: 1, passive: 2, dash: 0, heal: 1 };
     while (h.skillPts > 0) {
       var ids = S.CLASS_SKILLS[h.cls].filter(function (id) { return S.canLearn(h, id); });
@@ -57,9 +60,10 @@
       // 1) 主力樹裡剛解鎖的新招先學 1 點  2) 升級快捷列上需求等級最高的攻擊技能  3) 最多開 3 棵樹
       if (!has && barTrees[sk.tree]) return 1000 + sk.req;
       if (!has && nTrees < 3 && (TB[sk.type] || 0) >= 3) return 500 + (TB[sk.type] || 0) * 10 - sk.req;
+      if (!has && feeds[id] && nTrees < 4 && h.lvl >= 12) return 450 + feeds[id];
       if (!has) return -1000;
       var atk = ['melee', 'shot', 'bolt', 'nova', 'area', 'spin', 'trap', 'summon'].indexOf(sk.type) >= 0;
-      return (onBar && atk ? 300 : 0) + (sk.type === 'passive' ? 150 : 0) + (sk.type === 'aura' ? 120 : 0) + sk.req * 5 - has * 4;
+      return (onBar && atk ? 300 : 0) + (feeds[id] ? 180 + feeds[id] * 4 : 0) + (sk.type === 'passive' ? 150 : 0) + (sk.type === 'aura' ? 120 : 0) + sk.req * 5 - has * 4;
     }
     var mi = { str: 0, dex: 1, vit: 2, ene: 3 }[C.main] || 0;
     while (h.statPts >= 5) { h.attr[mi] += 2; h.attr[2] += 2; h.attr[mi === 3 ? 0 : 3] += 1; h.statPts -= 5; any = true; }

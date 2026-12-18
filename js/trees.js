@@ -98,6 +98,26 @@
     mind: function () { return [
       ['passive', { stats: { manaPct: 4, ene: 2 } }], ['passive', { stats: { mregen: 15, mana: 4 } }], ['buff', { mp: 10, dur: 90, stats: { manaShield: [30, 3] } }],
       ['nova', { mp: 9, cd: 3, elem: 'magic', base: 8, radius: 3.5, stun: 1.5 }], ['passive', { stats: { fcr: 3, spellPct: 3 } }]]; },
+    // ---- 琴師：樂曲 (音波新星、群體增益、亂音、自動彈奏) ----
+    song: function (e) { return [
+      ['nova', mix({ mp: 4, elem: e, base: 9, radius: 3.5 }, cold(e))], ['buff', { mp: 8, dur: 30, party: 1, stats: { ias: [10, 2], frw: [10, 2] } }],
+      ['curse', { mp: 8, radius: 4, dur: 8, debuff: { dmg: -30, slow: 30 } }], ['buff', { mp: 15, dur: 30, storm: { elem: e, base: 18, rate: 1.2, radius: 6 } }],
+      ['passive', { stats: mix(st(pctKey(e), 6), { auraPct: 3 }) }]]; },
+    // 迴響：會連鎖彈跳的音彈
+    echo: function (e) { return [
+      ['bolt', mix({ mp: 3, elem: e, base: 7, chain: 2 }, cold(e))], ['bolt', { mp: 6, elem: e, base: 6, count: 2, per: 5, spread: 0.3, chain: 2 }],
+      ['nova', { mp: 9, elem: e, base: 14, radius: 3.5, slow: 25 }], ['bolt', { mp: 12, elem: e, base: 22, chain: 5, pierce: 1 }],
+      ['passive', { stats: { spellPct: 4, fcr: 3 } }]]; },
+    // ---- 劍仙：飛劍 (追蹤、分光、劍陣、萬劍) ----
+    flysword: function (e) { return [
+      ['bolt', mix({ mp: 3, elem: e, base: 8, homing: 1, speed: 12 }, cold(e))], ['bolt', { mp: 6, elem: e, base: 6, count: 3, per: 4, spread: 0.5, homing: 1, pierce: 1 }],
+      ['trap', { mp: 9, max: 3, dur: 14, rate: 0.8, shot: { elem: e, base: 9, pierce: 1, speed: 14 } }], ['nova', { mp: 14, cd: 3, elem: e, base: 30, radius: 4.5 }],
+      ['passive', { stats: mix(st(pctKey(e), 6), { crit: 1 }) }]]; },
+    // 劍心：劍遁衝刺、劍氣、心劍、劍域 (身邊自動出劍)
+    swordheart: function () { return [
+      ['dash', { mp: 6, pct: 60, range: 8, aoe: 1.8 }], ['melee', { mp: 4, pct: 20, aoe: 1.8, elem: { magic: 10 } }],
+      ['bolt', { mp: 6, elem: 'magic', base: 11, pierce: 1, speed: 15 }], ['buff', { mp: 14, dur: 20, storm: { elem: 'magic', base: 20, rate: 1.0, radius: 5 } }],
+      ['passive', { stats: { crit: 1, ias: 2, spellPct: 2 } }]]; },
     shadow: function () { return [
       ['summon', { mp: 16, minion: 'shadow', count: 1, max: 1 }], ['dash', { mp: 9, pct: 120, range: 9, crit: 25 }], ['nova', { mp: 9, cd: 3, elem: 'magic', base: 8, radius: 3.5, stun: 1.5 }],
       ['summon', { mp: 24, minion: 'shadowLord', count: 1, max: 1 }], ['passive', { stats: { dodge: 2 } }]]; }
@@ -324,6 +344,50 @@
       ['crit', [], '精準', '瞄準 致命擊 狙擊弩 專注 神準'],
       ['mind', [], '巧思', '巧思 調息 能量盾 震盪波 發明'],
       ['spell', ['cold'], '冷凍', '冷凍彈 冷凍新星 冷凍霧 冷凍砲 冷凍精通']
+    ],
+    qinshi: [
+      ['song', ['magic'], '琴音', '清音 流水 斷弦 高山 琴心'],
+      ['song', ['light'], '琵琶', '輪指 掃弦 十面埋伏 驚雷曲 琵琶精通'],
+      ['song', ['cold'], '簫聲', '寒簫 簫聲咽 凝霜調 霜天曉角 簫藝精通'],
+      ['song', ['fire'], '戰鼓', '鼓點 擂鼓 焚陣鼓 炎鼓陣 鼓藝精通'],
+      ['song', ['poison'], '笛', '迷笛 引蛇調 瘴笛 百蟲曲 笛藝精通'],
+      ['echo', ['magic'], '迴響', '回聲彈 雙聲 三疊 餘音 迴響精通'],
+      ['echo', ['light'], '雷音', '雷音彈 雙雷 雷鳴 霹靂弦 雷音精通'],
+      ['aura', ['magic'], '曲境', '激昂曲 安神曲 回春曲 魔音曲 輕快曲'],
+      ['aura2', ['light'], '樂章', '和弦 凝神調 刺耳音 雷音場 合奏'],
+      ['curse', [], '亂音', '靡靡之音 破陣曲 遲滯調 失諧 定魂曲'],
+      ['holy', [], '清心', '清心曲 音彈 淨心曲 共鳴爆 長歌'],
+      ['mind', [], '律', '調弦 吐納 音障 獅子吼 天籟'],
+      ['summon', ['wisp', 'decoy', 'snake'], '聲靈', '音靈 回聲人 知音 蛇舞 群靈合唱'],
+      ['spell2', ['magic'], '天籟', '碎音 天音 震魂 天籟之音 天籟精通'],
+      ['move', [], '舞步', '旋步 飄移 輕舞 閃身 舞姿'],
+      ['guard', [], '霓裳', '霓裳 抗音 羽衣 迴旋 長袖'],
+      ['cry', [], '高歌', '高歌 進行曲 震音 血歌 凱歌'],
+      ['trap', ['light'], '琴弦陣', '弦陣 雙弦陣 斷弦雷 七弦陣 弦陣精通'],
+      ['crit', [], '絕響', '絕響 刺弦 弦箭 專注 絕唱'],
+      ['bow', [], '飛弦', '弦刃 多弦 穿心弦 弦雨 飛弦精通']
+    ],
+    jianxian: [
+      ['flysword', ['magic'], '御劍', '御劍術 分光劍 劍陣 萬劍歸宗 御劍精通'],
+      ['flysword', ['light'], '雷劍', '雷劍 分雷劍 雷劍陣 天雷劍雨 雷劍精通'],
+      ['flysword', ['cold'], '冰劍', '冰魄劍 分冰劍 冰劍陣 雪落千山 冰劍精通'],
+      ['flysword', ['fire'], '炎劍', '赤霄 分炎劍 炎劍陣 焚天劍 炎劍精通'],
+      ['swordheart', [], '劍心', '劍遁 劍氣斬 心劍 劍域 劍心通明'],
+      ['blade', [], '快劍', '雙劍 三疊劍 劍舞 迴風劍 快劍精通'],
+      ['melee', [], '劍法', '刺劍 連劍 橫劍 縮地 劍法精通'],
+      ['elemMelee', ['magic'], '劍罡', '劍罡 罡氣斬 罡風旋 罡雷震 劍罡精通'],
+      ['elemMelee', ['cold'], '寒鋒', '寒鋒 冰裂 寒旋 冰封劍 寒鋒精通'],
+      ['move', [], '遁術', '飛遁 瞬身 御風 化影 縱地'],
+      ['crit', [], '劍意', '劍意 一劍封喉 飛劍 凝劍 劍神'],
+      ['guard', [], '道體', '道體 抗邪 金光咒 劍盾 長生'],
+      ['mind', [], '丹田', '內丹 周天 護體罡 喝劍 歸元'],
+      ['spell', ['light'], '雷法', '掌心雷 雷光陣 雷池 五雷正法 雷法精通'],
+      ['spell2', ['fire'], '丹火', '丹火彈 三昧真火 火龍 天火 丹火精通'],
+      ['summon', ['shadow', 'automaton', 'golem'], '劍靈', '劍靈 劍傀 靈契 劍魄巨人 劍靈令'],
+      ['trap', ['magic'], '劍樁', '劍樁 四象劍陣 劍雷 誅仙陣 劍樁精通'],
+      ['aura2', ['cold'], '道場', '抗邪場 凝神場 劍氣場 寒霜場 道心場'],
+      ['curse', [], '符咒', '定身符 破甲符 縛足符 化元符 鎮魂符'],
+      ['holy', [], '丹道', '服丹 丹光 淨體 丹爆 金丹']
     ]
   };
 

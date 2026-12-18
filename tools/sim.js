@@ -1,10 +1,10 @@
 // 無頭測試：資料完整、地圖可走、每個職業用機器人打幾層。node tools/sim.js [floors] [seconds-per-floor]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 global.window = {};
-for (const f of ['data.js', 'trees.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'wild.js', 'catalog.js', 'runes.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
+for (const f of ['data.js', 'trees.js', 'build.js', 'items.js', 'world.js', 'game.js', 'legend.js', 'wild.js', 'catalog.js', 'runes.js', 'events.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), { filename: f });
 const S = window.Sango, G = S.G;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
-ok(S.CLASS_KEYS.length === 10, '10 classes');
+ok(S.CLASS_KEYS.length === 12, '12 classes');
 ok(S.CLASS_KEYS.every(c => S.CLASSES[c].trees.length === 20 && S.CLASS_SKILLS[c].length === 100), 'every class has 20 trees / 100 skills: ' + S.CLASS_KEYS.map(c => S.CLASS_SKILLS[c].length).join(','));
 ok(S.CLASS_KEYS.every(c => S.CLASSES[c].trees.map((x, i) => i).every(t => S.CLASS_SKILLS[c].some(id => S.SKILLS[id].tree === t && S.SKILLS[id].req === 1))), 'each tree has a level-1 skill');
 const tn = []; S.CLASS_KEYS.forEach(c => { const seen = {}; S.CLASSES[c].trees.forEach(n => { if (seen[n]) tn.push(c + n); seen[n] = 1; }); }); ok(!tn.length, 'tree names unique ' + tn);
@@ -13,7 +13,7 @@ ok(!dup.length, 'skill names unique within class ' + dup);
 ok(Object.values(S.SKILLS).every(sk => sk.type !== 'summon' || S.MINIONS[sk.minion]), 'summons exist');
 ok(Object.values(S.SKILLS).every(sk => !sk.sprite), 'ok');
 // items
-let items = []; for (let i = 0; i < 3000; i++) items.push(S.makeItem(1 + (i % 60), ['normal', 'magic', 'rare', 'unique'][i % 4], { cls: S.CLASS_KEYS[i % 10] }));
+let items = []; for (let i = 0; i < 3000; i++) items.push(S.makeItem(1 + (i % 60), ['normal', 'magic', 'rare', 'unique'][i % 4], { cls: S.CLASS_KEYS[i % 12] }));
 ok(items.every(it => S.itemName(it) && !/undefined/.test(S.itemName(it)) && it.aff.every(a => Number.isFinite(a.v))), 'item names & affixes');
 ok(items.every(it => it.slot !== 'weapon' || (it.dmg[0] > 0 && it.dmg[1] >= it.dmg[0])), 'weapon damage');
 const q = {}; for (let i = 0; i < 20000; i++) { const r = S.rollQuality(0, 1); q[r] = (q[r] || 0) + 1; } console.log('     quality odds', JSON.stringify(q));

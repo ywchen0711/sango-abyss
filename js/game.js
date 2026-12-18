@@ -48,11 +48,8 @@
     if (sk.pre && !h.skills[sk.pre]) return false;
     return true;
   };
-  function synergy(h, sk) {
-    var n = 0;
-    S.CLASS_SKILLS[sk.cls].forEach(function (id) { if (id !== sk.id && S.SKILLS[id].tree === sk.tree) n += h.skills[id] || 0; });
-    return 1 + 0.03 * n;
-  }
+  // 連動加成 (build.js)
+  function synergy(h, sk) { return S.synMul ? S.synMul(h, sk) : 1; }
 
   function addStats(st, src, mul) {
     for (var k in src) {
@@ -65,7 +62,8 @@
   // 增益 / 光環的數值：[1 級, 每級]
   S.buffVals = function (sk, lv, mul) {
     var out = {};
-    for (var k in sk.stats) out[k] = (sk.stats[k][0] + sk.stats[k][1] * (lv - 1)) * (mul || 1);
+    var m = (mul || 1) * (G.hero && G.hero.cls === sk.cls ? synergy(G.hero, sk) : 1);
+    for (var k in sk.stats) out[k] = (sk.stats[k][0] + sk.stats[k][1] * (lv - 1)) * m;
     return out;
   };
 
@@ -90,6 +88,7 @@
       });
     });
     h._setLg = S.setBonus ? S.setBonus(h, st, addStats) : null;   // 套裝加成
+    h._styleLg = S.styleBonus && S.Legend ? S.styleBonus(h, st, addStats) : null;   // 流派加成
     h._st = st;                                   // 讓 slvl 先吃到裝備的技能加成
     // 被動技能
     S.CLASS_SKILLS[h.cls].forEach(function (id) {
@@ -739,7 +738,7 @@
   S.summon = function (sk, lv, x, y) {
     var M = S.MINIONS[sk.minion], h = G.hero, st = G.st, me = G.me;
     if (G.L.solid(x, y)) { x = me.x; y = me.y; }
-    var mul = 1 + st.minionPct / 100;
+    var mul = (1 + st.minionPct / 100) * synergy(h, sk);
     var hp = 30 * (1 + 0.3 * h.lvl) * Math.pow(1.03, h.lvl) * M.hp * (sk.hp || 1) * (1 + 0.1 * (lv - 1)) * mul;
     var dmg = (3 + 1.3 * h.lvl) * Math.pow(1.025, h.lvl) * M.dmg * (sk.dmg || 1) * (1 + 0.12 * (lv - 1)) * mul;
     var e = new Ent({ kind: 'minion', side: 0, skill: sk.id, name: M.name, x: x, y: y, sprite: M.sprite, pal: M.pal, scale: M.scale || 1,
@@ -780,7 +779,7 @@
       else if (e.kind === 'trap') trapAI(L, e, dt);
       if (aura && auraTick && e.kind === 'mon' && aura.dps && dist(e, me) <= aura.radius) {
         var pk = {};
-        for (var k in aura.dps) pk[k] = aura.dps[k] * S.spellPower(G.hero.lvl) * (1 + 0.16 * (auraLv - 1)) * 0.5 * elemMul(k) * (1 + st.auraPct / 100);
+        for (var k in aura.dps) pk[k] = aura.dps[k] * S.spellPower(G.hero.lvl) * (1 + 0.16 * (auraLv - 1)) * 0.5 * elemMul(k) * (1 + st.auraPct / 100) * synergy(G.hero, aura);
         S.hit(me, e, pk, {});
       }
     }

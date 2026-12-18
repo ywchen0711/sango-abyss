@@ -394,6 +394,8 @@
     });
     var SB = h._setLg;                                       // 套裝加成的特效 / 規則
     if (SB) { fx = fx.concat(SB.fx); cond = cond.concat(SB.cond); SB.rules.forEach(function (r) { addRule(R, r); }); }
+    var SY = h._styleLg;                                     // 流派的特效 / 規則
+    if (SY) { fx = fx.concat(SY.fx); SY.rules.forEach(function (r) { addRule(R, r); }); }
     R.size = Math.max(0.55, Math.min(1.8, R.size));
     if (R.glass) st.lifePct = (st.lifePct + 100) / 2 - 100;    // 玻璃大砲：生命上限減半
     st.lg = { fx: fx, rules: R, cond: cond };

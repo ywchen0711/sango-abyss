@@ -58,7 +58,11 @@ window.Abyss = window.Sango = window.Sango || {};
     lancer:    { name: '槍騎',   sprite: 'cavalry',   pal: { a: '#3060c0', b: '#f0f0f8' }, attr: [30, 25, 25, 10], main: 'str',
                  weapon: 'spear', desc: '策馬衝鋒，號令兵士與戰旗。' },
     engineer:  { name: '機關師', sprite: 'crossbow',  pal: { a: '#707880', b: '#f0c040' }, attr: [20, 25, 20, 25], main: 'dex',
-                 weapon: 'crossbow', desc: '連弩與機關塔，火藥炸開一切。' }
+                 weapon: 'crossbow', desc: '連弩與機關塔，火藥炸開一切。' },
+    qinshi:    { name: '琴師',   sprite: 'strategist', pal: { a: '#f4eee0', b: '#c03850' }, attr: [10, 25, 20, 30], main: 'dex',
+                 weapon: 'wand', desc: '以樂為兵：音波、迴響、曲境，琴弦也能殺人。' },
+    jianxian:  { name: '劍仙',   sprite: 'assassin',  pal: { a: '#3a90e0', b: '#3a90e0', n: '#dce8f8', N: '#8aa8d0' }, attr: [20, 30, 15, 20], main: 'dex',
+                 weapon: 'sword', desc: '御劍千里，飛劍、劍陣、劍心合一。' }
   };
   S.CLASS_KEYS = Object.keys(S.CLASSES);
 
