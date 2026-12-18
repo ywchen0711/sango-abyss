@@ -103,7 +103,7 @@
     while (h.pots.hp < c.potHp && h.gold >= price) { h.gold -= price; h.pots.hp++; bought++; }
     while (h.pots.mp < c.potMp && h.gold >= price) { h.gold -= price; h.pots.mp++; bought++; }
     // 背包太滿：好東西放倉庫
-    while (h.inv.length > G.api.INV_MAX - 8 && h.stash.length < G.api.STASH_MAX) h.stash.push(h.inv.shift());
+    while (h.inv.length > G.api.INV_MAX - 8 && G.api.putItem(h.stash, h.inv[0], G.api.STASH_MAX)) h.inv.shift();
     G.msg('營地：賣掉 ' + n + ' 件得 ' + gain + ' 金，買了 ' + bought + ' 瓶藥水', '#f8d838');
     if (n || bought) S.sound('coin');
     G.save();
@@ -132,7 +132,7 @@
     if (g.skip) return false;
     if (g.gold) return true;
     if (g.it.potion) return G.hero.pots[g.it.potion] < 30;
-    if (g.it.elixir || g.it.rune != null || (g.it.sockets || 0) >= 3) return G.hero.inv.length < G.api.INV_MAX;
+    if (g.it.elixir || g.it.rune != null || (g.it.sockets || 0) >= 3) return G.api.canPut(G.hero.inv, g.it, G.api.INV_MAX);
     return QRANK[g.it.q] >= QRANK[A.cfg().pick] && G.hero.inv.length < G.api.INV_MAX;
   }
 

@@ -6,25 +6,46 @@
   var G = S.G, Rd = S.Render;
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('view');
-  var INV_MAX = 40, STASH_MAX = 400, STASH_PAGE = 80, SLOTS = 3;
+  var INV_MAX = 200, STASH_MAX = 2000, STASH_PAGE = 80, SLOTS = 3;
 
   // ======================= 存檔 =======================
   function key(slot) { return 'abyss-slot-' + slot; }
   S.loadSlot = function (slot) { try { return JSON.parse(localStorage.getItem(key(slot))); } catch (e) { return null; } };
   // 共用寶箱：所有存檔共用，存在 localStorage 'abyss-shared'
-  var SHARED_KEY = 'abyss-shared', SHARED_MAX = 200;
+  var SHARED_KEY = 'abyss-shared', SHARED_MAX = 1000;
   function sharedBox() {
-    if (!G.shared) { try { G.shared = JSON.parse(localStorage.getItem(SHARED_KEY)) || []; } catch (e) { G.shared = []; } }
+    if (!G.shared) { try { G.shared = compact(JSON.parse(localStorage.getItem(SHARED_KEY)) || []); } catch (e) { G.shared = []; } }
     return G.shared;
   }
   function SB() { return G.stashMode === 'shared' ? sharedBox() : G.hero.stash; }
   S.sharedBox = sharedBox;
+  // ---- 堆疊：同一種符石、同一種稀有藥水疊成一格 (it.n = 數量) ----
+  function stackKey(it) { return it.rune != null ? 'r' + it.rune : it.elixir ? 'e' + it.elixir : null; }
+  function findStack(list, it) { var k = stackKey(it); if (k) for (var i = 0; i < list.length; i++) if (list[i] !== it && stackKey(list[i]) === k) return list[i]; return null; }
+  function canPut(list, it, max) { return list.length < max || !!findStack(list, it); }
+  // 放進清單 (能疊就疊)；放不下回傳 false
+  function putItem(list, it, max) {
+    var st = findStack(list, it);
+    if (st) { st.n = (st.n || 1) + (it.n || 1); return true; }
+    if (list.length >= max) return false;
+    list.push(it); return true;
+  }
+  // 從第 i 格拿出一個 (一疊就拆一個出來)
+  function takeOne(list, i) {
+    var it = list[i];
+    if ((it.n || 1) > 1) { it.n--; var one = JSON.parse(JSON.stringify(it)); one.n = 1; one.id = S.newId(); return one; }
+    list.splice(i, 1); delete it.n; return it;
+  }
+  function compact(list) { var out = []; (list || []).forEach(function (it) { if (it) putItem(out, it, 1e9); }); return out; }
+  S.stackKey = stackKey; S.putItem = putItem; S.canPut = canPut; S.takeOne = takeOne;
+  var saveWarnT = -99;
+  function saveFail() { if ((G.time || 0) - saveWarnT > 30) { saveWarnT = G.time || 0; if (G.msg) G.msg('瀏覽器存檔空間不足，請清掉一些倉庫物品', '#ff8080'); } }
   G.save = function () {
-    if (G.shared) { try { localStorage.setItem(SHARED_KEY, JSON.stringify(G.shared)); } catch (e) { /* 空間不足 */ } }
+    if (G.shared) { try { localStorage.setItem(SHARED_KEY, JSON.stringify(G.shared)); } catch (e) { saveFail(); } }
     if (!G.hero || G.slot == null) return;
     var h = G.hero, keep = h._st;
     delete h._st;
-    try { localStorage.setItem(key(G.slot), JSON.stringify(h)); } catch (e) { /* 空間不足 */ }
+    try { localStorage.setItem(key(G.slot), JSON.stringify(h)); } catch (e) { saveFail(); }
     h._st = keep;
   };
 
@@ -108,7 +129,8 @@
     h.bar = h.bar || [null, null, null, null, null, null, null, null];
     h.pots = h.pots || { hp: 0, mp: 0 };
     h.wp = h.wp || [1, 0, 0];
-    h.stash = h.stash || [];
+    h.stash = compact(h.stash);
+    h.inv = compact(h.inv);
     h.wwp = h.wwp || [[], [], []];
     // 傳送點改版：舊存檔「到過第 N 層」→ 啟動 N 以內的所有傳送點
     if (!h.wps) h.wps = h.wp.map(function (n) { return S.WP_AREAS.filter(function (f) { return f <= n; }).concat(n ? [1] : []).filter(function (f, i, a) { return a.indexOf(f) === i; }); });
@@ -293,8 +315,7 @@
     if (g.gold) { h.gold += g.gold; S.sound('coin', G.me); }
     else if (g.it.potion) h.pots[g.it.potion]++;
     else {
-      if (h.inv.length >= INV_MAX) { G.msg('背包已滿', '#ff8080'); return; }
-      h.inv.push(g.it);
+      if (!putItem(h.inv, g.it, INV_MAX)) { G.msg('背包已滿', '#ff8080'); return; }
       S.sound('equip', G.me);
     }
     L.items = L.items.filter(function (x) { return x !== g; });
@@ -487,7 +508,7 @@
   function itemCell(it, attrs) {
     var name = S.itemName(it);
     return '<div class="cell q-' + (it.potion ? 'pot' : it.q) + (G.hero.lvl < (it.req || 0) ? ' low' : '') + (G.runeSel && it.id === G.runeSel ? ' runesel' : '') + '" ' + attrs + ' style="border-color:' + S.itemColor(it) + '">' +
-           '<img class="icon" src="' + S.itemIconURL(it) + '"><span>' + esc(name) + '</span></div>';
+           '<img class="icon" src="' + S.itemIconURL(it) + '"><span>' + esc(name) + '</span>' + ((it.n || 1) > 1 ? '<b class="qty">×' + it.n + '</b>' : '') + '</div>';
   }
   // 紙娃娃預覽 (跟著裝備換)
   var dollURLCache = {};
@@ -502,7 +523,7 @@
     return (dollURLCache[sig] = c.toDataURL());
   }
   function invPanel(h) {
-    var html = '<h2>裝備與背包　<small>金幣 ' + h.gold + '</small></h2><div class="eqwrap"><img class="dollpic" src="' + dollURL(h) + '" alt=""><div class="equip">';
+    var html = '<h2>裝備與背包　<small>金幣 ' + h.gold + '　背包 ' + h.inv.length + ' / ' + INV_MAX + '</small></h2><div class="eqwrap"><img class="dollpic" src="' + dollURL(h) + '" alt=""><div class="equip">';
     ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'].forEach(function (s) {
       var it = h.equip[s];
       html += '<div class="eslot"><small>' + S.SLOTS[s] + '</small>' + (it ? itemCell(it, 'data-uneq="' + s + '"') : '<div class="cell empty"></div>') + '</div>';
@@ -741,11 +762,11 @@
     else if (d.uneq && G.runeSel && trySocket(h.equip[d.uneq])) { G.refresh(); }
     else if (d.uneq) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.inv.push(h.equip[d.uneq]); h.equip[d.uneq] = null; S.sound('equip'); G.refresh(); } }
     else if (d.skill) learn(d.skill);
-    else if (d.buy != null) { var it = G.stock[+d.buy], price = S.itemValue(it) * 3; if (h.gold < price) G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); else if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { h.gold -= price; h.inv.push(it); G.stock.splice(+d.buy, 1); S.sound('coin'); } }
+    else if (d.buy != null) { var it = G.stock[+d.buy], price = S.itemValue(it) * 3; if (h.gold < price) G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); else if (!canPut(h.inv, it, INV_MAX)) G.msg('背包已滿', '#ff8080'); else { h.gold -= price; putItem(h.inv, it, INV_MAX); G.stock.splice(+d.buy, 1); S.sound('coin'); } }
     else if (d.buypot) { var kind = d.buypot.slice(0, 2), cnt = d.buypot.length > 2 ? 5 : 1, pp = potPrice() * cnt; if (h.gold < pp) G.msg('金幣不夠', '#ff8080'); else { h.gold -= pp; h.pots[kind] += cnt; S.sound('coin'); } }
-    else if (d.sellq) { var gain = 0, nn = 0; h.inv = h.inv.filter(function (it) { if (it.q === d.sellq) { gain += S.itemValue(it); nn++; return false; } return true; }); h.gold += gain; if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); } }
-    else if (d.stash != null) { if (SB().length >= (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX)) G.msg('倉庫已滿', '#ff8080'); else SB().push(h.inv.splice(+d.stash, 1)[0]); }
-    else if (d.unstash != null) { if (h.inv.length >= INV_MAX) G.msg('背包已滿', '#ff8080'); else { var got = SB().splice(+d.unstash, 1)[0]; if (G.stashMode === 'shared') got.id = S.newId(); h.inv.push(got); } }
+    else if (d.sellq) { var gain = 0, nn = 0; h.inv = h.inv.filter(function (it) { if (it.q === d.sellq && it.rune == null && !it.elixir) { gain += S.itemValue(it); nn++; return false; } return true; }); h.gold += gain; if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); } }
+    else if (d.stash != null) { if (!putItem(SB(), h.inv[+d.stash], G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX)) G.msg('倉庫已滿', '#ff8080'); else h.inv.splice(+d.stash, 1); }
+    else if (d.unstash != null) { var got = SB()[+d.unstash]; if (!canPut(h.inv, got, INV_MAX)) G.msg('背包已滿', '#ff8080'); else { SB().splice(+d.unstash, 1); if (G.stashMode === 'shared') got.id = S.newId(); putItem(h.inv, got, INV_MAX); } }
     else if (d.reforge) reforge(d.reforge);
     else if (d.unsock) unsock(d.unsock);
     else if (d.gamble) gamble(d.gamble);
@@ -760,7 +781,7 @@
     if (!t) return;
     ev.preventDefault();
     var h = G.hero, i = +t.dataset.inv, it = h.inv[i];
-    if (G.L.town) { h.gold += S.itemValue(it); h.inv.splice(i, 1); S.sound('coin'); G.msg('賣掉 ' + S.itemName(it) + '，得到 ' + S.itemValue(it) + ' 金', '#f8d838'); }
+    if (G.L.town) { var val = S.itemValue(it) * (it.n || 1); h.gold += val; h.inv.splice(i, 1); S.sound('coin'); G.msg('賣掉 ' + S.itemName(it) + ((it.n || 1) > 1 ? ' ×' + it.n : '') + '，得到 ' + val + ' 金', '#f8d838'); }
     else { h.inv.splice(i, 1); S.dropItem(G.L, G.me.x, G.me.y, it); }
     hideTip(); renderPanel(); G.save();
   });
@@ -792,7 +813,7 @@
     var h = G.hero, it = h.inv[i];
     if (G.elixirArm !== it.id || (G.time || 0) - G.elixirArmT > 4) { G.elixirArm = it.id; G.elixirArmT = G.time || 0; G.msg('再點一次就會喝下 ' + S.itemName(it) + '：' + S.ELIXIRS[it.elixir].desc, S.itemColor(it)); return; }
     G.elixirArm = null;
-    h.inv.splice(i, 1);
+    takeOne(h.inv, i);
     if (it.elixir === 'skill') {
       var n = 0; Object.keys(h.skills).forEach(function (k) { n += h.skills[k]; });
       h.skills = {}; h.skillPts += n; h.bar = [null, null, null, null, null, null, null, null]; h.aura = null;
@@ -812,9 +833,9 @@
     if (ri < 0) { G.runeSel = null; return false; }
     if (!it || !it.sockets) { G.msg('這件裝備沒有孔', '#ff8080'); return true; }
     if (it.q !== 'normal' || (it.runes || []).length >= it.sockets) { G.msg('孔已經滿了', '#ff8080'); return true; }
-    var rune = h.inv[ri];
+    var rune = h.inv[ri], stackN = rune.n || 1;
     if (h.lvl < S.RUNES[rune.rune].lvl) { G.msg('等級不足，要 ' + S.RUNES[rune.rune].lvl + ' 級才能用這顆符石', '#ff8080'); return true; }
-    S.socketRune(it, rune); h.inv.splice(ri, 1); G.runeSel = null;
+    S.socketRune(it, takeOne(h.inv, ri)); G.runeSel = stackN > 1 ? rune.id : null;
     if (it.q === 'runeword') { G.msg('符文之語「' + S.itemName(it) + '」誕生了！', S.QUALITY.runeword.color); S.sound('loot_unique'); }
     else { G.msg('鑲入「' + S.RUNES[rune.rune].name + '」（' + it.runes.length + ' / ' + it.sockets + '）', '#e09040'); S.sound('equip'); }
     G.refresh();
@@ -990,7 +1011,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   S.startGame = startGame;    // 測試用
-  G.api = { townPortal: townPortal, drink: drink, potPrice: potPrice, INV_MAX: INV_MAX, STASH_MAX: STASH_MAX, open: open };
+  G.api = { putItem: putItem, canPut: canPut, townPortal: townPortal, drink: drink, potPrice: potPrice, INV_MAX: INV_MAX, STASH_MAX: STASH_MAX, open: open };
   $('panel').addEventListener('change', function (ev) {
     var t = ev.target.closest('[data-aset]'); if (!t) return;
     var c = S.Auto.cfg(), k = t.dataset.aset;

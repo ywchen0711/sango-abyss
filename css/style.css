@@ -86,8 +86,8 @@ table.stats { margin-top: 8px; }
 table.stats td:first-child { color: var(--muted); }
 .equip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .eslot small { display: block; color: var(--muted); font-size: 11px; }
-.bag { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 6px; }
-.cell { height: 54px; border: 2px solid #444; background: #1e1e28; cursor: pointer; padding: 2px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.bag { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 6px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+.cell { position: relative; height: 54px; border: 2px solid #444; background: #1e1e28; cursor: pointer; padding: 2px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .cell i { font-style: normal; font-size: 15px; font-weight: bold; }
 .cell span { font-size: 10px; line-height: 1.1; }
 .cell.empty { cursor: default; border-color: #2a2a34; }
@@ -165,3 +165,4 @@ table.stats td:first-child { color: var(--muted); }
 .aibar { height: 8px; background: #2a2a34; border-radius: 4px; overflow: hidden; }
 .aibar i { display: block; height: 100%; background: #c09030; }
 #btn-ai.on { border-color: #d8a040; color: #f0d080; }
+.cell b.qty { position: absolute; right: 2px; top: 1px; font-size: 11px; color: #ffe8a0; text-shadow: 0 0 2px #000, 1px 1px 0 #000; }
