@@ -76,7 +76,7 @@ class Grid:
                 if any(0 <= x + dx < n and 0 <= y + dy < n and out[y + dy][x + dx] not in '.O'
                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                     out[y][x] = 'O'
-        return [''.join(r).replace('O', 'o') for r in out]
+        return [''.join(r).replace('O', 'o').replace('A', 'a').replace('B', 'b') for r in out]
 
 
 def golem(t):
@@ -124,97 +124,140 @@ def treant(t):
     return s.finish()
 
 
-def beetle(t):
-    s = Grid(24)
-    for i, x in enumerate((6, 10, 14)):
-        dx = (1 if (i + t) % 2 else -1)
-        s.line(x, 15, x + dx, 18, 'b'); s.line(x + dx, 18, x + dx * 2, 21, 'b')
-    s.ell(16.5, 14, 3.5, 3.2, 'd')
-    s.line(18, 13, 20, 9, 'f', 2); s.px(21, 8, 'f'); s.px(21, 7, 'f')
-    s.ell(10, 12, 8, 6, 'a', clip=lambda x, y: y < 17)
-    s.line(10, 6, 10, 16, 'b')
-    s.px(19, 14, 'e')
+def spider(t):
+    s = Grid(32)
+    legs = [((12, 16), (6, 9), (2, 20)), ((12, 18), (4, 14), (1, 27)), ((12, 20), (6, 19), (4, 29)), ((13, 21), (10, 24), (9, 30))]
+    for side in (0, 1):
+        m = (lambda x, y: (x, y)) if side == 0 else (lambda x, y: (31 - x, y))
+        for i, (b, k, f) in enumerate(legs):
+            u = 1 if (i + t + side) % 2 else 0
+            K = m(k[0], k[1] - u); F = m(f[0], f[1] - u)
+            s.line(*m(*b), *K, 'A'); s.line(*K, *F, 'A'); s.px(*K, 'c')
+    s.ell(16, 10.5, 7.5, 7, 'a')                                # 腹部
+    for y, w in ((6, 1), (9, 2), (12, 3)):
+        s.line(16 - w, y + 1, 16, y, 'd'); s.line(16, y, 16 + w, y + 1, 'd')
+    s.ell(16, 19.5, 5, 4.2, 'a')                                # 頭胸
+    for x, y in ((14, 18), (15, 17), (17, 17), (18, 18)):
+        s.px(x, y, 'e')
+    s.px(13, 19, 'e'); s.px(19, 19, 'e')
+    s.line(14, 23, 15, 25, 'f'); s.line(18, 23, 17, 25, 'f')    # 毒牙
     return s.finish()
 
 
-def spider(t):
-    s = Grid(24)
-    for i in range(4):
-        bx = 12 + i * 1.2
-        k = (i + t) % 2
-        s.line(bx, 14, bx - 4 + i * 2.6, 9 + k, 'b'); s.line(bx - 4 + i * 2.6, 9 + k, bx - 6 + i * 4, 21 - k, 'b')
-    s.ell(8, 12, 6.5, 5.5, 'a')
-    s.ell(16, 14, 3.6, 3, 'a')
-    s.px(8, 10, 'd'); s.px(7, 11, 'd'); s.px(8, 11, 'd'); s.px(9, 11, 'd'); s.px(8, 12, 'd'); s.px(8, 13, 'd'); s.px(7, 14, 'd'); s.px(9, 14, 'd'); s.px(8, 14, 'd')
-    s.px(18, 13, 'e'); s.px(19, 14, 'e'); s.px(17, 13, 'e')
-    s.px(20, 16, 'f'); s.px(19, 17, 'f')
+def beetle(t):
+    s = Grid(32)
+    legs = [((9, 20), (6, 24), (4, 27)), ((15, 20), (14, 24), (12, 27)), ((21, 20), (24, 24), (26, 27))]
+    for i, (b, k, f) in enumerate(legs):
+        sh = 1 if (i + t) % 2 else -1
+        s.line(*b, k[0] + sh, k[1], 'B'); s.line(k[0] + sh, k[1], f[0] + sh, f[1], 'B'); s.px(f[0] + sh + 1, f[1], 'B')
+    s.ell(13, 15, 10.5, 8.5, 'a', clip=lambda x, y: y <= 20)    # 圓頂翅鞘
+    s.rect(4, 19, 22, 20, 'b')
+    s.line(5, 10, 8, 8, 'c'); s.line(8, 8, 14, 7, 'c'); s.line(6, 11, 8, 10, 'c')   # 光澤
+    s.line(3, 16, 23, 16, 'b')
+    s.ell(23.5, 15.5, 4.8, 4.8, 'a')                            # 前胸
+    pts = ((27, 18), (28, 15), (29, 12), (29, 9), (28, 7), (26, 6))
+    for a_, b_ in zip(pts, pts[1:]):
+        s.line(*a_, *b_, 'A'); s.line(a_[0] + 1, a_[1], b_[0] + 1, b_[1], 'A')    # 大角
+    s.px(25, 6, 'A'); s.line(24, 11, 25, 10, 'A')
+    s.ell(28, 19, 3, 2.8, 'b')
+    s.px(29, 19, 'e')
     return s.finish()
 
 
 def ape(t):
-    s = Grid(24)
-    s.rect(6, 17, 8, 21 - t, 'a'); s.rect(10, 17, 12, 21, 'a')
-    s.rect(5, 21 - t, 8, 21 - t, 'a'); s.rect(10, 21, 13, 21, 'a')
-    s.ell(10, 12, 6.5, 6, 'a')
-    s.ell(16.5, 8, 4, 3.8, 'a')
-    s.ell(18, 9, 2.3, 2.6, 'f'); s.px(19, 7, 'd'); s.px(19, 10, 'd'); s.px(17, 8, 'e'); s.px(19, 8, 'o')
-    s.rect(15, 11 + t, 17, 19 + t, 'a'); s.ell(16.5, 20 + t, 2, 1.6, 'a')
-    s.rect(4, 11 - t, 5, 15 - t, 'a')
-    s.px(5, 9, 'd'); s.px(7, 7, 'd'); s.px(9, 6, 'd')
+    s = Grid(32)
+    s.rect(10, 23, 13, 29, 'a'); s.rect(18, 23, 21, 29, 'a')    # 腿
+    s.rect(9, 29, 13, 29, 'b'); s.rect(18, 29, 22, 29, 'b')
+    a1, a2 = (t, -t)
+    s.rect(4, 14 + a1, 8, 25 + a1, 'a'); s.ell(6, 26.5 + a1, 2.8, 2.2, 'a')     # 手臂垂到地上
+    s.rect(23, 14 + a2, 27, 25 + a2, 'a'); s.ell(25, 26.5 + a2, 2.8, 2.2, 'a')
+    s.ell(16, 18, 8, 7.5, 'a')                                  # 胸、肚
+    s.ell(9, 13, 4.5, 4, 'a'); s.ell(23, 13, 4.5, 4, 'a')       # 肩膀
+    s.ell(16, 20, 4.5, 4.5, 'f')                                # 肚皮
+    s.ell(16, 8, 5.2, 5, 'a')                                   # 頭
+    s.line(12, 6, 20, 6, 'b')                                   # 眉骨
+    s.px(14, 7, 'e'); s.px(18, 7, 'e')
+    s.rect(15, 7, 17, 11, 'd'); s.px(16, 6, 'd')                # 紅色長鼻
+    s.line(14, 9, 14, 11, 'D'); s.line(18, 9, 18, 11, 'D')      # 藍色頰紋
+    s.px(13, 10, 'f'); s.px(19, 10, 'f')
+    s.line(15, 12, 17, 12, 'o')
+    s.line(13, 3, 16, 2, 'c'); s.line(16, 2, 19, 3, 'c')        # 頭頂毛
     return s.finish()
 
 
 def toad(t):
-    s = Grid(24)
-    s.ell(6, 18 + t * 0.4, 3.6, 2.6, 'a')
-    s.ell(12, 15 - t * 0.6, 9, 6, 'a', clip=lambda x, y: y < 21)
-    s.ell(14, 18, 6, 2.6, 'f')
-    s.ell(16, 9 - t * 0.6, 2.4, 2.2, 'a'); s.px(16, 8 - t, 'e'); s.px(17, 8 - t, 'o')
-    s.line(13, 15 - t, 21, 15 - t, 'o')
-    s.rect(17, 18, 19, 21, 'a'); s.rect(16, 21, 20, 21, 'a')
-    for x, y in ((7, 11), (10, 10), (5, 14), (9, 14), (12, 12)):
-        s.px(x, y - t, 'd')
+    s = Grid(32)
+    up = t
+    s.ell(9, 23 - up, 6, 4.5, 'a')                               # 後腿 (大腿)
+    s.rect(3, 27, 12, 28, 'a'); s.px(2, 28, 'a'); s.px(13, 28, 'a')
+    s.ell(15, 20 - up, 11, 7.5, 'a', clip=lambda x, y: y <= 26)  # 身體
+    s.ell(19, 24 - up, 7, 3, 'f', clip=lambda x, y: y <= 26)     # 肚子
+    s.ell(21, 12 - up, 3.6, 3.4, 'a')                            # 凸眼
+    s.ell(21.5, 12 - up, 2, 2, 'e'); s.px(22, 12 - up, 'o'); s.px(21, 11 - up, 'o')
+    s.line(18, 20 - up, 22, 21 - up, 'o'); s.line(22, 21 - up, 26, 20 - up, 'o')   # 大嘴
+    s.px(26, 17 - up, 'o')                                       # 鼻孔
+    s.line(23, 23, 24, 28, 'A'); s.line(24, 23, 25, 28, 'A'); s.rect(23, 28, 27, 28, 'A')   # 前腳
+    for x, y in ((8, 16), (12, 14), (6, 20), (11, 18), (15, 15), (16, 18), (9, 13)):
+        s.px(x, y - up, 'd'); s.px(x + 1, y - up, 'D')
     return s.finish()
 
 
 def bat(t):
-    s = Grid(20)
+    s = Grid(24)
+    sh = (10, 11); bot = (11, 15)
     if t == 0:
-        s.tri((10, 9), (1, 2), (3, 13), 'b'); s.tri((10, 9), (19, 2), (17, 13), 'b')
-        s.line(10, 9, 1, 2, 'a'); s.line(10, 9, 19, 2, 'a')
+        wrist, tips = (5, 3), [(0, 5), (1, 10), (4, 14)]
     else:
-        s.tri((10, 9), (1, 15), (4, 7), 'b'); s.tri((10, 9), (19, 15), (16, 7), 'b')
-        s.line(10, 9, 1, 15, 'a'); s.line(10, 9, 19, 15, 'a')
-    s.ell(10, 10, 2.8, 4, 'a')
-    s.ell(11, 6, 2.4, 2.2, 'a'); s.px(10, 3, 'a'); s.px(12, 3, 'a')
-    s.px(12, 6, 'e'); s.px(11, 8, 'f')
-    s.line(9, 14, 9, 17, 'o'); s.line(11, 14, 11, 17, 'o')
+        wrist, tips = (4, 12), [(0, 17), (3, 20), (7, 19)]
+    for side in (0, 1):
+        m = (lambda p: p) if side == 0 else (lambda p: (23 - p[0], p[1]))
+        S0, B0, W0 = m(sh), m(bot), m(wrist)
+        T = [m(p) for p in tips]
+        s.tri(S0, W0, T[0], 'B'); s.tri(S0, T[0], T[1], 'B'); s.tri(S0, T[1], T[2], 'B'); s.tri(S0, T[2], B0, 'B')
+        for a_, b_ in zip(T, T[1:] + [B0]):                    # 翼膜下緣的弧形缺口
+            cx, cy = (a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2
+            dx, dy = cx - S0[0], cy - S0[1]; L = (dx * dx + dy * dy) ** 0.5 or 1
+            s.ell(cx + dx / L * 1.4, cy + dy / L * 1.4, 1.6, 1.6, '.')
+        s.line(*S0, *W0, 'A'); [s.line(*W0, *p, 'A') for p in T]
+        s.px(W0[0], W0[1] - 1, 'f')                            # 翼爪
+    s.ell(12, 13, 3, 4.5, 'a')                                  # 身體
+    s.ell(12, 7.5, 3.2, 2.8, 'a')                               # 頭
+    s.tri((9, 7), (9.5, 1.5), (11.5, 5.5), 'a'); s.tri((15, 7), (14.5, 1.5), (12.5, 5.5), 'a')
+    s.px(10, 4, 'd'); s.px(14, 4, 'd')
+    s.px(11, 7, 'e'); s.px(13, 7, 'e'); s.px(11, 9, 'f'); s.px(13, 9, 'f')
+    s.line(11, 17, 11, 19, 'B'); s.line(13, 17, 13, 19, 'B')
     return s.finish()
 
 
 def mushroom(t):
-    s = Grid(20)
-    s.rect(7 - t, 15, 8 - t, 18, 'f'); s.rect(11 + t, 15, 12 + t, 18, 'f')
-    s.ell(10, 13, 4, 4.5, 'f')
-    s.ell(10, 8 - t * 0.5, 8.5, 6, 'a', clip=lambda x, y: y <= 9 - t)
-    s.rect(3, 9 - t, 17, 9 - t, 'b')
-    for x, y in ((6, 5), (11, 3), (14, 6), (8, 7)):
-        s.ell(x + 0.5, y + 0.5 - t * 0.5, 1.3, 1, 'd')
-    s.px(11, 12, 'o'); s.px(13, 12, 'o'); s.px(12, 14, 'o')
-    s.line(7, 12, 4, 14 + t, 'f')
+    s = Grid(24)
+    s.rect(8 - t, 19, 10 - t, 22, 'f'); s.rect(7 - t, 22, 10 - t, 22, 'f')   # 腳
+    s.rect(13 + t, 19, 15 + t, 22, 'f'); s.rect(13 + t, 22, 16 + t, 22, 'f')
+    s.ell(12, 16, 4.8, 5, 'f')                                   # 菌柄身體
+    s.line(8, 15, 4, 18 + t, 'f'); s.line(16, 15, 20, 17 - t, 'f')  # 手
+    cy = 9 - t * 0.5
+    s.ell(12, cy, 10.5, 7, 'a', clip=lambda x, y: y <= cy + 1.5)    # 菌傘
+    s.rect(3, int(cy + 2), 21, int(cy + 2), 'F')                     # 菌褶
+    s.rect(6, int(cy + 3), 18, int(cy + 3), 'F')
+    for x, y, r in ((7, 5, 1.6), (13, 3.5, 1.4), (17, 7, 1.5), (10, 8, 1.1), (4, 9, 0.9)):
+        s.ell(x, y + cy - 9, r, r * 0.9, 'd')                        # 斑點
+    s.px(13, 15, 'o'); s.px(15, 15, 'o'); s.line(13, 17, 15, 17, 'o'); s.px(12, 16, 'D'); s.px(16, 16, 'D')
     return s.finish()
 
 
 def slime(t):
-    s = Grid(20)
+    s = Grid(24)
     if t == 0:
-        s.ell(10, 13, 7.5, 6, 'a', clip=lambda x, y: y <= 17)
-        s.ell(10.5, 6.5, 2, 2, 'a')
+        s.ell(12, 15, 9, 7.5, 'a', clip=lambda x, y: y <= 21)
+        s.ell(12.5, 7.5, 2.6, 2.6, 'a'); s.ell(12, 5, 1.4, 1.6, 'a')
     else:
-        s.ell(10, 14, 8.5, 5, 'a', clip=lambda x, y: y <= 17)
-    s.px(12, 12 + t, 'e'); s.px(14, 12 + t, 'e'); s.px(12, 13 + t, 'o'); s.px(14, 13 + t, 'o')
-    s.line(12, 15 + t, 14, 15 + t, 'o')
-    s.px(6, 15, 'd'); s.px(8, 16, 'd'); s.px(5, 12, 'd')
+        s.ell(12, 16.5, 10.5, 6, 'a', clip=lambda x, y: y <= 21)
+    s.rect(4, 21, 20, 21, 'b') if t == 0 else s.rect(2, 21, 22, 21, 'b')
+    s.line(6, 12 + t * 2, 8, 10 + t * 2, 'c'); s.line(8, 10 + t * 2, 10, 9 + t * 2, 'c'); s.px(6, 13 + t * 2, 'c')   # 反光
+    s.ell(7, 18, 1.4, 1.2, 'd'); s.ell(16, 19, 1, 1, 'd'); s.px(10, 19, 'd')   # 體內泡泡
+    y = 14 + t * 2
+    s.rect(13, y, 14, y + 1, 'o'); s.rect(17, y, 18, y + 1, 'o'); s.px(13, y, 'e'); s.px(17, y, 'e')
+    s.line(14, y + 3, 17, y + 3, 'o')
     return s.finish()
 
 
