@@ -12,7 +12,7 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
   const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 3; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(800);
 await page.screenshot({ path: path.join(shots, 'town.png') });

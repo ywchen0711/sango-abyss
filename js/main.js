@@ -6,7 +6,7 @@
   var G = S.G, Rd = S.Render;
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('view');
-  var INV_MAX = 200, STASH_MAX = 2000, STASH_PAGE = 80, SLOTS = 3;
+  var INV_MAX = 200, STASH_MAX = 2000, STASH_PAGE = 80, SLOTS = 12;
 
   // ======================= 存檔 =======================
   function key(slot) { return 'abyss-slot-' + slot; }
@@ -63,11 +63,11 @@
     var h = '<div class="slots">';
     for (var i = 0; i < SLOTS; i++) {
       var d = S.loadSlot(i);
-      h += '<div class="slot">';
+      h += '<div class="slot' + (d ? '' : ' free') + '"><i class="no">' + (i + 1) + '</i>';
       if (d) {
-        h += '<img src="' + iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls)) + '"><div><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
-             S.DIFFS[d.diff].name + '・最遠到 ' + areaName(d.wp[d.diff] || 1) + '</div><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button>';
-      } else h += '<div class="empty">空的存檔欄</div><button data-new="' + i + '">建立角色</button>';
+        h += '<img src="' + iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls)) + '"><div class="info"><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
+             S.DIFFS[d.diff].name + '・最遠到 ' + areaName(d.wp[d.diff] || 1) + '</div><div class="act"><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button></div>';
+      } else h += '<div class="info empty">空的存檔欄</div><div class="act"><button data-new="' + i + '">建立角色</button></div>';
       h += '</div>';
     }
     h += '</div><div id="picker" hidden></div>';

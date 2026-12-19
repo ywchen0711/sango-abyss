@@ -13,9 +13,9 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 3; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); });
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 3; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(300);
 const ncls = await page.$$eval('[data-cls]', b => b.length);

@@ -9,10 +9,14 @@ button:hover { background: var(--btn-hover); }
 #title { height: 100%; overflow: auto; padding: 24px; text-align: center; }
 #title h1 { font-size: 34px; letter-spacing: 4px; margin: 12px 0 4px; color: var(--gold); text-shadow: 3px 3px 0 #000; }
 .sub { color: var(--muted); margin: 0 0 18px; }
-.slots { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-.slot { width: 280px; background: #20202c; border: 3px solid #000; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.slot img { width: 48px; height: 48px; image-rendering: pixelated; }
-.slot .empty { color: var(--muted); padding: 22px 0; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; max-width: 1280px; margin: 0 auto; }
+.slot { position: relative; background: #20202c; border: 3px solid #000; padding: 8px 10px 8px 30px; display: flex; align-items: center; gap: 10px; text-align: left; min-height: 72px; }
+.slot.free { opacity: 0.75; }
+.slot .no { position: absolute; left: 6px; top: 4px; font-style: normal; font-size: 12px; color: var(--muted); }
+.slot img { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
+.slot .info { flex: 1; font-size: 13px; line-height: 1.4; }
+.slot .act { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.slot .empty { color: var(--muted); }
 .slot button.small { font-size: 12px; padding: 2px 8px; background: #3a2020; }
 #picker { max-width: 1100px; margin: 26px auto; }
 #picker h2 { color: var(--gold); }

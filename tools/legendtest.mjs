@@ -16,7 +16,7 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 await page.goto('http://local.test/'); await wait(500);
 // 暗金裝備 + AI 流程 (用假的模型) + 倉庫 400 格。node tools/legendtest.mjs [截圖資料夾]
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 3; i++) localStorage.removeItem('abyss-slot-' + i); localStorage.removeItem('abyss-llm'); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); localStorage.removeItem('abyss-llm'); });
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(500);
 // 1) 沒開 AI：掉落直接是程式產生的暗金

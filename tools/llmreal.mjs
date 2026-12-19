@@ -15,7 +15,7 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
   r.respond({ status: 200, contentType: type, body: fs.readFileSync(f) }); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 await page.goto('https://local.test/'); await wait(500);
-await page.evaluate(m => { for (let i = 0; i < 3; i++) localStorage.removeItem('abyss-slot-' + i); localStorage.setItem('abyss-llm', '1'); localStorage.setItem('abyss-llm-model', m); }, MODEL);
+await page.evaluate(m => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); localStorage.setItem('abyss-llm', '1'); localStorage.setItem('abyss-llm-model', m); }, MODEL);
 await page.reload(); await wait(500);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
 const t0 = Date.now(); let last = '';
