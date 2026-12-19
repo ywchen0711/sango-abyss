@@ -28,7 +28,7 @@
       pal: { o: '#1c0c28', a: '#8048b8', b: '#48287a', c: '#b080e0', d: '#ff80d8', D: '#b04898', e: '#ffc8f0' } }
   ];
   S.BEAST_FORMS = FORMS; S.BEAST_COLORS = COLORS;
-  S.BEAST_BASE = { f: '#e8d8b8', F: '#a89070', k: '#7a5028', K: '#4a2c14', w: '#f0ece2', p: '#1a1418' };
+  S.BEAST_BASE = { f: '#e8d8b8', F: '#a89070', k: '#7a5028', K: '#4a2c14', w: '#f0ece2', p: '#1a1418', r: '#e02818', y: '#ffe040' };
 
   FORMS.forEach(function (F, fi) {
     COLORS.forEach(function (C) {
