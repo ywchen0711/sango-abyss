@@ -401,7 +401,7 @@
   function castRight() { if (G.rightSlot != null) castSlot(G.rightSlot); }
 
   window.addEventListener('keydown', function (ev) {
-    if (!G.hero || $('game').hidden || ev.target.tagName === 'INPUT') return;
+    if (!G.hero || $('game').hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
     var k = ev.key.toLowerCase();
     if (/^[1-8]$/.test(k)) {
       if (openPanel === 'skills' && G.hoverSkill) { assign(+k - 1, G.hoverSkill); return; }
@@ -417,6 +417,8 @@
     else if (k === 'r') townPortal();
     else if (k === 'a') S.Auto.toggle();
     else if (k === 'o') toggle('auto');
+    else if (k === 'v') toggle('advisor');
+    else if (k === 'n') toggle('notes');
     else if (k === 'escape' || k === ' ') { if (openPanel) close(); else if (k === ' ') ev.preventDefault(); }
   });
 
@@ -478,6 +480,12 @@
     else if (openPanel === 'help') html += helpPanel();
     else if (openPanel === 'auto') html += S.Auto.panel();
     else if (openPanel === 'ai') html += aiPanel();
+    else if (openPanel === 'advisor') {
+      var AV = S.Advisor;
+      html += AV.panel(h);
+      if (!(AV.last && AV.last.hero === h && AV.last.mode === AV.mode)) AV.run(h, function () { if (openPanel === 'advisor') renderPanel(); });
+    }
+    else if (openPanel === 'notes') html += S.Advisor.notesPanel(h);
     p.className = 'panel panel-' + openPanel;
     p.innerHTML = html;
   }
@@ -758,10 +766,12 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
+    var t = ev.target.closest('[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
+    if (d.adv || d.advmode) { S.Advisor.click(d, h, renderPanel); return; }
+    if (d.note) { S.Advisor.noteClick(d, h, renderPanel, open); return; }
     if (d.aion != null) { S.LLM.enable(d.aion === '1'); renderPanel(); return; }
     if (d.aimodel) { var was = S.LLM.wanted(); S.LLM.enable(was, d.aimodel); if (was && S.LLM.state === 'ready') { S.LLM.state = 'off'; S.LLM.start(); } renderPanel(); return; }
     if (d.smode) { G.stashMode = d.smode; if (d.smode === 'shared') G.shared = null; G.stashPage = 0; renderPanel(); return; }
@@ -824,6 +834,7 @@
     showTip(tip, ev);
   });
   $('panel').addEventListener('mousemove', function (ev) { moveTip(ev); });
+  $('panel').addEventListener('input', function (ev) { if (ev.target.dataset && ev.target.dataset.nf) S.Advisor.noteInput(ev.target, G.hero); });
 
   // 稀有藥水：點兩下才喝 (怕誤點)
   function drinkElixir(i) {
