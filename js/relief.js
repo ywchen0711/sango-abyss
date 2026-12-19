@@ -11,7 +11,9 @@
   var R = S.Relief = { E: E };
 
   // ======================= 地面材質 =======================
-  var M = { grass: 0, dirt: 1, sand: 2, rock: 3, brick: 4, sandstone: 5, water: 6, snow: 7, lava: 8, slab: 9, ash: 10, step: 11, ice: 12, moor: 13, gold: 14 };
+  var M = { grass: 0, dirt: 1, sand: 2, rock: 3, brick: 4, sandstone: 5, water: 6, snow: 7, lava: 8, slab: 9, ash: 10, step: 11, ice: 12, moor: 13, gold: 14,
+            redrock: 15, sinter: 16, algaeY: 17, algaeO: 18, spring: 19, marble: 20, karst: 21, desert: 22, granite: 23, board: 24, hedge: 25 };
+  function wet(m) { return m === M.water || m === M.lava || m === M.spring; }
   R.M = M;
   // top: [底色, 雜色, 亮點]   face: [底色, 暗, 亮]
   var MAT = [
@@ -29,7 +31,18 @@
     { top: ['#9a9080', '#8a8070', '#b0a694'], face: ['#7a7060', '#4a4438', '#8e8474'], pat: 'step' },
     { top: ['#a8d0e8', '#9cc6e0', '#d0e8f6'], face: ['#6890b0', '#46708e', '#88b0cc'], pat: 'rock' },
     { top: ['#4e6a3c', '#466236', '#5e7a48'], face: ['#4a3a2a', '#2e2418', '#5a4834'], pat: 'soil' },
-    { top: ['#e0b840', '#c89a28', '#fff0a0'], face: ['#a07818', '#705008', '#c89a28'], pat: 'block' }
+    { top: ['#e0b840', '#c89a28', '#fff0a0'], face: ['#a07818', '#705008', '#c89a28'], pat: 'block' },
+    { top: ['#c4703e', '#b8663a', '#d68a54'], face: ['#b05a32', '#7a3a1e', '#d08048'], pat: 'strata' },      // 紅岩 (大峽谷)
+    { top: ['#d8d2c0', '#ccc6b2', '#e4e0d2'], face: ['#b8b0a0', '#8a8274', '#cfc8b8'], pat: 'rock' },        // 矽華 (溫泉白地)
+    { top: ['#d8b03a', '#c8a030', '#e8c458'], face: ['#a88028', '#7a5a18', '#c09838'], pat: 'soil' },        // 黃色菌毯
+    { top: ['#c8642a', '#b85a24', '#d87838'], face: ['#9a4a1c', '#6a3010', '#b05a28'], pat: 'soil' },        // 橘色菌毯
+    { top: ['#2a8ab8', '#2280b0', '#58aed4'], face: ['#1a5a7a', '#104a66', '#2a6a8a'], pat: 'water' },       // 溫泉水
+    { top: ['#d4d0c6', '#c8c4ba', '#e2ded4'], face: ['#b4aea2', '#88827a', '#c8c2b6'], pat: 'block' },       // 漢白玉
+    { top: ['#4a7a3a', '#426e34', '#5e8e48'], face: ['#8a8c80', '#5e6058', '#a4a698'], pat: 'karst' },       // 喀斯特石灰岩
+    { top: ['#cdb48a', '#c2a87e', '#dac29a'], face: ['#b09060', '#86683e', '#c4a474'], pat: 'soil' },        // 沙漠土
+    { top: ['#c0a47c', '#b49870', '#d0b48c'], face: ['#a88a62', '#7a6244', '#bc9e76'], pat: 'rock' },        // 花崗岩
+    { top: ['#8a6a44', '#7a5c3a', '#a07e54'], face: ['#5a4028', '#3a2818', '#6e4e30'], pat: 'plank' },       // 木棧道
+    { top: ['#3a6a2a', '#325e24', '#4e8238'], face: ['#2e5420', '#1e3a14', '#3e6a2c'], pat: 'hedge' }        // 樹籬
   ];
   function h2(x, y, k) { var h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
   var tcache = {};
@@ -47,6 +60,8 @@
     if (P.pat === 'brick') { for (y = 0; y < 16; y += 4) { g.fillRect(0, y, 16, 1); for (x = (y / 4 % 2) * 4; x < 16; x += 8) g.fillRect(x, y, 1, 4); } }
     else if (P.pat === 'block') { g.fillRect(0, 0, 16, 1); g.fillRect(0, 8, 16, 1); g.fillRect(v % 2 ? 5 : 11, 0, 1, 8); g.fillRect(v % 2 ? 12 : 3, 8, 1, 8); }
     else if (P.pat === 'step') { for (y = 0; y < 16; y += 4) { g.fillStyle = P.face[1]; g.fillRect(0, y + 3, 16, 1); g.fillStyle = P.top[2]; g.fillRect(0, y, 16, 1); } }
+    else if (P.pat === 'plank') { g.fillStyle = P.face[1]; for (y = 3; y < 16; y += 4) g.fillRect(0, y, 16, 1); g.fillRect(v % 2 ? 6 : 10, 0, 1, 3); g.fillRect(v % 2 ? 2 : 13, 8, 1, 3); }
+    else if (P.pat === 'hedge' || P.pat === 'karst') { for (var hl = 0; hl < 6; hl++) { var hx = Math.floor(h2(v, hl, 21 + m) * 14), hy = Math.floor(h2(hl, v, 23 + m) * 14); g.fillStyle = P.top[1]; g.fillRect(hx, hy + 1, 3, 2); g.fillStyle = P.top[2]; g.fillRect(hx, hy, 2, 1); } }
     else if (P.pat === 'water') { g.fillStyle = P.top[2]; for (var w = 0; w < 3; w++) { var wx = Math.floor(h2(v, w, 3) * 10), wy = 2 + w * 5; g.fillRect(wx, wy, 4, 1); g.fillRect(wx + 4, wy - 1, 2, 1); } }
     else if (m === M.grass || m === M.moor) { for (var t = 0; t < 5; t++) { var tx = Math.floor(h2(v, t, 7) * 15), ty = Math.floor(h2(t, v, 9) * 14) + 1; g.fillStyle = P.top[2]; g.fillRect(tx, ty, 1, 2); g.fillStyle = P.top[1]; g.fillRect(tx + 1, ty + 1, 1, 1); } }
     else if (m === M.lava) { g.fillStyle = '#ffd060'; for (t = 0; t < 4; t++) g.fillRect(Math.floor(h2(v, t, 5) * 14), Math.floor(h2(t, v, 6) * 15), 2, 1); }
@@ -54,9 +69,23 @@
   }
   // 峭壁的一層 16×8
   function faceTex(m, lv) {
-    var k = 'f' + m + ':' + (lv & 1); if (tcache[k]) return tcache[k];
+    var P0 = MAT[m], k = 'f' + m + ':' + (P0.pat === 'strata' ? lv % 6 : lv & 1); if (tcache[k]) return tcache[k];
     var c = canvas(16, 8), g = c.getContext('2d'), P = MAT[m], x, y;
     g.fillStyle = P.face[0]; g.fillRect(0, 0, 16, 8);
+    if (P.pat === 'strata') {                      // 一層一層不同顏色的岩層
+      var BND = ['#b05a32', '#c87a46', '#9a4a28', '#d89a5c', '#a85634', '#bf6a3c'], bc = BND[lv % 6];
+      g.fillStyle = bc; g.fillRect(0, 0, 16, 8);
+      for (y = 0; y < 8; y++) for (x = 0; x < 16; x++) { var rs = h2(x, y + lv * 8, 77); if (rs < 0.12) { g.fillStyle = P.face[1]; g.fillRect(x, y, 1, 1); } else if (rs > 0.93) { g.fillStyle = P.face[2]; g.fillRect(x, y, 1, 1); } }
+      g.fillStyle = 'rgba(60,20,8,0.35)'; g.fillRect(0, 7, 16, 1);
+      if (lv % 3 === 0) { g.fillStyle = P.face[1]; g.fillRect((lv * 5) % 13, 0, 1, 7); }
+      return (tcache[k] = c);
+    }
+    if (P.pat === 'karst' || P.pat === 'plank' || P.pat === 'hedge') {
+      for (y = 0; y < 8; y++) for (x = 0; x < 16; x++) { var rk = h2(x, y + (lv & 1) * 8, m + 60); if (rk < 0.14) { g.fillStyle = P.face[1]; g.fillRect(x, y, 1, 1); } else if (rk > 0.92) { g.fillStyle = P.face[2]; g.fillRect(x, y, 1, 1); } }
+      if (P.pat === 'karst') { g.fillStyle = P.face[1]; for (x = 1 + (lv & 1) * 2; x < 16; x += 4) g.fillRect(x, 0, 1, 6 + (x & 1) * 2); if (h2(lv, 3, m) < 0.4) { g.fillStyle = '#4e7a3a'; g.fillRect((lv * 7) % 12, 0, 3, 2); } }
+      if (P.pat === 'plank') { g.fillStyle = P.face[1]; g.fillRect(0, 3, 16, 1); g.fillRect(0, 7, 16, 1); }
+      return (tcache[k] = c);
+    }
     if (P.pat === 'brick') { g.fillStyle = P.face[1]; g.fillRect(0, 3, 16, 1); g.fillRect(0, 7, 16, 1); for (x = (lv & 1) * 4; x < 16; x += 8) { g.fillRect(x, 0, 1, 3); g.fillRect(x + 4, 4, 1, 3); } g.fillStyle = P.face[2]; g.fillRect(0, 0, 16, 1); }
     else if (P.pat === 'block') { g.fillStyle = P.face[1]; g.fillRect(0, 7, 16, 1); g.fillRect((lv & 1) ? 5 : 11, 0, 1, 7); g.fillStyle = P.face[2]; g.fillRect(0, 0, 16, 1); }
     else if (P.pat === 'step') { g.fillStyle = P.face[1]; g.fillRect(0, 3, 16, 1); g.fillRect(0, 7, 16, 1); g.fillStyle = P.top[2]; g.fillRect(0, 0, 16, 1); g.fillRect(0, 4, 16, 1); }
@@ -157,8 +186,143 @@
       g.fillStyle = '#e8c860'; g.beginPath(); g.moveTo(4, 10); g.lineTo(8, 4); g.lineTo(12, 10); g.fill();
       g.fillStyle = '#7a5a30'; for (var i = 0; i < 6; i++) g.fillRect(7, 16 + i * 6, 2, 3);
     } }
+    ,
+    // ---- 世界奇景的地標 ----
+    watchtower: { w: 2.2, ih: 4.4, foot: 1, draw: function (g) {      // 峽谷邊的石砌圓塔
+      function r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+      var B = '#a88a64', D = '#7a6246', Lt = '#c8ac84', K = '#3a2c20';
+      r(6, 16, 23, 52, B); r(6, 16, 4, 52, Lt); r(25, 16, 4, 52, D);
+      for (var y = 19; y < 68; y += 4) { r(6, y, 23, 1, D); for (var x = 6 + ((y >> 2) & 1) * 3; x < 29; x += 6) r(x, y + 1, 1, 3, D); }
+      r(4, 12, 27, 5, B); r(4, 12, 27, 1, Lt); r(4, 16, 27, 1, D);
+      for (x = 4; x < 30; x += 5) { r(x, 8, 3, 4, B); r(x, 8, 3, 1, Lt); }
+      r(15, 24, 5, 7, K); r(16, 23, 3, 1, K); r(11, 40, 3, 5, K); r(22, 46, 3, 5, K);
+      r(14, 58, 7, 10, K); r(15, 57, 5, 1, K); r(3, 67, 29, 3, '#6a5238');
+    } },
+    geyser: { w: 3, ih: 5.2, foot: 1, draw: function (g) {            // 間歇泉：矽華小丘 + 噴起的水柱和蒸氣
+      function r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+      function e(x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.283); g.fill(); }
+      e(24, 78, 22, 5, '#b8b0a0'); e(24, 76, 18, 4, '#d8d2c0'); e(24, 74, 10, 3, '#c8c0ae'); r(14, 75, 6, 1, '#c8742a'); r(30, 77, 7, 1, '#c8742a');
+      g.fillStyle = 'rgba(150,200,226,0.85)'; g.beginPath(); g.moveTo(20, 74); g.lineTo(22, 20); g.lineTo(26, 20); g.lineTo(28, 74); g.fill();
+      g.fillStyle = 'rgba(190,220,236,0.9)'; g.fillRect(23, 24, 2, 48);
+      [[24, 18, 9, 7], [17, 13, 7, 6], [31, 12, 7, 6], [24, 7, 8, 6], [14, 26, 5, 5], [34, 28, 5, 5]].forEach(function (p, i) {
+        e(p[0], p[1], p[2], p[3], i % 2 ? 'rgba(196,208,216,0.85)' : 'rgba(214,222,228,0.9)'); e(p[0] + 2, p[1] + 2, p[2] * 0.6, p[3] * 0.5, 'rgba(170,184,194,0.7)');
+      });
+    } },
+    skullrock: { w: 3.4, ih: 3, foot: 2, draw: function (g) {         // 骷髏岩
+      function e(x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.283); g.fill(); }
+      e(27, 28, 25, 19, '#8a7050'); e(26, 27, 24, 18, '#c0a47c'); e(20, 20, 15, 10, '#d2b890'); e(36, 36, 14, 8, '#a8885e');
+      e(18, 24, 6, 7, '#4a3a28'); e(35, 24, 6, 7, '#4a3a28'); e(18, 25, 4, 5, '#2e2418'); e(35, 25, 4, 5, '#2e2418');
+      e(27, 35, 3, 3, '#5a4630'); g.fillStyle = '#8a7050'; g.fillRect(10, 44, 36, 2);
+      e(8, 42, 6, 4, '#b49870'); e(48, 43, 5, 3, '#b49870');
+    } },
+    archrock: { w: 4, ih: 3, foot: 1, draw: function (g) {            // 拱門岩
+      function e(x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.283); g.fill(); }
+      e(32, 22, 30, 15, '#8a7050'); e(31, 21, 29, 14, '#c0a47c'); e(26, 15, 18, 7, '#d2b890');
+      e(10, 36, 9, 12, '#b49870'); e(54, 36, 9, 12, '#a8885e');
+      g.fillStyle = 'rgba(0,0,0,0)'; g.globalCompositeOperation = 'destination-out'; e(32, 34, 15, 11, '#000'); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#7a6244'; g.fillRect(17, 25, 30, 2);
+    } },
+    dashuifa: { w: 6, ih: 4.4, foot: 1, draw: function (g) {          // 大水法遺址：殘破的西洋石拱、斷柱、碎石
+      function r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+      var S0 = '#d8d2c6', S1 = '#aaa496', S2 = '#6e6a62', MS = '#7a8a5a';
+      r(30, 14, 36, 54, S1); r(32, 16, 32, 52, S0);                                   // 中央石屏
+      g.fillStyle = '#3a3630'; g.beginPath(); g.moveTo(38, 68); g.lineTo(38, 38); g.arc(48, 38, 10, 3.1416, 0); g.lineTo(58, 68); g.fill();   // 拱門
+      r(36, 36, 2, 32, S1); r(58, 36, 2, 32, S1);
+      g.strokeStyle = S1; g.lineWidth = 2; g.beginPath(); g.arc(48, 38, 12, 3.1416, 0); g.stroke();
+      r(30, 10, 36, 5, S1); r(30, 10, 36, 1, S0);                                     // 簷
+      g.fillStyle = S0; g.beginPath(); g.moveTo(34, 10); g.lineTo(48, 0); g.lineTo(62, 10); g.fill();   // 山牆 (缺了一角)
+      g.fillStyle = 'rgba(0,0,0,0)'; g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(54, 0); g.lineTo(66, 0); g.lineTo(66, 14); g.lineTo(58, 8); g.fill(); g.globalCompositeOperation = 'source-over';
+      g.strokeStyle = S2; g.lineWidth = 1; g.beginPath(); g.arc(42, 22, 3, 0, 4.7); g.stroke(); g.beginPath(); g.arc(54, 22, 3, 3.14, 7.8); g.stroke();   // 卷草紋
+      [[8, 28, 40], [20, 22, 46], [72, 30, 38], [84, 40, 28]].forEach(function (c) {   // 兩側的柱子 (有的斷了)
+        r(c[0], c[1], 7, c[2], S1); r(c[0] + 1, c[1], 4, c[2], S0); r(c[0] - 1, c[1] - 3, 9, 3, S1); r(c[0] - 1, 66, 9, 3, S2);
+        for (var k = 0; k < 3; k++) r(c[0] + 2, c[1] + 4 + k * 10, 1, 7, S1);
+      });
+      r(72, 26, 9, 2, '#9a9488');
+      [[14, 64, 8, 5], [26, 66, 6, 3], [64, 65, 9, 4], [82, 66, 7, 3], [44, 67, 8, 2]].forEach(function (c) { r(c[0], c[1], c[2], c[3], S1); r(c[0], c[1], c[2], 1, S0); });
+      r(31, 30, 3, 6, MS); r(60, 50, 4, 3, MS); r(20, 40, 2, 4, MS);
+    } },
+    pavilion: { w: 3, ih: 3.6, foot: 1, draw: function (g) {          // 中式涼亭
+      function r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+      r(4, 50, 40, 6, '#b4aea2'); r(4, 50, 40, 1, '#d4d0c6'); r(4, 55, 40, 1, '#88827a');
+      [8, 20, 26, 37].forEach(function (x) { r(x, 24, 3, 26, '#a8382a'); r(x, 24, 1, 26, '#c0523c'); });
+      r(8, 42, 32, 2, '#7a4a28');
+      g.fillStyle = '#3e4652'; g.beginPath(); g.moveTo(24, 4); g.lineTo(42, 18); g.lineTo(46, 16); g.lineTo(44, 22); g.lineTo(4, 22); g.lineTo(2, 16); g.lineTo(6, 18); g.fill();
+      g.fillStyle = '#58626f'; g.beginPath(); g.moveTo(24, 4); g.lineTo(10, 15); g.lineTo(14, 15); g.fill();
+      for (var x = 8; x < 42; x += 3) r(x, 16, 1, 5, '#2e343e');
+      r(2, 21, 44, 2, '#2a3038'); r(23, 0, 3, 5, '#b89038');
+    } },
+    trunkhill: { w: 5, ih: 4, foot: 1, draw: function (g) {           // 象鼻山：石灰岩山，鼻子伸進江裡，中間是水月洞
+      function e(x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.283); g.fill(); }
+      e(36, 36, 32, 26, '#6a6c62'); e(35, 35, 31, 25, '#9a9c90'); e(30, 26, 20, 14, '#b0b2a6');
+      e(70, 44, 9, 18, '#8a8c80'); e(69, 44, 7, 17, '#9a9c90');                               // 象鼻
+      g.globalCompositeOperation = 'destination-out'; e(56, 50, 10, 11, '#000'); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = 'rgba(60,110,140,0.85)'; g.fillRect(46, 56, 22, 8);
+      e(30, 14, 22, 8, '#4a7a3a'); e(22, 18, 10, 5, '#5e8e48'); e(42, 16, 8, 4, '#3e6a30'); e(66, 28, 5, 3, '#4a7a3a');
+      g.fillStyle = '#5e6058'; for (var x = 12; x < 50; x += 6) g.fillRect(x, 30, 1, 22);
+      e(24, 30, 2, 2, '#3a3c36');
+    } },
+    raft: { w: 2, ih: 1.6, foot: 1, draw: function (g) {              // 竹筏和戴斗笠的船夫
+      function r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+      r(2, 19, 28, 5, '#9a8a3a'); for (var x = 2; x < 30; x += 4) r(x, 19, 1, 5, '#6a5a20'); r(2, 19, 28, 1, '#c0b050');
+      r(14, 9, 4, 10, '#3a5a8a'); r(14, 7, 4, 3, '#e0b078'); r(10, 5, 12, 2, '#c8a858'); r(13, 3, 6, 2, '#c8a858');
+      r(19, 4, 1, 16, '#5a3a20');
+    } }
   };
   R.LM = LM;
+  // ---- 世界奇景用的景物 (32×40，底部中心 (16, 37))：第一次建地圖時接到 S.propImg 上 ----
+  var NEWP = {
+    joshua: function (r, e, v) {                     // 約書亞樹：歪扭的樹幹，分叉末端是刺刺的綠球
+      var j = v % 2 ? 1 : -1, T = '#6e5e46', TD = '#4e4030';
+      r(14, 18, 4, 19, T); r(14, 18, 1, 19, '#8a7858'); r(17, 18, 1, 19, TD);
+      r(8 + j, 12, 3, 9, T); r(8 + j, 19, 8, 3, T); r(20, 8 - j, 3, 12, T); r(17, 18, 6, 3, T); r(14, 9, 3, 10, T);
+      [[9 + j, 9], [21, 5 - j], [15, 6], [6, 17]].forEach(function (p, i) {
+        if (i === 3 && v < 2) return;
+        e(p[0] + 1, p[1] + 2, 4.5, 4, '#2e4a22'); e(p[0] + 1, p[1] + 1, 4, 3.5, '#5a7a3a');
+        for (var k = 0; k < 6; k++) { var a = k / 6 * 6.283; r(Math.round(p[0] + 1 + Math.cos(a) * 5), Math.round(p[1] + 1 + Math.sin(a) * 4), 1, 1, '#7a9a4a'); }
+        r(p[0], p[1], 2, 1, '#8aaa58');
+      });
+    },
+    boulder: function (r, e, v) {                    // 花崗岩巨石堆
+      e(16, 34, 13, 4, 'rgba(0,0,0,0.25)');
+      e(11, 29, 8, 7, '#8a7050'); e(10, 28, 7, 6, '#c0a47c'); e(8, 26, 3, 2, '#d6bc94');
+      e(22, 30, 7, 6, '#8a7050'); e(21, 29, 6, 5, '#b49870');
+      if (v % 2) { e(16, 20, 6, 5, '#8a7050'); e(15, 19, 5, 4, '#c8ac84'); e(14, 17, 2, 1, '#dcc4a0'); }
+    },
+    willow: function (r, e, v) {                     // 垂柳
+      r(14, 16, 4, 21, '#4a3a26'); r(14, 16, 1, 21, '#6a5236');
+      e(16, 12, 13, 8, '#2e5a24'); e(16, 10, 11, 6, '#4a7e36');
+      for (var k = 0; k < 9; k++) { var x = 4 + k * 3, len = 10 + ((k * 7 + v) % 5) * 3; r(x, 12, 1, len, k % 2 ? '#4a7e36' : '#6a9a48'); r(x + 1, 14, 1, len - 4, '#2e5a24'); }
+    },
+    bamboo: function (r, e, v) {                     // 竹叢
+      [[8, 6], [13, 2], [18, 4], [23, 8]].forEach(function (p, i) {
+        if (i === 3 && v % 2) return;
+        r(p[0], p[1], 3, 37 - p[1], '#5a8a3a'); r(p[0], p[1], 1, 37 - p[1], '#7aaa50');
+        for (var y = p[1] + 5; y < 36; y += 7) r(p[0] - 1, y, 5, 1, '#3a6a28');
+        r(p[0] + 3, p[1] + 4, 5, 2, '#4e8a36'); r(p[0] - 5, p[1] + 10, 5, 2, '#4e8a36'); r(p[0] + 3, p[1] + 16, 4, 2, '#3a6a28');
+      });
+    },
+    ruincol: function (r, e, v) {                    // 斷掉的大理石柱
+      var hgt = [24, 14, 30, 18][v % 4];
+      r(9, 33, 14, 4, '#88827a'); r(9, 33, 14, 1, '#c8c2b6');
+      r(11, 33 - hgt, 10, hgt, '#b4aea2'); r(12, 33 - hgt, 4, hgt, '#d4d0c6'); r(19, 33 - hgt, 2, hgt, '#88827a');
+      for (var k = 0; k < 3; k++) r(14 + k * 2, 35 - hgt, 1, hgt - 3, '#a29c90');
+      r(11, 32 - hgt, 3, 2, '#b4aea2'); r(16, 31 - hgt, 4, 2, '#b4aea2');
+      r(22, 33, 6, 3, '#b4aea2'); r(22, 33, 6, 1, '#d4d0c6'); r(4, 34, 4, 2, '#a29c90');
+      if (v % 2) r(12, 36 - hgt / 2, 3, 3, '#7a8a5a');
+    }
+  };
+  function hookProps() {
+    if (R._propHook) return; R._propHook = 1;
+    var base = S.propImg, cache = {};
+    S.propImg = function (kind, v) {
+      if (!NEWP[kind]) return base(kind, v);
+      var key = kind + v; if (cache[key]) return cache[key];
+      var c = canvas(32, 40), g = c.getContext('2d');
+      NEWP[kind](function (x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); },
+                 function (x, y, rx, ry, col) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.283); g.fill(); }, v || 0);
+      return (cache[key] = c);
+    };
+  }
   R.lmImg = function (kind, v) {
     var k = 'lm' + kind + (v || 0); if (tcache[k]) return tcache[k];
     var D = LM[kind], c = canvas(Math.round(D.w * 16), Math.round(D.ih * 16)); D.draw(c.getContext('2d'), v || 0);
@@ -173,7 +337,26 @@
     { name: '石像之島', lvl: 14, theme: 1, mark: '摩艾石像', desc: '海中的島，石台上整排巨大的石像，島上有火山口湖。', mobs: ['snake', 'caveShaman', 'bear', 'brigand'] },
     { name: '巨石荒原', lvl: 20, theme: 2, mark: '巨石陣', desc: '荒原土丘上的環狀巨石陣，四周是古代墳丘。' },
     { name: '天柱雪峰', lvl: 26, theme: 4, mark: '天柱峰', desc: '四十層高的螺旋雪山，沿著山路一圈一圈繞上山頂的古廟。' },
-    { name: '焚天火山', lvl: 32, theme: 5, mark: '焚天火山口', desc: '熔岩河環繞的火山，山頂是沸騰的熔岩湖。' }
+    { name: '焚天火山', lvl: 32, theme: 5, mark: '焚天火山口', desc: '熔岩河環繞的火山，山頂是沸騰的熔岩湖。' },
+    // ---- 世界奇景 ----
+    { name: '大峽谷', key: 'canyon', lvl: 38, theme: 3, mark: '大峽谷', base: 'desert', amp: 2, road: 'dirt', props: ['pine', 'boulder'], dens: 0.008,
+      desc: '一階一階紅色岩層往下切的峽谷，谷底是科羅拉多河，谷中立著平頂的孤峰。',
+      mobs: ['scorpion', 'desertRaider', 'golemRed', 'toadRed', 'batRed', 'spiderRed', 'ogreRed', 'xbowman'] },
+    { name: '黃石公園', key: 'ys', lvl: 44, theme: 1, mark: '大稜鏡溫泉', base: 'moor', amp: 3, road: 'board', props: ['pine', 'boulder'], dens: 0.016,
+      desc: '彩虹色的大稜鏡溫泉、定時噴發的老忠實間歇泉，木棧道穿過冒著熱氣的溫泉池。',
+      mobs: ['bear', 'snowWolf', 'treantGreen', 'slimeBlue', 'toadGreen', 'iceBear', 'mushroomGreen', 'golemBlue'] },
+    { name: '約書亞樹', key: 'jt', lvl: 50, theme: 3, mark: '骷髏岩', base: 'desert', amp: 2, road: 'sand', props: ['joshua', 'boulder'], dens: 0.016,
+      desc: '沙漠裡長滿張牙舞爪的約書亞樹，到處是一堆一堆圓滾滾的花崗岩巨石。',
+      mobs: ['scorpion', 'snake', 'spiderPurple', 'golemPurple', 'batPurple', 'apeRed', 'beetleRed', 'desertRaider'] },
+    { name: '圓明園', key: 'ymy', lvl: 56, theme: 2, mark: '大水法遺址', base: 'grass', amp: 2, road: 'marble', props: ['willow', 'oak'], dens: 0.008,
+      desc: '萬園之園的廢墟：福海中央的蓬島瑤台、西洋樓大水法的殘石、樹籬圍成的萬花陣迷宮。',
+      mobs: ['ghost', 'tombGuard', 'skelBow', 'zombie', 'apePurple', 'mushroomPurple', 'golemBlue', 'demonMage'] },
+    { name: '張家界', key: 'zjj', lvl: 62, theme: 1, mark: '南天一柱', base: 'moor', amp: 3, road: 'dirt', props: ['pine', 'bamboo'], dens: 0.01,
+      desc: '上百根拔地而起的石柱，柱頂長著松樹；谷底的金鞭溪彎彎曲曲。',
+      mobs: ['apeGreen', 'spiderGreen', 'batGreen', 'treantPurple', 'ogreGreen', 'snake', 'beetleGreen', 'mushroomRed'] },
+    { name: '桂林山水', key: 'gl', lvl: 68, theme: 0, mark: '象鼻山', base: 'grass', amp: 2, road: 'dirt', props: ['bamboo', 'oak'], dens: 0.012,
+      desc: '漓江兩岸一座座圓圓的石灰岩山，江上漂著竹筏，象鼻山把鼻子伸進江裡喝水。',
+      mobs: ['toadBlue', 'slimeGreen', 'treantBlue', 'apeBlue', 'batBlue', 'ogreBlue', 'fireTiger', 'demonArcher'] }
   ];
 
   function RNG(seed) { var s = seed >>> 0 || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return (s >>> 0) / 4294967296; }; }
@@ -199,9 +382,9 @@
     function I(x, y) { return y * W + x; }
     function inb(x, y) { return x >= 0 && y >= 0 && x < W && y < H; }
     function setZ(x, y, z, m, prot) { if (!inb(x, y)) return; var i = I(x, y); Z[i] = Math.max(0, Math.min(250, Math.round(z))); if (m != null) MT[i] = m; if (prot) PR[i] = 1; }
-    var base = [M.grass, M.sand, M.grass, M.moor, M.snow, M.ash][ri];
+    var base = Wd.base != null ? M[Wd.base] : [M.grass, M.sand, M.grass, M.moor, M.snow, M.ash][ri];
     // ---- 底：起伏的地面 ----
-    var amp = [4, 3, 4, 6, 4, 4][ri];
+    var amp = Wd.amp || [4, 3, 4, 6, 4, 4][ri];
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { Z[I(x, y)] = 1 + Math.floor(fbm(x, y, 22, k0 + ri) * amp); MT[I(x, y)] = base; }
     function flat(cx, cy, r0, r1, z) {               // 中心半徑 r0 內壓平到 z，r1 以外不動
       for (var y = Math.floor(cy - r1); y <= cy + r1; y++) for (var x = Math.floor(cx - r1); x <= cx + r1; x++) {
@@ -380,9 +563,189 @@
       lord = { x: mx2 + 1, y: my2 + (hot ? 4 : 1) };
       chestsAt.push({ x: mx2 - 1, y: my2 + (hot ? 4 : 1) }, { x: mx2 - Rr + 8, y: my2 });
       lmPts.push({ x: mx2, y: my2 });
+    } else if (Wd.key) {
+      // ---- 世界奇景 (第 7 區以後) ----
+      var segD = function (x, y) {                       // 到主路的距離 (擺柱子、山丘時避開主路)
+        var best = 1e9;
+        for (var q = 0; q < road.length - 1; q++) {
+          var ax = road[q][0], ay = road[q][1], bx = road[q + 1][0], by = road[q + 1][1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+          var t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+        }
+        return best;
+      };
+      var dome = function (cx, cy, r, h, m, steep) {    // 圓頂山丘 (只往上加)
+        for (var y = Math.floor(cy - r); y <= cy + r; y++) for (var x = Math.floor(cx - r); x <= cx + r; x++) {
+          if (!inb(x, y)) continue; var dd = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r; if (dd > 1) continue;
+          var z = Math.round(Z[I(x, y)] * 0 + 1 + h * (steep ? Math.pow(1 - Math.pow(dd, 3), 0.6) : Math.sqrt(1 - dd * dd))), i = I(x, y);
+          if (z > Z[i]) { Z[i] = z; MT[i] = m; LMK[i] = 1; }
+        }
+      };
+      if (Wd.key === 'canyon') {
+        // ---- 大峽谷：一階一階的紅色岩層，谷底是河，谷中立著孤峰 ----
+        var cyF = function (x) { return Math.round(H * 0.5 + 12 * Math.sin(x / 21 + k0) + 4 * Math.sin(x / 8.7)); };
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+          var i1 = I(x, y), dc = Math.abs(y - cyF(x)) + (fbm(x, y, 9, k0 + 3) - 0.5) * 5, rim = 22 + Math.floor(fbm(x, y, 18, k0 + 4) * 3);
+          if (dc < 2.6) { Z[i1] = 0; MT[i1] = M.water; L.tiles[i1] = 2; continue; }
+          var zc = Math.min(rim, 1 + Math.floor((dc - 2.6) / 3.1) * 3);
+          Z[i1] = zc; MT[i1] = zc >= rim ? M.desert : M.redrock;
+        }
+        var tr1 = Math.floor(W * 0.14), tr2 = Math.floor(W * 0.68);
+        L.trails = [[[tr1, cyF(tr1) - 24], [tr1 + 14, cyF(tr1 + 14) - 12], [tr1 + 4, cyF(tr1 + 4) - 4], [tr1 + 16, cyF(tr1 + 16) + 4]],   // 峽谷步道：一折一折下到河邊
+                    [[tr2, cyF(tr2) + 24], [tr2 - 12, cyF(tr2 - 12) + 13], [tr2, cyF(tr2) + 5], [tr2 + 10, cyF(tr2 + 10) - 3]]];
+        road = [[2, gyW], [Math.floor(W * 0.2), cyF(Math.floor(W * 0.2)) + 8], [Math.floor(W * 0.42), cyF(Math.floor(W * 0.42))], [Math.floor(W * 0.55), cyF(Math.floor(W * 0.55)) - 8], [Math.floor(W * 0.8), cyF(Math.floor(W * 0.8)) - 26], [W - 3, gyE]];
+        // 孤峰 (像神殿一樣的平頂山)
+        [0.3, 0.66, 0.9].forEach(function (fx, n) {
+          var bx = Math.floor(W * fx), by = cyF(bx) + (n % 2 ? 11 : -11), br = 4 + (n === 1 ? 1.5 : 0);
+          if (segD(bx, by) < br + 4) by += n % 2 ? 5 : -5;
+          for (var y = by - 8; y <= by + 8; y++) for (var x = bx - 8; x <= bx + 8; x++) {
+            if (!inb(x, y)) continue; var dd = Math.hypot(x - bx, y - by); if (dd > br + 6) continue;
+            var zb = dd <= br ? 26 : Math.round(26 - (dd - br) * 3.2), ib = I(x, y);
+            if (zb > Z[ib] && MT[ib] !== M.water) { Z[ib] = zb; MT[ib] = dd <= br ? M.desert : M.redrock; LMK[ib] = 1; }
+          }
+          if (n === 1) mark('毗濕奴神殿峰', bx, by + Math.round(br) + 2);
+        });
+        var tx6 = Math.floor(W * 0.86), ty6 = cyF(tx6) - 24;
+        for (var t6 = 0; t6 < 8 && inb(tx6, ty6) && Z[I(tx6, ty6)] < 20; t6++) ty6--;
+        if (inb(tx6, ty6)) { landmark('watchtower', tx6, ty6); reveal(tx6, ty6, 2); mark('沙漠瞭望塔', tx6, ty6 + 2); }
+        mark('科羅拉多河', Math.floor(W * 0.36), cyF(Math.floor(W * 0.36)) + 3);
+        mark('大峽谷', Math.floor(W * 0.6), cyF(Math.floor(W * 0.6)) - 6);
+        lord = { x: Math.floor(W * 0.45), y: cyF(Math.floor(W * 0.45)) + 4 };
+        chestsAt.push({ x: Math.floor(W * 0.12), y: cyF(Math.floor(W * 0.12)) - 6 }, { x: Math.floor(W * 0.7), y: cyF(Math.floor(W * 0.7)) + 7 });
+        lmPts.push({ x: Math.floor(W * 0.5), y: cyF(Math.floor(W * 0.5)) });
+      } else if (Wd.key === 'ys') {
+        // ---- 黃石公園：大稜鏡溫泉、老忠實間歇泉、冒煙的溫泉池、黃石湖 ----
+        var prism = function (cx, cy, Rr) {
+          flat(cx, cy, Rr * 1.15, Rr * 1.15 + 4, 1);
+          for (var y = Math.floor(cy - Rr * 1.15); y <= cy + Rr * 1.15; y++) for (var x = Math.floor(cx - Rr * 1.15); x <= cx + Rr * 1.15; x++) {
+            if (!inb(x, y)) continue; var dd = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / Rr, a = Math.atan2(y - cy, x - cx), i = I(x, y);
+            var streak = (Math.sin(a * 9 + k0) * 0.5 + 0.5) * 0.12 + (h2(x, y, 31) - 0.5) * 0.08;
+            if (dd < 0.42) { MT[i] = M.spring; L.tiles[i] = 2; Z[i] = 0; }
+            else if (dd < 0.58) MT[i] = M.algaeY;
+            else if (dd < 0.82 + streak) MT[i] = M.algaeO;
+            else if (dd < 1.15) MT[i] = M.sinter;
+            else continue;
+            LMK[i] = 1;
+          }
+        };
+        var gp = { x: Math.floor(W * 0.3), y: Math.floor(H * 0.33) };
+        prism(gp.x, gp.y, 12);
+        mark('大稜鏡溫泉', gp.x, gp.y + 14);
+        var of = { x: Math.floor(W * 0.62), y: Math.floor(H * 0.62) };
+        flat(of.x, of.y, 8, 12, 1);
+        for (y = of.y - 8; y <= of.y + 8; y++) for (x = of.x - 9; x <= of.x + 9; x++) if (inb(x, y) && Math.hypot((x - of.x) / 1.1, y - of.y) < 8 + (h2(x, y, 5) - 0.5) * 2) { MT[I(x, y)] = M.sinter; LMK[I(x, y)] = 1; }
+        landmark('geyser', of.x, of.y);
+        L.geyser = { x: of.x + 0.5, y: of.y - 0.5 };
+        mark('老忠實間歇泉', of.x, of.y + 3);
+        for (var hp = 0; hp < 7; hp++) {
+          var px6 = Math.floor(W * (0.12 + hp * 0.12)), py6 = Math.floor(H * (hp % 2 ? 0.78 : 0.55)) + Math.floor((h2(hp, 1, k0) - 0.5) * 10), pr = 1.6 + h2(hp, 2, k0) * 1.4;
+          if (Math.hypot(px6 - of.x, py6 - of.y) < 12 || Math.hypot(px6 - gp.x, py6 - gp.y) < 18) continue;
+          for (y = py6 - 4; y <= py6 + 4; y++) for (x = px6 - 4; x <= px6 + 4; x++) {
+            if (!inb(x, y)) continue; var dh = Math.hypot(x - px6, y - py6), ih = I(x, y);
+            if (dh < pr) { MT[ih] = M.spring; L.tiles[ih] = 2; Z[ih] = 1; } else if (dh < pr + 1.6) { MT[ih] = hp % 3 ? M.sinter : M.algaeO; Z[ih] = 1; }
+          }
+        }
+        water(Math.floor(W * 0.86), Math.floor(H * 0.2), 14, 9);
+        mark('黃石湖', Math.floor(W * 0.86), Math.floor(H * 0.2) + 10);
+        road = [[2, gyW], [Math.floor(W * 0.2), Math.floor(H * 0.6)], [gp.x + 4, gp.y + 15], [of.x - 4, of.y + 5], [Math.floor(W * 0.8), Math.floor(H * 0.5)], [W - 3, gyE]];
+        lord = { x: of.x + 4, y: of.y + 2 };
+        chestsAt.push({ x: gp.x - 12, y: gp.y + 9 }, { x: of.x - 7, y: of.y - 3 });
+        lmPts.push(gp, of);
+      } else if (Wd.key === 'jt') {
+        // ---- 約書亞樹：沙漠裡一堆一堆的花崗岩巨石，約書亞樹到處都是 ----
+        road = [[2, gyW], [Math.floor(W * 0.28), Math.floor(H * 0.55)], [Math.floor(W * 0.5), Math.floor(H * 0.62)], [Math.floor(W * 0.72), Math.floor(H * 0.45)], [W - 3, gyE]];
+        for (var bc = 0; bc < 11; bc++) {
+          var cx7 = Math.floor(W * (0.08 + h2(bc, 1, k0) * 0.86)), cy7 = Math.floor(H * (0.1 + h2(bc, 2, k0) * 0.8));
+          if (segD(cx7, cy7) < 9) continue;
+          for (var bb = 0; bb < 6; bb++) dome(cx7 + (h2(bc, bb + 3, k0) - 0.5) * 9, cy7 + (h2(bb, bc + 9, k0) - 0.5) * 6, 2 + h2(bc, bb, 17) * 2.6, 3 + h2(bb, bc, 19) * 6, M.granite);
+        }
+        var sk = { x: Math.floor(W * 0.36), y: Math.floor(H * 0.42) }, ar = { x: Math.floor(W * 0.62), y: Math.floor(H * 0.78) };
+        flat(sk.x, sk.y, 4, 7, 1); flat(ar.x, ar.y, 4, 7, 1);
+        landmark('skullrock', sk.x, sk.y); mark('骷髏岩', sk.x, sk.y + 2);
+        landmark('archrock', ar.x, ar.y); mark('拱門岩', ar.x, ar.y + 2);
+        lord = { x: sk.x + 3, y: sk.y + 3 };
+        chestsAt.push({ x: ar.x + 4, y: ar.y + 1 }, { x: Math.floor(W * 0.15), y: Math.floor(H * 0.3) });
+        lmPts.push(sk, ar);
+      } else if (Wd.key === 'ymy') {
+        // ---- 圓明園：福海與蓬島、西洋樓的大水法遺址、萬花陣迷宮 ----
+        road = [[2, gyW], [Math.floor(W * 0.25), Math.floor(H * 0.62)], [Math.floor(W * 0.5), Math.floor(H * 0.55)], [Math.floor(W * 0.68), Math.floor(H * 0.5)], [W - 3, gyE]];
+        var fh = { x: Math.floor(W * 0.27), y: Math.floor(H * 0.28) };
+        water(fh.x, fh.y, 17, 11);
+        for (y = fh.y - 3; y <= fh.y + 3; y++) for (x = fh.x - 4; x <= fh.x + 4; x++) if (Math.hypot((x - fh.x) / 1.3, y - fh.y) < 3.2) { var ii7 = I(x, y); MT[ii7] = M.marble; Z[ii7] = 2; L.tiles[ii7] = 0; LMK[ii7] = 1; }
+        landmark('pavilion', fh.x, fh.y + 1);
+        mark('福海・蓬島瑤台', fh.x, fh.y + 6);
+        var xy = { x: Math.floor(W * 0.68), y: Math.floor(H * 0.3) };
+        for (y = xy.y - 7; y <= xy.y + 7; y++) for (x = xy.x - 16; x <= xy.x + 16; x++) setZ(x, y, 2, M.marble), inb(x, y) && (LMK[I(x, y)] = 1);
+        for (y = xy.y + 8; y <= xy.y + 10; y++) for (x = xy.x - 2; x <= xy.x + 2; x++) setZ(x, y, 1, M.step);
+        water(xy.x, xy.y + 3, 4, 2);
+        landmark('dashuifa', xy.x, xy.y - 2);
+        [[-12, -4], [-9, 4], [10, -4], [13, 3], [-14, 1], [7, 5]].forEach(function (c, n) { var qx = xy.x + c[0], qy = xy.y + c[1]; L.props.push({ kind: 'ruincol', x: qx, y: qy, v: n }); L.tiles[I(qx, qy)] = 3; });
+        mark('大水法遺址', xy.x, xy.y + 6);
+        // 萬花陣：用樹籬圍成的迷宮 (深度優先挖出來，保證走得通)
+        var mz = { x: Math.floor(W * 0.36), y: Math.floor(H * 0.8) }, MW = 9, MH = 5, ox = mz.x - MW, oy = mz.y - MH;
+        for (y = oy; y <= oy + MH * 2; y++) for (x = ox; x <= ox + MW * 2; x++) if (inb(x, y)) { var im = I(x, y); Z[im] = 3; MT[im] = M.hedge; LMK[im] = 1; }
+        var seenM = {}, stack = [[0, MH - 1]]; seenM[0 + ',' + (MH - 1)] = 1;
+        var cell = function (cx, cy) { setZ(ox + cx * 2 + 1, oy + cy * 2 + 1, 1, M.marble); };
+        cell(0, MH - 1);
+        while (stack.length) {
+          var top = stack[stack.length - 1], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(function (d) { var nx = top[0] + d[0], ny = top[1] + d[1]; return nx >= 0 && ny >= 0 && nx < MW && ny < MH && !seenM[nx + ',' + ny]; });
+          if (!nb.length) { stack.pop(); continue; }
+          var dpick = nb[Math.floor(rnd() * nb.length)], nx2 = top[0] + dpick[0], ny2 = top[1] + dpick[1];
+          setZ(ox + top[0] * 2 + 1 + dpick[0], oy + top[1] * 2 + 1 + dpick[1], 1, M.marble); cell(nx2, ny2);
+          seenM[nx2 + ',' + ny2] = 1; stack.push([nx2, ny2]);
+        }
+        setZ(ox + 1, oy + MH * 2, 1, M.marble); setZ(ox + MW * 2 - 1, oy, 1, M.marble);   // 入口、出口
+        for (x = ox - 1; x <= ox + MW * 2 + 1; x++) { setZ(x, oy + MH * 2 + 1, 1, M.dirt); setZ(x, oy - 1, 1, M.dirt); }
+        mark('萬花陣', mz.x, oy + MH * 2 + 2);
+        chestsAt.push({ x: ox + MW, y: oy + MH }, { x: xy.x + 14, y: xy.y + 5 });
+        lord = { x: xy.x - 4, y: xy.y + 4 };
+        lmPts.push(fh, xy, mz);
+        L.shoreProps = 'willow';
+      } else if (Wd.key === 'zjj') {
+        // ---- 張家界：上百根石英砂岩柱，頂上長著松樹；谷底是金鞭溪 ----
+        road = [[2, gyW], [Math.floor(W * 0.3), Math.floor(H * 0.68)], [Math.floor(W * 0.55), Math.floor(H * 0.55)], [Math.floor(W * 0.78), Math.floor(H * 0.42)], [W - 3, gyE]];
+        for (x = 0; x < W; x++) { var sy8 = Math.round(H * 0.82 + 5 * Math.sin(x / 13 + k0)); for (var o8 = 0; o8 <= 1; o8++) if (inb(x, sy8 + o8)) { var is8 = I(x, sy8 + o8); MT[is8] = M.water; Z[is8] = 0; L.tiles[is8] = 2; } }
+        var tallest = null, pillars = [];
+        for (var pc = 0; pc < 160; pc++) {
+          var px8 = 3 + Math.floor(rnd() * (W - 6)), py8 = 3 + Math.floor(rnd() * (H - 6)), pr8 = 1.4 + rnd() * 2.2, ph = 14 + Math.floor(rnd() * 22);
+          if (segD(px8, py8) < pr8 + 3.5 || Math.hypot(px8 - 6, py8 - gyW) < 10) continue;
+          if (pillars.some(function (q) { return Math.hypot(q[0] - px8, q[1] - py8) < q[2] + pr8 + 2; })) continue;
+          pillars.push([px8, py8, pr8]);
+          for (y = Math.floor(py8 - pr8 - 1); y <= py8 + pr8 + 1; y++) for (x = Math.floor(px8 - pr8 - 1); x <= px8 + pr8 + 1; x++) {
+            if (!inb(x, y)) continue; var dp = Math.hypot(x + 0.5 - px8, y + 0.5 - py8) + (h2(x, y, pc) - 0.5) * 0.8, ip = I(x, y);
+            if (dp <= pr8 && ph > Z[ip]) { Z[ip] = ph; MT[ip] = M.karst; LMK[ip] = 1; if (L.tiles[ip] === 2) L.tiles[ip] = 0; }
+          }
+          if (pr8 > 2 && rnd() < 0.8) { L.props.push({ kind: rnd() < 0.7 ? 'pine' : 'oak', x: px8, y: py8, v: pc % 4 }); L.tiles[I(px8, py8)] = 3; }
+          if (!tallest || ph > tallest.h) tallest = { x: px8, y: py8, h: ph, r: pr8 };
+        }
+        if (tallest) mark('南天一柱', tallest.x, tallest.y + Math.ceil(tallest.r) + 1);
+        mark('金鞭溪', Math.floor(W * 0.4), Math.round(H * 0.82 + 5 * Math.sin(W * 0.4 / 13 + k0)) + 3);
+        lord = { x: Math.floor(W * 0.55), y: Math.floor(H * 0.55) + 2 };
+        chestsAt.push({ x: Math.floor(W * 0.2), y: Math.floor(H * 0.72) }, { x: Math.floor(W * 0.68), y: Math.floor(H * 0.5) });
+        lmPts.push({ x: Math.floor(W * 0.5), y: Math.floor(H * 0.4) });
+      } else if (Wd.key === 'gl') {
+        // ---- 桂林山水：漓江兩岸一座座圓圓的石灰岩山，江上有竹筏，象鼻山伸進江裡 ----
+        var ryF = function (x) { return Math.round(H * 0.46 + 11 * Math.sin(x / 26 + k0) + 3 * Math.sin(x / 9)); };
+        for (x = 0; x < W; x++) for (var o9 = -2; o9 <= 2; o9++) { var yy9 = ryF(x) + o9; if (inb(x, yy9)) { var iw = I(x, yy9); MT[iw] = M.water; Z[iw] = 0; L.tiles[iw] = 2; } }
+        road = [[2, gyW], [Math.floor(W * 0.3), ryF(Math.floor(W * 0.3)) + 12], [Math.floor(W * 0.52), ryF(Math.floor(W * 0.52)) + 6], [Math.floor(W * 0.58), ryF(Math.floor(W * 0.58)) - 6], [Math.floor(W * 0.8), ryF(Math.floor(W * 0.8)) - 12], [W - 3, gyE]];
+        for (var kc = 0; kc < 40; kc++) {
+          var kx = 4 + Math.floor(rnd() * (W - 8)), ky = 4 + Math.floor(rnd() * (H - 8)), kr = 3.5 + rnd() * 4, kh = 10 + Math.floor(rnd() * 14);
+          if (segD(kx, ky) < kr + 3 || Math.abs(ky - ryF(kx)) < kr + 3 || Math.hypot(kx - 6, ky - gyW) < 12) continue;
+          dome(kx, ky, kr, kh, M.karst, true);
+        }
+        var eh = { x: Math.floor(W * 0.4) }; eh.y = ryF(eh.x) - 3;
+        landmark('trunkhill', eh.x, eh.y); reveal(eh.x, eh.y, 3); mark('象鼻山', eh.x, eh.y - 4);
+        [0.2, 0.7].forEach(function (fx) { var rx9 = Math.floor(W * fx); landmark('raft', rx9, ryF(rx9)); });
+        mark('漓江', Math.floor(W * 0.62), ryF(Math.floor(W * 0.62)) + 4);
+        lord = { x: Math.floor(W * 0.52), y: ryF(Math.floor(W * 0.52)) + 6 };
+        chestsAt.push({ x: Math.floor(W * 0.15), y: ryF(Math.floor(W * 0.15)) + 5 }, { x: Math.floor(W * 0.85), y: ryF(Math.floor(W * 0.85)) - 6 });
+        lmPts.push(eh);
+      }
     }
 
     // ---- 主路：從西邊入口一路接到東邊出口，坡度每格最多 1 層 ----
+    // 世界奇景：路跟著「原本的」地形高低 (不然前一格壓平的高度會一路延續，變成一條高架橋)
+    var Z0 = Wd.key ? Z.slice() : null;
+    [road].concat(L.trails || []).forEach(function (road) {
     var prevZ = null, last = null;
     for (var s = 0; s < road.length - 1; s++) {
       var A0 = road[s], A1 = road[s + 1], n = Math.ceil(Math.hypot(A1[0] - A0[0], A1[1] - A0[1]) * 2);
@@ -390,7 +753,7 @@
         var rx = Math.round(A0[0] + (A1[0] - A0[0]) * j / n), ry = Math.round(A0[1] + (A1[1] - A0[1]) * j / n);
         if (!inb(rx, ry) || (last && last[0] === rx && last[1] === ry)) continue;
         last = [rx, ry];
-        var ri0 = I(rx, ry), zz = PR[ri0] ? Z[ri0] : Z[ri0];
+        var ri0 = I(rx, ry), zz = Z0 ? Z0[ri0] : Z[ri0];
         if (prevZ != null) zz = Math.max(prevZ - 1, Math.min(prevZ + 1, zz));
         prevZ = zz;
         for (var oy = -1; oy <= 1; oy++) for (var ox = -1; ox <= 1; ox++) {
@@ -398,9 +761,22 @@
           if (PR[qi] && (ox || oy)) continue;
           if (MT[qi] === M.brick && (ox || oy)) continue;
           Z[qi] = zz; PR[qi] = 1; if (L.tiles[qi] === 2) L.tiles[qi] = 0;
-          if (MT[qi] !== M.step && MT[qi] !== M.slab) MT[qi] = ri === 5 ? M.ash : ri === 4 ? M.rock : M.dirt;
+          if (MT[qi] !== M.step && MT[qi] !== M.slab) MT[qi] = Wd.road ? M[Wd.road] : ri === 5 ? M.ash : ri === 4 ? M.rock : M.dirt;
           if (L.tiles[qi] === 3) { L.tiles[qi] = 0; L.props = L.props.filter(function (p) { return p.lm || p.y * W + p.x !== qi; }); }
         }
+      }
+    }
+    });
+    // 路面之間的高低差壓到每格最多 1 層 (不然交錯的路格會被當成峭壁，把路切斷)
+    if (Z0) for (var pass = 0, chg = 1; pass < 60 && chg; pass++) {
+      chg = 0;
+      for (i = 0; i < W * H; i++) {
+        if (!PR[i]) continue;
+        var xi0 = i % W;
+        [xi0 > 0 ? i - 1 : -1, xi0 < W - 1 ? i + 1 : -1, i - W, i + W].forEach(function (jj) {
+          if (jj < 0 || jj >= W * H || !PR[jj]) return;
+          if (Z[i] > Z[jj] + 1) { Z[i] = Z[jj] + 1; chg = 1; }
+        });
       }
     }
     // 地圖邊緣
@@ -455,14 +831,22 @@
       return null;
     }
     // 樹、石頭
-    var PROPS = [['oak', 'pine'], ['cactus', 'palm'], ['palm', 'oak'], ['pine', 'tomb'], ['snowpine', 'icespike'], ['spike', 'bonepile']][ri];
-    for (var pp = 0; pp < W * H * 0.012; pp++) {
+    var PROPS = Wd.props || [['oak', 'pine'], ['cactus', 'palm'], ['palm', 'oak'], ['pine', 'tomb'], ['snowpine', 'icespike'], ['spike', 'bonepile']][ri];
+    for (var pp = 0; pp < W * H * (Wd.dens || 0.012); pp++) {
       var c3 = cells[Math.floor(rnd() * cells.length)];
       if (PR[c3] || LMK[c3] || MT[c3] === M.step || L.tiles[c3] !== 0) continue;
       var x3 = c3 % W, y3 = (c3 / W) | 0;
       if (Math.hypot(x3 - L.westIn.x, y3 - L.westIn.y) < 6 || Math.hypot(x3 - L.eastIn.x, y3 - L.eastIn.y) < 6) continue;
       if (!open1(x3, y3)) continue;
       L.tiles[c3] = 3; L.props.push({ kind: PROPS[rnd() < 0.7 ? 0 : 1], x: x3, y: y3, v: Math.floor(rnd() * 4) });
+    }
+    // 湖邊的垂柳 (圓明園)
+    if (L.shoreProps) for (var sp2 = 0; sp2 < cells.length; sp2++) {
+      var c4 = cells[sp2], x4 = c4 % W, y4 = (c4 / W) | 0;
+      if (PR[c4] || LMK[c4] || L.tiles[c4] !== 0 || rnd() > 0.3) continue;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (dd) { return inb(x4 + dd[0], y4 + dd[1]) && MT[I(x4 + dd[0], y4 + dd[1])] === M.water; })) continue;
+      if (L.props.some(function (p) { return Math.abs(p.x - x4) < 3 && Math.abs(p.y - y4) < 2; })) continue;
+      L.tiles[c4] = 3; L.props.push({ kind: L.shoreProps, x: x4, y: y4, v: sp2 % 4 });
     }
     // 走得到的格子重算 (樹會擋路)
     d = L.dist(L.westIn.x, L.westIn.y);
@@ -524,11 +908,11 @@
       var z = Zz[i], m = MT[i], X = Math.floor(sx(x)), tw = Math.floor(sx(x + 1)) - X;
       var lift = Math.round(z * ET), Y = Ya - lift;
       var v = (x * 7 + r * 13) & 3;
-      if (m === M.water || m === M.lava) v = (v + Math.floor(t * (m === M.lava ? 1.5 : 1) + x * 0.3)) & 3;
+      if (wet(m)) v = (v + Math.floor(t * (m === M.lava ? 1.5 : 1) + x * 0.3)) & 3;
       g.drawImage(topTex(m, v), X, Y, tw, th);
       var zs = r + 1 < L.h ? Zz[i + W] : 0;
       if (z > zs) {
-        var fm = m === M.grass || m === M.moor || m === M.dirt ? (z - zs > 2 ? M.rock : m) : m === M.snow ? M.snow : m === M.gold ? M.sandstone : m === M.water ? M.rock : m;
+        var fm = m === M.grass || m === M.moor || m === M.dirt ? (z - zs > 2 ? M.rock : m) : m === M.snow ? M.snow : m === M.gold ? M.sandstone : m === M.water ? M.rock : m === M.spring || m === M.algaeY || m === M.algaeO ? M.sinter : m === M.desert && z - zs > 2 ? M.granite : m;
         var fh = Math.round(ET);
         for (var k = 0; k < z - zs; k++) g.drawImage(faceTex(fm, z - 1 - k), X, Y + th + k * fh, tw, fh + 1);
         g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(X, Y + th - 1, tw, Math.max(1, T / 16));
@@ -546,7 +930,7 @@
         if (zN < z - 1) g.drawImage(merlon(), X, Y - Math.round(th * 0.45), tw, th);
         if (zS < z - 1) g.drawImage(merlon(), X, Y + Math.round(th * 0.55), tw, th);
       }
-      if (z > 1 && m !== M.water && m !== M.lava) { g.fillStyle = 'rgba(255,240,200,' + Math.min(0.2, z * 0.006) + ')'; g.fillRect(X, Y, tw, th); }
+      if (z > 1 && !wet(m)) { g.fillStyle = 'rgba(255,240,200,' + Math.min(0.2, z * 0.006) + ')'; g.fillRect(X, Y, tw, th); }
       if (L.shade && L.shade[i]) { g.fillStyle = 'rgba(10,10,40,' + (0.1 + L.shade[i] * 0.07) + ')'; g.fillRect(X, Y, tw, th); }
       // 視野外變暗
       var dx = x + 0.5 - me.x, dy = r + 0.5 - me.y, dd = dx * dx + dy * dy;
@@ -558,7 +942,7 @@
     if (L.tiles[i] === 3) return '#2e4a24';
     var m = L.mat[i], z = L.z[i], c = MAT[m].top[0];
     var k = Math.min(1, z / 40), n = parseInt(c.slice(1), 16), rr = n >> 16, gg = (n >> 8) & 255, bb = n & 255;
-    var f = 0.65 + k * 0.6; if (L.tiles[i] === 2 && m !== M.water && m !== M.lava) f *= 0.7;
+    var f = 0.65 + k * 0.6; if (L.tiles[i] === 2 && !wet(m)) f *= 0.7;
     return 'rgb(' + Math.min(255, Math.round(rr * f)) + ',' + Math.min(255, Math.round(gg * f)) + ',' + Math.min(255, Math.round(bb * f)) + ')';
   };
 
@@ -573,6 +957,7 @@
     });
   };
   R.make = function (ri, diff, seed) {
+    if (S.propImg) hookProps();
     var s0 = seed || (ri * 9973 + diff * 7919 + (Date.now() & 0xffff)), L = null;
     for (var t = 0; t < 8; t++) { L = make0(ri, diff, s0 + t * 104729); if (R.connected(L)) return L; }
     return L;

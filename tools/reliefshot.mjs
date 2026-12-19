@@ -23,7 +23,7 @@ await wait(2500);
 const out = await page.evaluate(() => { const L = Sango.G.L; return { relief: !!L.relief, region: L.region, name: L.areaName }; });
 ok(out.relief && out.region === 0, 'walk out of camp east gate -> ' + JSON.stringify(out));
 // 六個地區：生成、連通 (西入口 → 東出口)、地標高度
-for (let ri = 0; ri < 6; ri++) {
+for (let ri = 0; ri < 12; ri++) {
   const r = await page.evaluate((ri) => { const S = Sango, G = S.G; G.me.hp = G.me.maxHp = 1e9;
     const t0 = performance.now(); S.Relief.go(ri, 0, 'wp'); const gen = performance.now() - t0; const L = G.L;
     const d = L.dist(L.westIn.x, L.westIn.y), e = L.eastIn, roads = L.objs.filter(o => o.kind === 'road');
@@ -33,6 +33,7 @@ for (let ri = 0; ri < 6; ri++) {
     let reachZ = 0; for (let i = 0; i < L.w * L.h; i++) if (d[i] >= 0) reachZ = Math.max(reachZ, L.z[i]);
     return { name: L.areaName, gen: Math.round(gen), zmax: L.zmax, reachZ, maxStep, reachE, lordOk, packs: L.spawns.length, chests: L.objs.filter(o => o.kind === 'chest').length }; }, ri);
   ok(r.reachE && r.lordOk && r.maxStep <= 1 && r.packs > 20, 'region ' + ri + ' ' + JSON.stringify(r));
+  await page.evaluate(() => { const L = Sango.G.L; L.spawns = []; L.ents = L.ents.filter(e => e.kind !== 'mon'); });   // 1 級的測試角色打不過後面的地區
   // 站到地標最高處截圖
   if (shots) {
     await page.evaluate(() => { const G = Sango.G, L = G.L; const p = L.lordAt || L.wpAt; G.me.x = p.x + 0.5; G.me.y = p.y + 3.5; if (L.solid(G.me.x, G.me.y)) { G.me.x = p.x + 0.5; G.me.y = p.y + 0.5; } L.ents.forEach(e => { if (e.kind === 'mon') e.sleep = true; }); });
