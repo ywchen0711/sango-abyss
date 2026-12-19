@@ -18,6 +18,7 @@ await page.goto('http://local.test/'); await wait(500);
 for (const tab of ['doll', 'classes', 'monsters', 'gear', 'affixes', 'items', 'regions']) {
   await page.goto('http://local.test/gallery.html'); await wait(200); await page.click('[data-tab="' + tab + '"]'); await wait(tab === 'regions' ? 2500 : 900);
   await page.screenshot({ path: path.join(shots, 'gal-' + tab + '.png'), fullPage: tab !== 'affixes' });
+  if (tab === 'affixes') { const hs = await page.evaluate(() => [...document.querySelectorAll('main h2')].map(h => h.textContent.split('　')[0])); console.log((hs.includes('中綴（材質）') && hs.includes('特殊底材') ? 'ok   ' : 'FAIL ') + 'affix sections ' + hs.join(',')); }
 }
 ok(!errs.length, 'no page errors ' + errs.slice(0, 3));
 await b.close();

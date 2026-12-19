@@ -206,20 +206,20 @@
     var c = clone(h), ilvl = h.lvl + 10, base = evalHero(c, mode).score, out = [];
     S.SLOT_KEYS.forEach(function (slot) {
       if (slot === 'ring2') return;
-      var cur = h.equip[slot] || { slot: slot, aff: [], def: 0 }, rows = { pre: [], suf: [] };
-      [['pre', S.PREFIXES], ['suf', S.SUFFIXES]].forEach(function (P) {
+      var cur = h.equip[slot] || { slot: slot, aff: [], def: 0 }, rows = { pre: [], mid: [], suf: [] };
+      [['pre', S.PREFIXES], ['mid', S.INFIXES], ['suf', S.SUFFIXES]].forEach(function (P) {
         Object.keys(P[1]).forEach(function (k) {
           var D = P[1][k], t = tierAt(D, ilvl);
           if (!t || !affixOk(D.on, slot) || k === 'mf' && !A.MODES[mode || A.mode].mf || k === 'gf' || k === 'xpPct') return;
-          var v = (t[2] + t[3]) / 2, a = { k: k, v: v };
+          var v = (t[2] + t[3]) / 2, a = { k: D.k || k, v: v };
           if (D.cls) a.cls = h.cls;
           var x = clone(h); x.equip[slot] = Object.assign({}, cur, { aff: (cur.aff || []).concat([a]) });
           var g = evalHero(x, mode).score / base - 1;
-          if (g > 0.002) rows[P[0]].push({ k: k, v: v, cls: a.cls, name: t[0] || (D.cls ? S.CLASSES[h.cls].name + '技能' : ''), gain: g });
+          if (g > 0.002) rows[P[0]].push({ k: D.k || k, v: v, cls: a.cls, name: t[0] || (D.cls ? S.CLASSES[h.cls].name + '技能' : ''), gain: g });
         });
         rows[P[0]].sort(function (a, b) { return b.gain - a.gain; });
       });
-      var pre = rows.pre.slice(0, 3), suf = rows.suf.slice(0, 3);
+      var pre = rows.pre.slice(0, 3), suf = rows.suf.slice(0, 3).concat(rows.mid.slice(0, 2));
       out.push({ slot: slot, cur: h.equip[slot] || null, pre: pre, suf: suf, pot: pre.concat(suf).reduce(function (s, r) { return s + r.gain; }, 0) });
     });
     out.sort(function (a, b) { return b.pot - a.pot; });

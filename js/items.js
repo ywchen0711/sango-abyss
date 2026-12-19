@@ -93,6 +93,40 @@
     maxDmg:{ on: 'w ring1 gloves', tiers: [['之鋒', 1, 1, 4], ['之銳', 12, 5, 10], ['之破', 28, 11, 20], ['之滅', 48, 21, 35]] }
   };
 
+  // 中綴：底材的材質 (夾在前綴和底材中間)。k 是實際加的數值
+  S.INFIXES = {
+    m_steel:  { k: 'maxDmg',  on: 'w', tiers: [['精鋼', 1, 2, 5], ['百煉鋼', 20, 6, 14], ['烏金', 45, 15, 30]] },
+    m_cold:   { k: 'coldDmg', on: 'w', tiers: [['寒鐵', 1, 2, 6], ['玄冰鐵', 22, 8, 20], ['萬年寒鐵', 48, 22, 45]] },
+    m_copper: { k: 'fireDmg', on: 'w', tiers: [['赤銅', 1, 2, 6], ['火精銅', 22, 8, 20], ['祝融銅', 48, 22, 45]] },
+    m_meteor: { k: 'pierce',  on: 'w gloves', tiers: [['隕鐵', 8, 3, 6], ['天外隕鐵', 30, 7, 14], ['星辰鐵', 55, 15, 24]] },
+    m_blood:  { k: 'leech',   on: 'w ring1 amulet', tiers: [['血玉', 6, 1, 3], ['赤血玉', 28, 4, 6]] },
+    m_bronze: { k: 'def',     on: 'a', tiers: [['青銅', 1, 4, 10], ['玄鐵', 20, 12, 30], ['金剛', 45, 32, 70]] },
+    m_silk:   { k: 'dodge',   on: 'armor gloves boots', tiers: [['天蠶', 8, 1, 3], ['冰蠶', 30, 4, 7]] },
+    m_jade:   { k: 'resAll',  on: 'aj', tiers: [['白玉', 6, 2, 5], ['羊脂玉', 26, 6, 10], ['和闐玉', 50, 11, 16]] },
+    m_gold:   { k: 'mf',      on: 'aj', tiers: [['鎏金', 4, 4, 10], ['赤金', 24, 11, 22]] },
+    m_amber:  { k: 'mana',    on: 'w j helm', tiers: [['琥珀', 1, 4, 10], ['蜜蠟', 22, 12, 28], ['龍涎', 46, 30, 55]] }
+  };
+
+  // 特殊底材：每種武器 / 防具的第 4 個名字只在指定區域掉落 (t 地城主題、w 天下行地區)
+  // 在那個區域掉的裝備有 12% 機會是特殊底材：爆率 ×3，還自帶一條數值
+  S.SPECIAL_BASES = [
+    { kind: 'sword',    at: ['t4', 'w4'],  imp: ['crit', 4, 10] },
+    { kind: 'axe',      at: ['t0', 'w3'],  imp: ['wdmgPct', 20, 45] },
+    { kind: 'mace',     at: ['t5', 'w5'],  imp: ['fireDmg', 6, 20] },
+    { kind: 'spear',    at: ['w0', 'w9'],  imp: ['pierce', 6, 15] },
+    { kind: 'staff',    at: ['t2', 'w10'], imp: ['spellPct', 10, 25] },
+    { kind: 'wand',     at: ['t2', 'w9'],  imp: ['minionPct', 15, 35] },
+    { kind: 'claw',     at: ['t1', 'w8'],  imp: ['ias', 8, 18] },
+    { kind: 'bow',      at: ['t3', 'w6'],  imp: ['maxDmg', 5, 15] },
+    { kind: 'crossbow', at: ['w11', 'w1'], imp: ['pierce', 8, 18] },
+    { slot: 'offhand',  at: ['w11', 't1'], imp: ['block', 4, 10] },
+    { slot: 'helm',     at: ['w2', 't5'],  imp: ['auraPct', 6, 15] },
+    { slot: 'armor',    at: ['w4', 'w0'],  imp: ['lifePct', 5, 12] },
+    { slot: 'gloves',   at: ['w7', 't3'],  imp: ['ias', 5, 12] },
+    { slot: 'boots',    at: ['w10', 'w6'], imp: ['frw', 10, 20] },
+    { slot: 'belt',     at: ['w1', 'w8'],  imp: ['life', 15, 40] }
+  ];
+
   S.UNIQUE_NAMES = {
     weapon: ['青龍偃月', '方天畫戟', '倚天', '青釭', '丈八蛇矛', '雌雄雙股', '七星寶刀', '養由基弓', '古錠刀', '鐵脊蛇矛'],
     offhand: ['八卦盾', '藤牌', '玄武甲盾'], helm: ['紫金冠', '虎頭盔', '鳳翅盔'], armor: ['明光鎧', '獸面吞頭鎧', '黃金甲'],
@@ -110,11 +144,19 @@
   // 大部分落在物品等級 ±20% 附近；但有很小的機率往上爆，最高可以爆到終關 (物品等級 100) 的水準。
   // 每一項 (基礎傷害、防禦、每條詞綴) 各自骰，所以同一把武器可以天差地別。
   var LUCK_END = 100, LUCK_P = 0.015, LUCK_POW = 5;
-  S.luckLvl = function (ilvl) {
+  S.luckLvl = function (ilvl, p) {
     var normal = ilvl * (0.7 + 0.6 * Math.pow(S.rand(), 1.4));
-    var jump = S.rand() < LUCK_P ? Math.max(0, LUCK_END - ilvl) * Math.pow(S.rand(), LUCK_POW) : 0;   // 每一項：爆到一半距離約 0.15%、到 80% 約 0.05%
+    var jump = S.rand() < (p || LUCK_P) ? Math.max(0, LUCK_END - ilvl) * Math.pow(S.rand(), LUCK_POW) : 0;   // 每一項：爆到一半距離約 0.15%、到 80% 約 0.05%
     var eff = Math.max(1, normal + jump);
     return { lv: eff, lk: Math.max(0, Math.min(1, (eff - ilvl * 1.3) / Math.max(1, LUCK_END - ilvl * 1.3))) };
+  };
+  // 掉落區域：決定物品等級以外的「數值分布」(越難的區域越容易爆，特殊區域更容易)
+  S.dropArea = function () {
+    var L = S.G && S.G.L; if (!L || L.town) return null;
+    var key = L.relief ? 'w' + L.region : L.themeIdx != null ? 't' + L.themeIdx : null;
+    var name = L.relief ? S.Relief.WORLD[L.region].name : L.theme && L.theme.name;
+    var p = LUCK_P * [1, 1.6, 2.4][L.diff || 0] * (L.relief && L.region >= 6 ? 1.3 : 1);
+    return { key: key, name: name, p: p };
   };
   S.LUCK_GRADES = [[0.8, '逆天', '#ff4060'], [0.5, '神品', '#ff9030'], [0.25, '極品', '#e8c040'], [0.08, '精品', '#90d0ff']];
   S.luckGrade = function (lk) { for (var i = 0; i < S.LUCK_GRADES.length; i++) if (lk >= S.LUCK_GRADES[i][0]) return S.LUCK_GRADES[i]; return null; };
@@ -134,15 +176,21 @@
     if (q === 'unique' && S.Legend && !opts.plain) return S.Legend.create(ilvl, opts);
     var slot = opts.slot || pick(['weapon', 'weapon', 'offhand', 'helm', 'armor', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring1']);
     if (slot === 'ring2') slot = 'ring1';
-    var tier = Math.max(0, Math.min(3, Math.floor(ilvl / 16) + (S.rand() < 0.25 ? 1 : 0) - (S.rand() < 0.2 ? 1 : 0)));
+    // 底材不分高低：同一個區域掉的短劍和長劍一樣強；第 4 個名字是只在特定區域掉的特殊底材
+    var tier = 1.5, AR = opts.area !== undefined ? opts.area : S.dropArea(), P0 = AR ? AR.p : LUCK_P, SP = null;
     var it = { id: S.newId(), slot: slot, ilvl: ilvl, q: q || 'normal', aff: [] };
-    var BL = S.luckLvl(ilvl), scale = baseScale(BL.lv, tier);
+    if (AR && AR.key && !opts.plain && S.rand() < 0.12) {
+      var sps = S.SPECIAL_BASES.filter(function (b) { return b.at.indexOf(AR.key) >= 0 && (b.slot ? b.slot === slot : slot === 'weapon' && (!opts.kind || opts.kind === b.kind)); });
+      if (sps.length) { SP = pick(sps); if (SP.kind) opts = Object.assign({}, opts, { kind: SP.kind }); P0 *= 3; it.special = AR.name; }
+    }
+    var nameIdx = SP ? 3 : Math.floor(S.rand() * 3);
+    var BL = S.luckLvl(ilvl, P0), scale = baseScale(BL.lv, tier);
     it.bl = Math.round(BL.lv); it.lk = BL.lk;
     if (slot === 'weapon') {
       var kind = opts.kind || (opts.cls && S.rand() < 0.5 ? S.CLASSES[opts.cls].weapon : pick(S.WEAPON_KEYS));
       var W = S.WEAPONS[kind];
       it.kind = kind;
-      it.base = W.names[Math.min(tier, W.names.length - 1)];
+      it.base = W.names[Math.min(nameIdx, W.names.length - 1)];
       var avg = scale * W.dmg * (W.ranged ? 0.95 : 1);
       var lo = 0.5 + S.rand() * 0.3, hi = 1.15 + S.rand() * 0.35;                  // 上下限的差距也隨機
       it.dmg = [Math.max(1, Math.round(avg * lo)), Math.max(2, Math.round(avg * hi))];
@@ -150,7 +198,7 @@
       if (W.ranged) it.ranged = 1;
     } else {
       var A = S.ARMORS[slot];
-      it.base = A.names[Math.min(tier, A.names.length - 1)];
+      it.base = A.names[Math.min(nameIdx, A.names.length - 1)];
       var dl = BL.lv;
       if (A.def) it.def = Math.max(1, Math.round((2 + dl * 1.5) * Math.pow(1.02, dl) * A.def * (0.8 + tier * 0.15) * (0.9 + S.rand() * 0.2)));
       if (A.block) it.block = Math.round(A.block + tier * 3 + (S.rand() * 6 - 2) + BL.lk * 12);
@@ -159,8 +207,13 @@
     if (it.q === 'magic') { nPre = S.rand() < 0.6 ? 1 : 0; nSuf = nPre && S.rand() < 0.5 ? 0 : 1; if (!nPre && !nSuf) nSuf = 1; }
     if (it.q === 'rare') { var n = rnd(3, 6); nPre = Math.min(3, rnd(1, n - 1)); nSuf = Math.min(3, n - nPre); }
     if (it.q === 'unique') { nPre = 3; nSuf = 3; }
+    it.p0 = P0;
+    if (SP) { var IL = S.luckLvl(ilvl, P0), iv = SP.imp[1] + S.rand() * (SP.imp[2] - SP.imp[1]); it.aff.push({ k: SP.imp[0], v: Math.max(1, Math.round(iv * IL.lv / Math.max(1, ilvl))), g: 'imp', lk: IL.lk }); }
+    var nMid = it.q === 'magic' ? (S.rand() < 0.35 ? 1 : 0) : it.q === 'rare' || it.q === 'unique' ? (S.rand() < 0.6 ? 1 : 0) : 0;
     addAffixes(it, S.PREFIXES, nPre, 'pre', opts.cls);
+    addAffixes(it, S.INFIXES, nMid, 'mid', opts.cls);
     addAffixes(it, S.SUFFIXES, nSuf, 'suf', opts.cls);
+    delete it.p0;
     if (it.q === 'unique') {                     // 傳奇：詞綴都取最高等級，另外加一條所有技能 +1
       it.aff.forEach(function (a) { a.v = Math.round(a.v * 1.35); });
       if (ilvl >= 15) it.aff.push({ k: 'skillsAll', v: 1 });
@@ -170,7 +223,7 @@
     }
     if (it.q === 'normal' && !opts.plain && S.maybeSockets) S.maybeSockets(it);
     if (it.q === 'rare') it.rname = pick(['血', '魂', '影', '龍', '虎', '鳳', '鬼', '雷', '霜', '炎']) + pick(['之牙', '之刃', '之握', '之心', '之眼', '之魄', '之怒', '之誓']);
-    it.req = Math.max(1, Math.floor(ilvl * (it.q === 'normal' ? 0.6 : 0.85)));
+    it.req = Math.max(1, Math.floor(ilvl * 0.9));                    // 需求等級只看掉落區域的難度 (物品等級)
     it.aff.forEach(function (a) { if (a.lk > it.lk) it.lk = a.lk; });
     if (it.lk < 0.02) delete it.lk;
     return it;
@@ -180,14 +233,14 @@
     var keys = Object.keys(table).filter(function (k) { return affixOk(table[k], it.slot) && table[k].tiers[0][1] <= it.ilvl; });
     for (var i = 0; i < n && keys.length; i++) {
       var k = keys.splice(Math.floor(S.rand() * keys.length), 1)[0], def = table[k];
-      var AL = S.luckLvl(it.ilvl), ok = def.tiers.filter(function (t) { return t[1] <= Math.max(AL.lv, def.tiers[0][1]); });   // 運氣好可以骰到物品等級還不該出現的高階
+      var AL = S.luckLvl(it.ilvl, it.p0), ok = def.tiers.filter(function (t) { return t[1] <= Math.max(AL.lv, def.tiers[0][1]); });   // 運氣好可以骰到物品等級還不該出現的高階
       // 階級：傳奇一定最高；藍裝 55%、黃裝 40% 出到目前物品等級的最高階 (頂級)，其餘往下一兩階
       var topP = it.q === 'magic' ? 0.55 : 0.4, ti = ok.length - 1;
       if (it.q !== 'unique' && S.rand() >= topP) ti = Math.max(0, ti - 1 - (S.rand() < 0.35 ? 1 : 0));
       var t = ok[ti];
       // 數值：藍裝詞綴少，數值偏高 (取上半段)；黃裝整段隨機
       var lo = it.q === 'magic' ? Math.ceil((t[2] + t[3]) / 2) : t[2];
-      var a = { k: k, v: rnd(lo, t[3]), n: t[0], g: kind };
+      var a = { k: def.k || k, v: rnd(lo, t[3]), n: t[0], g: kind };
       if (t[1] > it.ilvl) { a.lk = AL.lk; a.over = 1; }                     // 越級的詞綴
       if (t === def.tiers[def.tiers.length - 1]) a.top = 1;            // 整張表的最高階：頂級詞綴
       if (def.cls) { a.cls = cls && S.rand() < 0.7 ? cls : pick(S.CLASS_KEYS); a.n = S.CLASSES[a.cls].name + '之'; }
@@ -211,7 +264,8 @@
     if (it.q === 'set') return it.sname;
     if (it.q === 'rare') return it.rname;
     var pre = it.aff.filter(function (a) { return a.g === 'pre'; })[0], suf = it.aff.filter(function (a) { return a.g === 'suf'; })[0];
-    return (pre ? pre.n : '') + it.base + (suf ? suf.n : '');
+    var mid = it.aff.filter(function (a) { return a.g === 'mid'; })[0];
+    return (pre ? pre.n : '') + (mid ? mid.n : '') + it.base + (suf ? suf.n : '');
   };
   // 極品以上的名字前面加上品相
   var nameRaw = S.itemName;
@@ -240,6 +294,7 @@
     if (it.potion) return h + '<div>' + (it.potion === 'hp' ? '回復 40% 生命 (Q)' : '回復 40% 法力 (E)') + '</div>';
     if (it.q === 'unique' || it.q === 'rare' || it.q === 'set' || it.q === 'runeword') h += '<div style="color:' + S.itemColor(it) + '">' + it.base + '</div>';
     h += '<div class="tt-sub">' + S.SLOTS[it.slot] + '　' + S.QUALITY[it.q].name + '　物品等級 ' + it.ilvl + '</div>';
+    if (it.special) h += '<div style="color:#c0a0ff">特殊底材・只在「' + it.special + '」掉落</div>';
     var gr = it.lk && S.luckGrade(it.lk);
     if (gr) h += '<div style="color:' + gr[2] + '">品相：' + gr[1] + (it.bl > it.ilvl * 1.3 ? '（基礎數值相當於物品等級 ' + it.bl + '）' : '') + '</div>';
     if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + '</div>';

@@ -170,15 +170,23 @@
     }],
     affixes: ['詞綴', function () {
       var m = $('main');
-      [['前綴', S.PREFIXES], ['後綴', S.SUFFIXES]].forEach(function (p) {
+      [['前綴', S.PREFIXES], ['中綴（材質）', S.INFIXES], ['後綴', S.SUFFIXES]].forEach(function (p) {
         m.insertAdjacentHTML('beforeend', '<h2>' + p[0] + '　<small>名稱、需要的物品等級、數值範圍</small></h2>');
         var tb = '<table><tr><th>屬性</th><th>等級</th></tr>';
         Object.keys(p[1]).forEach(function (k) {
           var d = p[1][k];
-          tb += '<tr><td>' + (S.STAT_NAMES[k] || (k === 'skillsClass' ? '職業技能等級' : k)) + '</td><td>' + d.tiers.map(function (t) { return '<span class="tag">' + t[0] + '　' + t[1] + ' 級　' + t[2] + '–' + t[3] + '</span>'; }).join('') + '</td></tr>';
+          tb += '<tr><td>' + (S.STAT_NAMES[d.k || k] || (k === 'skillsClass' ? '職業技能等級' : k)) + '</td><td>' + d.tiers.map(function (t) { return '<span class="tag">' + t[0] + '　' + t[1] + ' 級　' + t[2] + '–' + t[3] + '</span>'; }).join('') + '</td></tr>';
         });
         m.insertAdjacentHTML('beforeend', tb + '</table>');
       });
+      // 特殊底材：只在某些區域掉
+      var AN = function (key) { return key[0] === 'w' ? (S.Relief ? S.Relief.WORLD[+key.slice(1)].name : key) : S.THEMES[+key.slice(1)].name; };
+      var tb2 = '<h2>特殊底材　<small>只在指定區域掉落（那裡掉的裝備 12% 是它），更容易爆出高數值，自帶一條數值</small></h2><table><tr><th>底材</th><th>掉落區域</th><th>自帶</th></tr>';
+      S.SPECIAL_BASES.forEach(function (b) {
+        var nm = b.kind ? S.WEAPONS[b.kind].names[3] : S.ARMORS[b.slot].names[3];
+        tb2 += '<tr><td>' + nm + '</td><td>' + b.at.map(AN).join('、') + '</td><td>' + (S.STAT_NAMES[b.imp[0]] || b.imp[0]) + ' ' + b.imp[1] + '–' + b.imp[2] + '</td></tr>';
+      });
+      m.insertAdjacentHTML('beforeend', tb2 + '</table><p class="hint">所有底材都一樣強：強弱只看掉落區域的難度（物品等級＝需求等級的依據）和骰出來的運氣。每一項數值（基礎傷害、防禦、前綴、中綴、後綴）都各自有很小的機率爆到終關的水準。</p>');
     }],
     items: ['道具', function () {
       var gd = section('消耗品', '');
