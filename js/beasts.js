@@ -6,9 +6,9 @@
   'use strict';
   var FORMS = [
     { k: 'golem',    name: '岩傀',   size: '巨大', scale: 2.1, hp: 4.0, dmg: 1.8, speed: 1.9, ai: 'melee',   xp: 3.2, pack: 0.3 },
-    { k: 'ogre',     name: '獨目魔', size: '巨大', scale: 2.1, hp: 3.6, dmg: 2.0, speed: 2.2, ai: 'charger', xp: 3.2, pack: 0.3 },
+    { k: 'ogre',     name: '蠻角魔', size: '巨大', scale: 2.1, hp: 3.6, dmg: 2.0, speed: 2.2, ai: 'charger', xp: 3.2, pack: 0.3 },
     { k: 'treant',   name: '樹妖',   size: '巨大', scale: 2.1, hp: 3.8, dmg: 1.6, speed: 1.7, ai: 'caster',  xp: 3.2, pack: 0.3 },
-    { k: 'beetle',   name: '鐵甲蟲', size: '大型', scale: 1.5, hp: 2.4, dmg: 1.3, speed: 2.8, ai: 'charger', xp: 2.0, pack: 0.6 },
+    { k: 'beetle',   name: '鐵甲蟹', size: '大型', scale: 1.5, hp: 2.4, dmg: 1.3, speed: 2.8, ai: 'charger', xp: 2.0, pack: 0.6 },
     { k: 'spider',   name: '巨蛛',   size: '大型', scale: 1.5, hp: 1.8, dmg: 1.4, speed: 3.8, ai: 'melee',   xp: 1.9, pack: 0.6 },
     { k: 'ape',      name: '山魈',   size: '大型', scale: 1.5, hp: 2.2, dmg: 1.5, speed: 3.4, ai: 'melee',   xp: 2.0, pack: 0.6 },
     { k: 'toad',     name: '巨蟾',   size: '大型', scale: 1.5, hp: 2.0, dmg: 1.3, speed: 2.4, ai: 'ranged',  xp: 1.9, pack: 0.6 },
@@ -28,7 +28,7 @@
       pal: { o: '#1c0c28', a: '#8048b8', b: '#48287a', c: '#b080e0', d: '#ff80d8', D: '#b04898', e: '#ffc8f0' } }
   ];
   S.BEAST_FORMS = FORMS; S.BEAST_COLORS = COLORS;
-  S.BEAST_BASE = { f: '#e8d8b8', F: '#a89070', k: '#7a5028', K: '#4a2c14' };
+  S.BEAST_BASE = { f: '#e8d8b8', F: '#a89070', k: '#7a5028', K: '#4a2c14', w: '#f0ece2', p: '#1a1418' };
 
   FORMS.forEach(function (F, fi) {
     COLORS.forEach(function (C) {
