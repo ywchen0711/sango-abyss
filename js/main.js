@@ -89,7 +89,12 @@
     if (!b) return;
     if (b.dataset.load != null) startGame(+b.dataset.load, S.loadSlot(+b.dataset.load));
     else if (b.dataset.new != null) showPicker(+b.dataset.new);
-    else if (b.dataset.del != null) { if (confirm('確定刪除這個角色？')) { localStorage.removeItem(key(+b.dataset.del)); showTitle(); } }
+    else if (b.dataset.del != null) {           // 刪除要問兩次，以免誤刪
+      var di = +b.dataset.del, dd = S.loadSlot(di);
+      var who = dd ? '「' + dd.name + '」（' + (S.CLASSES[dd.cls] ? S.CLASSES[dd.cls].name + ' ' : '') + dd.lvl + ' 級）' : '這個角色';
+      if (confirm('確定要刪除存檔 ' + (di + 1) + '：' + who + '？') &&
+          confirm('再確認一次：刪除後無法復原。\n真的要刪除 ' + who + ' 嗎？')) { localStorage.removeItem(key(di)); showTitle(); }
+    }
     else if (b.dataset.cls) {
       var slot = +$('picker').dataset.slot, name = ($('hero-name').value || '').trim();
       var hero = S.newHero(b.dataset.cls, name || S.CLASSES[b.dataset.cls].name);
