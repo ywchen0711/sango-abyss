@@ -126,11 +126,11 @@
     return it && it.slot && !it.pending && !it.potion && !it.elixir && it.rune == null && (it.req || 1) <= c.lvl;
   }
   function slotsFor(it) { return it.slot === 'ring1' ? ['ring1', 'ring2'] : [it.slot]; }
-  A.bestGear = function (h, mode) {
+  A.bestGear = function (h, mode, opt) {
     var c = clone(h), pool = [];
     S.SLOT_KEYS.forEach(function (s) { if (h.equip[s]) pool.push({ it: h.equip[s], src: 'equip' }); });
     h.inv.forEach(function (it) { if (usable(it, c)) pool.push({ it: it, src: 'inv' }); });
-    (h.stash || []).forEach(function (it) { if (usable(it, c)) pool.push({ it: it, src: 'stash' }); });
+    (opt && opt.noStash ? [] : h.stash || []).forEach(function (it) { if (usable(it, c)) pool.push({ it: it, src: 'stash' }); });
     var base = evalHero(c, mode).score;
     // 先單件替換比一比，每個部位只留前 10 名
     var cand = {};
@@ -408,6 +408,26 @@
             function (e) { LLM.busy = false; throw e; });
   };
 
+  // ---- 存成「計畫」：自動練功可以照著點技能、點屬性、換裝 ----
+  A.makePlan = function (h, R) {
+    var add = R.stp.add, tot = add.reduce(function (a, b) { return a + b; }, 0) || 1;
+    return { mode: R.mode, from: h.lvl, until: h.lvl + 30,
+             order: R.far.steps.map(function (s) { return [s.id, s.to]; }),
+             aura: R.far.hero.aura || null, stat: add.map(function (v) { return v / tot; }), spent: [0, 0, 0, 0] };
+  };
+  A.planNote = function (h) {
+    var id = h.auto && h.auto.plan; if (!id) return null;
+    return A.notes(h).filter(function (n) { return String(n.id) === String(id) && n.plan; })[0] || null;
+  };
+  // 計畫用完了 (超過 30 級)：用同一個模式重算，寫回同一則筆記
+  A.renewPlan = function (h, n) {
+    var R = A.analyze(h, n.plan.mode);
+    n.plan = A.makePlan(h, R); n.body = R.text; n.lvl = h.lvl; n.at = Date.now();
+    n.title = n.title.replace(/（[^（]*級[^）]*）$/, '') + '（' + h.lvl + ' 級・' + A.MODES[R.mode].name + '）';
+    G.msg('自動練功：筆記「' + n.title + '」的計畫用完了，已經重算到 ' + n.plan.until + ' 級', '#a0e0ff');
+    return n.plan;
+  };
+
   // ---- 筆記本 (存在角色存檔裡) ----
   A.notes = function (h) { return (h.notes = h.notes || []); };
   A.addNote = function (h, title, body, kind) {
@@ -479,8 +499,9 @@
       G.msg('屬性點：' + give.map(function (v, i) { return v ? ['力量', '敏捷', '體力', '精力'][i] + ' +' + v : ''; }).filter(Boolean).join('、'), '#80e080'); G.refresh(); G.save(); A.last = null; A.run(h, refresh);
     }
     if (d.adv === 'save') {
-      A.addNote(h, '配裝建議（' + h.lvl + ' 級・' + A.MODES[R.mode].name + '）', R.text + (A.aiText ? '\n\n■ AI 教練說\n' + A.aiText : ''), 'advice');
-      G.save(); G.msg('已存到筆記本（N 打開）', '#80e080');
+      var nn = A.addNote(h, '配裝建議（' + h.lvl + ' 級・' + A.MODES[R.mode].name + '）', R.text + (A.aiText ? '\n\n■ AI 教練說\n' + A.aiText : ''), 'advice');
+      nn.plan = A.makePlan(h, R);
+      G.save(); G.msg('已存到筆記本（N 打開）；可以在筆記本或自動練功面板指定自動練功照這套走', '#80e080');
     }
     if (d.adv === 'ai' && !A.aiBusy) {
       A.aiBusy = true; A.aiErr = '';
@@ -497,6 +518,12 @@
       html += '<div class="note' + (n.pin ? ' pin' : '') + '"><div class="nh"><button class="star" data-note="pin" data-id="' + n.id + '" title="釘選">' + (n.pin ? '★' : '☆') + '</button>' +
               '<input data-nf="title" data-id="' + n.id + '" value="' + esc(n.title) + '" maxlength="40"><small>' + date(n.at) + '・' + n.lvl + ' 級</small>' +
               '<button class="small" data-note="del" data-id="' + n.id + '">刪除</button></div>';
+      if (n.plan) {
+        var using = h.auto && String(h.auto.plan) === String(n.id);
+        html += '<div class="note-plan' + (using ? ' on' : '') + '">' + (using ? '✔ 自動練功正在照這套配裝走' : '自動練功可以照這套走') +
+                '（' + A.MODES[n.plan.mode].name + '・技能點規劃到 ' + n.plan.until + ' 級，用完會自動重算）' +
+                '<button class="small" data-note="useplan" data-id="' + n.id + '">' + (using ? '取消' : '自動練功用這套') + '</button></div>';
+      }
       if (n.kind === 'advice') html += '<details' + (n.pin ? ' open' : '') + '><summary>建議內容</summary><div class="adv-body">' + textHtml(n.body) + '</div></details>';
       else html += '<textarea data-nf="body" data-id="' + n.id + '" rows="4" placeholder="寫點什麼…">' + esc(n.body) + '</textarea>';
       html += '<textarea class="memo" data-nf="memo" data-id="' + n.id + '" rows="2" placeholder="我的註記（例如：已經換好、等撿到某符石再做）">' + esc(n.memo) + '</textarea></div>';
@@ -508,6 +535,10 @@
     if (d.note === 'new') { A.addNote(h, '筆記 ' + (notes.length + 1), '', 'user'); G.save(); }
     else if (d.note === 'advice') { open('advisor'); return; }
     else if (d.note === 'pin' && n) { n.pin = !n.pin; G.save(); }
+    else if (d.note === 'useplan' && n) {
+      var c = S.Auto.cfg(); c.plan = String(c.plan) === String(n.id) ? '' : n.id;
+      G.msg(c.plan ? '自動練功改照「' + n.title + '」配裝' : '自動練功改回內建的配裝方式', '#80e080'); G.save();
+    }
     else if (d.note === 'del' && n) { if (!confirm('刪除「' + n.title + '」？')) return; h.notes = notes.filter(function (x) { return x !== n; }); G.save(); }
     refresh();
   };

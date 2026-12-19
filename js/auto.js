@@ -15,7 +15,8 @@
     potHp: 10, potMp: 5,
     points: true,      // 自動配技能點、能力點
     equip: true,       // 自動換上更好的裝備
-    clear: true        // 清完整層才離開 (false：看到出口就走)
+    clear: true,       // 清完整層才離開 (false：看到出口就走)
+    plan: ''           // 照筆記本裡哪一則配裝建議走 (筆記 id；空的 = 內建判斷)
   };
   var QRANK = { normal: 0, magic: 1, rare: 2, set: 3, unique: 3, runeword: 3 };
   A.cfg = function () {
@@ -54,12 +55,26 @@
     // 快捷列上攻擊技能的連動來源 (投點會讓主力技能變強)
     var feeds = {};
     h.bar.forEach(function (id) { if (id && S.SKILLS[id].syn) S.SKILLS[id].syn.forEach(function (s) { if (S.SKILLS[s.id].tree !== S.SKILLS[id].tree) feeds[s.id] = (feeds[s.id] || 0) + s.pct; }); });
+    var PN = S.Advisor && S.Advisor.planNote(h), P = PN && PN.plan;
+    // 照筆記本的計畫：依序把每個技能點到計畫的等級
+    var planPick = function () {
+      for (var k = 0; k < P.order.length; k++) { var o = P.order[k]; if ((h.skills[o[0]] || 0) < o[1] && S.canLearn(h, o[0])) return o[0]; }
+      return null;
+    };
     var TB = { bolt: 5, nova: 3, melee: 5, shot: 5, summon: 5, spin: 3, area: 3, aura: 2, curse: 1, trap: 3, buff: 1, passive: 2, dash: 0, heal: 1 };
     while (h.skillPts > 0) {
-      var ids = S.CLASS_SKILLS[h.cls].filter(function (id) { return S.canLearn(h, id); });
-      if (!ids.length) break;
-      ids.sort(function (a, b) { return score(b) - score(a); });
-      var id = ids[0], sk = S.SKILLS[id], first = !h.skills[id];
+      var id = null;
+      if (P) {
+        id = planPick();
+        if (!id && h.lvl > P.until) { P = S.Advisor.renewPlan(h, PN); id = planPick(); }
+      }
+      if (!id) {
+        var ids = S.CLASS_SKILLS[h.cls].filter(function (id) { return S.canLearn(h, id); });
+        if (!ids.length) break;
+        ids.sort(function (a, b) { return score(b) - score(a); });
+        id = ids[0];
+      }
+      var sk = S.SKILLS[id], first = !h.skills[id];
       h.skills[id] = (h.skills[id] || 0) + 1; h.skillPts--; any = true;
       if (first && sk.type !== 'passive' && h.bar.indexOf(id) < 0) { var e = h.bar.indexOf(null); if (e >= 0) h.bar[e] = id; }
       if (first && sk.type !== 'passive') G.msg('自動學會：' + sk.name, '#a0e0ff');
@@ -74,6 +89,15 @@
       var atk = ['melee', 'shot', 'bolt', 'nova', 'area', 'spin', 'trap', 'summon'].indexOf(sk.type) >= 0;
       return (onBar && atk ? 300 : 0) + (feeds[id] ? 180 + feeds[id] * 4 : 0) + (sk.type === 'passive' ? 150 : 0) + (sk.type === 'aura' ? 120 : 0) + sk.req * 5 - has * 4;
     }
+    if (P && P.stat) {           // 屬性點照計畫的比例
+      P.spent = P.spent || [0, 0, 0, 0];
+      while (h.statPts >= 1) {
+        var all = P.spent.reduce(function (a, b) { return a + b; }, 0) + 1, bi = 0, bd = -1e9;
+        for (var q = 0; q < 4; q++) { var dd = P.stat[q] * all - P.spent[q]; if (dd > bd) { bd = dd; bi = q; } }
+        h.attr[bi]++; P.spent[bi]++; h.statPts--; any = true;
+      }
+      return any;
+    }
     var mi = { str: 0, dex: 1, vit: 2, ene: 3 }[C.main] || 0;
     while (h.statPts >= 5) { h.attr[mi] += 2; h.attr[2] += 2; h.attr[mi === 3 ? 0 : 3] += 1; h.statPts -= 5; any = true; }
     if (h.statPts > 0) { h.attr[2] += h.statPts; h.statPts = 0; any = true; }
@@ -87,7 +111,17 @@
     return S.itemValue(it) + lg + (it.dmg ? (it.dmg[0] + it.dmg[1]) * 15 : 0) + (it.def || 0) * 3;
   }
   A.equipBetter = function () {
-    var h = G.hero, changed = false;
+    var h = G.hero, changed = false, PN = S.Advisor && S.Advisor.planNote(h);
+    if (PN) {                    // 照計畫的模式 (輸出/防禦/尋寶/平衡) 用顧問的公式算最好的組合
+      var sig = h.inv.length + ':' + (h.inv[h.inv.length - 1] || {}).id + ':' + h.lvl + ':' + !!G.L.town;
+      if (sig === A.gearSig) return false;
+      A.gearSig = sig;
+      var plan = S.Advisor.bestGear(h, PN.plan.mode, { noStash: !G.L.town });
+      if (!plan.changes.length || plan.gain < 0.01) return false;
+      var n = S.Advisor.applyGear(plan);
+      if (n) G.msg('自動換裝（照筆記配裝，' + S.Advisor.MODES[PN.plan.mode].name + '）：' + plan.changes.map(function (c) { return c.to ? S.itemName(c.to) : '卸下' + S.SLOTS[c.slot]; }).join('、') + '　+' + (plan.gain * 100).toFixed(1) + '%', '#80e080');
+      return n > 0;
+    }
     for (var i = h.inv.length - 1; i >= 0; i--) {
       var it = h.inv[i];
       if (it.potion || h.lvl < it.req || !it.slot || it.pending) continue;
@@ -180,6 +214,8 @@
     var ids = h.bar.filter(Boolean);
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i], sk = S.SKILLS[id];
+      var PA = S.Advisor && S.Advisor.planNote(h), pa = PA && PA.plan.aura;
+      if (sk.type === 'aura' && pa && h.skills[pa] && h.bar.indexOf(pa) >= 0) { if (id === pa && h.aura !== id && S.cast(id, me.x, me.y)) return true; continue; }
       if (sk.type === 'aura' && h.aura !== id && (!h.aura || S.slvl(h, id) > S.slvl(h, h.aura) || h.bar.indexOf(h.aura) < 0)) { if (S.cast(id, me.x, me.y)) return true; }
       if (sk.type === 'buff' && !me.buffs.some(function (b) { return b.id === id; }) && me.mp > me.maxMp * 0.4) { if (S.cast(id, me.x, me.y)) return true; }
       if (sk.type === 'heal' && me.hp < me.maxHp * 0.6 && me.mp > sk.mp) { if (S.cast(id, me.x, me.y)) return true; }
@@ -364,6 +400,8 @@
       '<span>喝生命藥水</span>' + sel('hpPct', [[30, '生命低於 30%'], [45, '生命低於 45%'], [60, '生命低於 60%']]) +
       '<span>補藥水到</span>' + sel('potHp', [[5, '生命 5 瓶'], [10, '生命 10 瓶'], [20, '生命 20 瓶']]) +
       '</div>' +
+      '<div class="auto-grid"><span>配裝依據</span>' + sel('plan', [['', '內建（自動判斷）']].concat((h.notes || []).filter(function (n) { return n.plan; }).map(function (n) { return [n.id, '筆記：' + n.title]; }))) + '</div>' +
+      (S.Advisor && S.Advisor.planNote(h) ? '<p class="hint">自動練功會照這則筆記：依計畫順序點技能、照比例點屬性、用「' + S.Advisor.MODES[S.Advisor.planNote(h).plan.mode].name + '」模式的公式換裝、開計畫裡的光環。計畫用完會自動重算。</p>' : '<p class="hint">在配裝顧問按「存到筆記本」，就能在這裡指定自動練功照那則筆記的配裝走。</p>') +
       chk('clear', '清完整層才離開（不勾：看到出口就走）') + chk('points', '自動配技能點和能力點') + chk('equip', '自動換上更好的裝備') +
       '<div class="sellrow"><button data-autogo>' + (A.on ? '停止自動練功（A）' : '開始自動練功（A）') + '</button></div>';
   };
