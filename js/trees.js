@@ -118,6 +118,34 @@
       ['dash', { mp: 6, pct: 60, range: 8, aoe: 1.8 }], ['melee', { mp: 4, pct: 20, aoe: 1.8, elem: { magic: 10 } }],
       ['bolt', { mp: 6, elem: 'magic', base: 11, pierce: 1, speed: 15 }], ['buff', { mp: 14, dur: 20, storm: { elem: 'magic', base: 20, rate: 1.0, radius: 5 } }],
       ['passive', { stats: { crit: 1, ias: 2, spellPct: 2 } }]]; },
+    // 職業特色 (2026-12)：每個職業不再什麼都有；這些樹換成符合職業個性的樹 (舊存檔會退回這些樹的技能點)
+    rage: function () { return [
+      ['buff', { mp: 6, dur: 30, stats: { dmgPct: [20, 5], leech: [3, 0.3] } }], ['melee', { mp: 4, pct: 70, leech: 8 }],
+      ['passive', { stats: { lifePct: 3, leech: 0.5 } }], ['spin', { mp: 9, pct: 50, radius: 2.6, hits: 2 }],
+      ['buff', { mp: 15, dur: 15, stats: { ias: [25, 2], dmgPct: [50, 8], defPct: [-30, 0] } }]]; },
+    leap: function () { return [
+      ['dash', { mp: 6, pct: 70, range: 7, aoe: 2.2, stun: 0.6 }], ['dash', { mp: 9, pct: 110, range: 9, aoe: 1.6, knock: 1 }],
+      ['passive', { stats: { frw: 3, str: 2 } }], ['dash', { mp: 14, cd: 3, pct: 220, range: 8, aoe: 3, stun: 1.5 }], ['passive', { stats: { wdmgPct: 6 } }]]; },
+    bulwark: function () { return [
+      ['buff', { mp: 8, dur: 20, stats: { defPct: [120, 20], block: [15, 1], thorns: [30, 10] } }], ['melee', { mp: 4, pct: 60, knock: 1, stun: 0.8 }],
+      ['passive', { stats: { defPct: 10, block: 1 } }], ['nova', { mp: 10, cd: 3, elem: 'phys', base: 10, radius: 3, stun: 1.5, weapon: 1 }],
+      ['aura', { radius: 6, stats: { defPct: [60, 12], resAll: [8, 2], thorns: [20, 10] } }]]; },
+    hunt: function () { return [
+      ['shot', { mp: 3, pct: 20, homing: 1 }], ['shot', { mp: 5, pct: 10, chain: 3 }], ['dash', { mp: 6, blink: 1, range: 6 }],
+      ['shot', { mp: 9, pct: -15, volley: 4, count: 2, spread: 0.25 }], ['passive', { stats: { dex: 3, ias: 2 } }]]; },
+    meteor: function (e) { return [
+      ['area', mix({ mp: 6, elem: e, base: 20, radius: 2, delay: 0.7 }, cold(e))], ['bolt', mix({ mp: 8, elem: e, base: 16, pierce: 1, speed: 7 }, cold(e))],
+      ['area', { mp: 12, elem: e, base: 12, radius: 3.5, dur: 3 }], ['area', mix({ mp: 18, cd: 3, elem: e, base: 60, radius: 3.5, delay: 1.2 }, cold(e))],
+      ['passive', { stats: mix(st(pctKey(e), 6), { fcr: 3 }) }]]; },
+    shadowstep: function () { return [
+      ['dash', { mp: 4, pct: 80, range: 6, crit: 20 }], ['dash', { mp: 3, pct: 40, range: 5, aoe: 1.6 }], ['passive', { stats: { dodge: 2, crit: 1 } }],
+      ['dash', { mp: 12, cd: 2, pct: 160, range: 8, aoe: 2.6, crit: 25 }], ['buff', { mp: 10, dur: 12, stats: { crit: [15, 1], dodge: [15, 1], frw: [20, 2] } }]]; },
+    combo: function () { return [
+      ['melee', { mp: 3, pct: 0, hits: 3 }], ['melee', { mp: 5, pct: 120, knock: 1 }], ['spin', { mp: 8, pct: 20, radius: 2.2, hits: 3 }],
+      ['nova', { mp: 10, cd: 3, elem: 'phys', base: 12, radius: 3.5, stun: 1.2, weapon: 1 }], ['passive', { stats: { ias: 3, dodge: 1 } }]]; },
+    charge: function () { return [
+      ['dash', { mp: 5, pct: 100, range: 9, knock: 1 }], ['dash', { mp: 8, pct: 60, range: 8, aoe: 2.4 }], ['passive', { stats: { frw: 4, wdmgPct: 3 } }],
+      ['dash', { mp: 14, cd: 3, pct: 240, range: 11, aoe: 2.6, stun: 1.2 }], ['buff', { mp: 8, dur: 20, stats: { frw: [30, 3], ias: [15, 2] } }]]; },
     shadow: function () { return [
       ['summon', { mp: 16, minion: 'shadow', count: 1, max: 1 }], ['dash', { mp: 9, pct: 120, range: 9, crit: 25 }], ['nova', { mp: 9, cd: 3, elem: 'magic', base: 8, radius: 3.5, stun: 1.5 }],
       ['summon', { mp: 24, minion: 'shadowLord', count: 1, max: 1 }], ['passive', { stats: { dodge: 2 } }]]; }
@@ -390,6 +418,49 @@
       ['holy', [], '丹道', '服丹 丹光 淨體 丹爆 金丹']
     ]
   };
+
+  // 換掉不符合職業個性的樹：{ 職業: { 舊樹名: 新樹 } }，位置不變 (技能代號 cls.樹.格 不變，舊存檔用 S.TREE_REWORK 退點)
+  var REWORK = {
+    berserker: { '毒鋒': ['elemMelee', ['poison'], '毒斧', '毒斧擊 腐蝕斬 毒旋 瘴震 毒斧精通'], '戰魂': ['rage', [], '血怒', '狂血 嗜血斬 血氣 血旋風 狂神降世'],
+      '戰癒': ['leap', [], '躍擊', '躍擊 地裂衝 輕身 天墜 巨斧精通'], '獸伴': ['heavy', [], '戰錘', '錘擊 碎盾擊 錘旋 震天錘 錘術精通'],
+      '火油': ['cry', [], '狂嘯', '狂嘯 衝鋒號 驚天吼 血嘯 不滅戰意'], '震波': ['blade', [], '雙斧', '雙斧斬 雙斧連 斧舞 斧輪 雙斧精通'],
+      '戰心': ['guard', [], '蠻體', '蠻骨 抗打 石皮 不屈 鋼筋'] },
+    guardian: { '騎士團': ['bulwark', [], '堡壘', '鐵盾牆 鎮盾擊 厚甲 盾震波 堅守光環'], '衝陣': ['guard', [], '重鎧', '重鎧 抗邪 鋼鐵意志 不退 磐石'],
+      '天雷': ['aura', ['light'], '聖光環', '征戰光環 庇護光環 聖療光環 雷光光環 行軍光環'], '聖印': ['bulwark', [], '城壘', '城牆 撼城擊 城甲 鎮山 城主光環'],
+      '守衛': ['holy', [], '神恩', '神恩 聖矛 神蹟 聖光震 神眷'], '疾劍': ['heavy', [], '聖錘', '聖錘擊 碎邪錘 錘旋 天錘 聖錘精通'] },
+    ranger: { '同伴': ['hunt', [], '追獵', '追蹤箭 連鎖箭 後躍 箭幕 獵手本能'], '短刀': ['bow2', [], '疾射', '疾箭 二連射 扇射 穿雲箭 疾射精通'],
+      '營地': ['hunt', [], '遊獵', '獵鷹箭 跳彈箭 翻身 萬箭齊發 遊獵本能'], '毒術': ['trap', ['poison'], '毒陷阱', '毒夾 毒霧陷阱 毒地雷 瘟疫陷阱 毒陷精通'],
+      '草藥': ['move', [], '疾風', '躍步 風步 疾風 敏捷 風行'], '風雪': ['trap', ['cold'], '冰陷阱', '冰夾 冰霜陷阱 冰地雷 冰爆陷阱 冰陷精通'],
+      '專注': ['bow', [], '長弓', '長弓射 多重長箭 貫穿箭 長箭雨 長弓精通'], '野性': ['elemBow', ['phys'], '破甲箭', '鈍箭 震爆箭 破甲重箭 碎石雨 破甲精通'] },
+    elementalist: { '元素靈': ['meteor', ['fire'], '天火', '炎星 熔核彈 爆炎陣 天火降 天火精通'], '治癒': ['meteor', ['cold'], '冰星', '霜星 寒核彈 冰爆陣 冰河降 冰星精通'],
+      '杖術': ['meteor', ['light'], '雷星', '雷星 電核彈 雷爆陣 雷霆降 雷星精通'] },
+    necro: { '鐮刀': ['army', ['skeleton', 'skelMage', 'golem'], '亡軍', '骷髏衛 死靈光環 骷髏弓手 骨牆光環 亡軍再起'],
+      '毒鐮': ['summon', ['bloodGolem', 'skeleton', 'golem'], '血肉', '血傀 骨僕 血肉精通 肉山 血肉祭'],
+      '冰鐮': ['summon', ['wisp', 'skelMage', 'shadowLord'], '幽魂', '鬼火群 骨巫 幽冥精通 幽王 冥祭'], '死神': ['curse', [], '冥咒', '冥咒 蝕骨咒 縛魂咒 腐元咒 鎖魂咒'] },
+    assassin: { '心法': ['shadowstep', [], '瞬殺', '瞬殺 連閃 影身 千影斬 隱匿'], '幻術': ['shadowstep', [], '鬼步', '鬼步殺 鬼閃 鬼身 百鬼斬 鬼隱術'],
+      '影奴': ['blade', [], '雙刃', '雙刃擊 雙刃連 刃舞 刃輪 雙刃精通'], '暗影': ['trap', ['poison'], '毒陷', '毒針陷阱 毒網陣 毒雷 毒霧哨兵 毒陷精通'],
+      '毒術': ['elemMelee', ['poison'], '毒爪', '毒爪 毒爆爪 毒輪 毒爆 毒爪精通'] },
+    beastmaster: { '錘術': ['summon', ['wolf', 'snake', 'bear'], '狼群', '狼群 蛇群 群獸精通 巨熊王 狩獵令'],
+      '獸爪': ['army', ['wolf', 'bear', 'tiger'], '獸群', '頭狼 狂野光環 熊伴 獸甲光環 虎嘯群'],
+      '投矛': ['summon', ['tiger', 'ox', 'golem'], '巨獸', '劍齒虎 巨角牛 巨獸精通 古樹巨人 巨獸怒'], '獵殺': ['beast', [], '獸魂', '豹化 熊魂 獸咬 撕扯 獸魂連擊'] },
+    monk: { '弟子': ['combo', [], '連環', '連環掌 寸勁 旋風踢 獅吼功 連環精通'], '毒掌': ['elemMelee', ['poison'], '毒砂掌', '毒砂 毒砂掌 毒旋腿 毒震掌 毒砂精通'],
+      '暗器': ['combo', [], '腿法', '踢腿 寸拳 掃堂腿 震地拳 腿法精通'], '符陣': ['blade', [], '百裂', '百裂拳 千手 亂拳 旋拳 百裂精通'],
+      '天雷': ['elemMelee', ['magic'], '佛掌', '佛掌 如來掌 佛光腿 大日掌 佛掌精通'] },
+    lancer: { '槍罡': ['charge', [], '奔襲', '突騎 踏陣 驍騎 萬騎衝 奔襲令'], '軍醫': ['charge', [], '鐵騎衝', '鐵騎突 破陣衝 鐵騎魂 千騎踏 鐵騎令'],
+      '兵法': ['heavy', [], '霸王槍', '霸王刺 斷槍 霸王旋 霸王震 霸王槍意'], '坐騎': ['blade', [], '連槍', '點槍 抖槍 槍花 迴旋槍 連槍精通'] },
+    engineer: { '鐵錘': ['trap', ['cold'], '冰器', '冰砲塔 冰霧陣 冰雷 冰封塔 冰器精通'], '修理': ['trap', ['poison'], '毒器', '毒煙塔 毒霧陣 毒雷 毒氣車 毒器精通'],
+      '巧思': ['bow2', [], '機弩', '機弩 雙機弩 散機弩 重機弩 機弩精通'] },
+    qinshi: { '絕響': ['echo', ['fire'], '焚音', '焚音彈 雙焚 焚曲 烈弦 焚音精通'], '聲靈': ['echo', ['cold'], '寒音', '寒音彈 雙寒 寒曲 冰弦 寒音精通'],
+      '飛弦': ['echo', ['poison'], '蠱音', '蠱音彈 雙蠱 蠱曲 毒弦 蠱音精通'] },
+    jianxian: { '劍靈': ['flysword', ['poison'], '毒劍', '碧磷劍 分毒劍 毒劍陣 萬毒劍雨 毒劍精通'], '丹道': ['flysword', ['phys'], '鐵劍', '玄鐵劍 分鐵劍 鐵劍陣 劍山 鐵劍精通'],
+      '丹火': ['swordheart', [], '劍魄', '劍魄遁 劍魄斬 魄劍 劍魄域 劍魄通明'] }
+  };
+  S.TREE_REWORK = {};
+  Object.keys(REWORK).forEach(function (cls) {
+    S.TREE_REWORK[cls] = [];
+    TREES[cls].forEach(function (tr, i) { var R = REWORK[cls][tr[2]]; if (R) { TREES[cls][i] = R; S.TREE_REWORK[cls].push(i); } });
+    if (S.TREE_REWORK[cls].length !== Object.keys(REWORK[cls]).length) throw new Error('rework ' + cls + ': tree name not found');
+  });
 
   S.SKILLS = {};
   S.CLASS_SKILLS = {};

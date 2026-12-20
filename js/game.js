@@ -26,7 +26,7 @@
     var C = S.CLASSES[cls];
     var h = { cls: cls, name: name || C.name, lvl: 1, xp: 0, attr: [0, 0, 0, 0], statPts: 0, skillPts: 2, skills: {}, wps: [[], [], []],
               bar: [null, null, null, null, null, null, null, null], inv: [], equip: {}, stash: [], gold: 80,
-              pots: { hp: 4, mp: 4 }, wp: [1, 0, 0], diff: 0, aura: null, best: 0, v: 1 };
+              pots: { hp: 4, mp: 4 }, wp: [1, 0, 0], diff: 0, aura: null, best: 0, v: 1, treeV: 2 };
     var w = S.makeItem(1, 'normal', { slot: 'weapon', kind: C.weapon });
     var caster = S.WEAPONS[C.weapon] && S.WEAPONS[C.weapon].caster;
     w.dmg = [w.dmg[0] + (caster ? 2 : 1), w.dmg[1] + (caster ? 4 : 2)];   // 起始武器稍微好一點 (法系職業普攻比較弱，多補一點)
@@ -98,24 +98,27 @@
     // 身上的增益、光環
     if (ent) ent.buffs.forEach(function (b) { if (b.stats) addStats(st, b.stats); });
     if (S.Legend) S.Legend.collect(h, st);
+    var TR = S.CLASS_TRAITS && S.CLASS_TRAITS[h.cls], CAP = (TR && TR.cap) || {};   // 職業天性 (classstyle.js)
+    if (TR && TR.add) addStats(st, TR.add);
     st.str = Math.round(st.str); st.dex = Math.round(st.dex); st.vit = Math.round(st.vit); st.ene = Math.round(st.ene);
-    st.lifeMax = Math.round((90 + st.vit * 3 + h.lvl * 4 + st.life) * (1 + st.lifePct / 100));
+    st.lifeMax = Math.round((90 + st.vit * 3 + h.lvl * 4 + st.life) * (1 + st.lifePct / 100) * (TR && TR.life || 1));
     st.manaMax = Math.round((20 + st.ene * 2 + h.lvl * 1.5 + st.mana) * (1 + st.manaPct / 100));
     var main = C.main === 'dex' ? st.dex : st.str;
     var wmul = 1 + (main + st.wdmgPct + st.dmgPct) / 100;
     var wmin = wpn ? wpn.dmg[0] : 1, wmax = wpn ? wpn.dmg[1] : 3;
     st.wmin = Math.max(1, Math.round((wmin + st.minDmg) * wmul));
     st.wmax = Math.max(st.wmin, Math.round((wmax + st.maxDmg) * wmul));
-    st.ranged = !!(wpn && wpn.ranged);
+    st.ranged = !!(wpn && wpn.ranged) || !!(TR && TR.ranged);
+    st.reach = st.ranged ? 9 : (TR && TR.reach) || 1.3;
     st.aps = 1.5 * (wpn ? wpn.spd : 1) * (1 + st.ias / 100);
     st.castTime = 0.55 / (1 + st.fcr / 100);
-    st.def = Math.round((baseDef + st.dex / 4 + st.def) * (1 + st.defPct / 100));
+    st.def = Math.round((baseDef + st.dex / 4 + st.def) * (1 + st.defPct / 100) * (TR && TR.def || 1));
     var pen = S.DIFFS[h.diff].res;
     ['Fire', 'Cold', 'Light', 'Poison'].forEach(function (e) { st['res' + e] = Math.min(75, st['res' + e] + pen); });
-    st.block = Math.min(60, st.block);
-    st.dodge = Math.min(40, st.dodge);
+    st.block = Math.min(CAP.block || 60, st.block);
+    st.dodge = Math.min(CAP.dodge || 40, st.dodge);
     st.crit = Math.min(75, st.crit);
-    st.speed = 4.5 * (1 + st.frw / (100 + st.frw * 0.5));
+    st.speed = 4.5 * (1 + st.frw / (100 + st.frw * 0.5)) * (TR && TR.speed || 1);
     return st;
   };
 
@@ -371,6 +374,10 @@
   };
 
   function addBuff(e, b) {
+    if (e === G.me && G.hero && S.CLASS_TRAITS) {                // 鐵衛：不會被緩速，暈眩減半
+      var T0 = S.CLASS_TRAITS[G.hero.cls];
+      if (T0 && T0.steady) { if (b.kind === 'chill' || (b.deb && b.deb.slow)) return; if (b.kind === 'stun') b.t *= 0.5; }
+    }
     if (b.kind === 'chill' || b.kind === 'stun') {
       var old = e.has(b.kind);
       if (old) { old.t = Math.max(old.t, b.t); old.v = Math.max(old.v || 0, b.v || 0); return; }
@@ -524,7 +531,8 @@
       var a = base + (i - (count - 1) / 2) * spread, sp = o.speed || 11;
       G.L.projs.push({ x: src.x + Math.cos(a) * 0.3, y: src.y + Math.sin(a) * 0.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, side: src.side, src: src,
                        pk: o.pk, o: o.o || {}, pierce: o.pierce, explode: o.explode, chain: o.chain, homing: o.homing, life: o.life || 1.6,
-                       color: o.color || '#f0f0f0', kind: o.kind || 'bolt', hitSet: [], packet: o.packetFn });
+                       color: o.color || '#f0f0f0', kind: o.kind || 'bolt', hitSet: [], packet: o.packetFn, life0: o.life || 1.6,
+                       style: o.style || (src === G.me && S.CLASS_TRAITS ? (S.CLASS_TRAITS[G.hero.cls] || {}).proj : null), age: 0 });
     }
   }
   S.shoot = shoot;
@@ -559,7 +567,7 @@
     var isMelee = sk.type === 'melee';
     if (isMelee) {                                      // 近戰：要先走到目標旁邊
       target = target || nearestEnemy(me, 0, 1.6, tx, ty);
-      if (!target || dist(me, target) > 1.5 + (target.scale || 1) * 0.3) { G.pending = { id: id, target: target, x: tx, y: ty }; return false; }
+      if (!target || dist(me, target) > (st.ranged ? 1.3 : st.reach) + 0.2 + (target.scale || 1) * 0.3) { G.pending = { id: id, target: target, x: tx, y: ty }; return false; }
     }
     me.mp -= mp;
     if (sk.cd) me.cds[id] = sk.cd;
@@ -703,7 +711,7 @@
       case 'trap': {
         me.busy = st.castTime;
         var traps = G.L.ents.filter(function (e) { return e.kind === 'trap' && e.skill === id && !e.dead; });
-        if (traps.length >= sk.max) traps[0].dead = true;
+        if (traps.length >= sk.max + ((S.CLASS_TRAITS[h.cls] || {}).trapMax || 0)) traps[0].dead = true;
         var px = tx, py = ty;
         if (G.L.solid(px, py) || Math.hypot(px - me.x, py - me.y) > 8) { px = me.x; py = me.y; }
         G.L.ents.push(new Ent({ kind: 'trap', side: 0, skill: id, sk: sk, lv: lv, x: px, y: py, t: sk.dur + lv * 0.3, cd: 0.3, hp: 1, maxHp: 1, mine: sk.mine }));
@@ -843,10 +851,12 @@
     me.mp = Math.min(me.maxMp, me.mp + (me.maxMp * 0.02 * (1 + st.mregen / 100) + (L.town ? me.maxMp * 0.2 : 0)) * dt);
     if (me.has('stun')) return;
     var spd = st.speed * me.slowMul();
+    if (S.CS) spd = S.CS.move(me, spd, dt);                   // 職業移動方式：閃現、瞬移、衝鋒的速度
     // 等著要打的目標 / 施放的技能
     var P = G.pending;
     if (P && P.target && !P.target.dead) {
-      var reach = (P.melee ? 1.3 : P.id && S.SKILLS[P.id].type === 'melee' ? 1.3 : st.ranged ? 9 : 1.3) + (P.target.scale || 1) * 0.3;
+      var mr = S.CS ? S.CS.reach(me, st, P) : st.reach;
+      var reach = (P.id ? (S.SKILLS[P.id].type === 'melee' ? (st.ranged ? 1.3 : st.reach) : 9) : P.melee ? mr : st.ranged ? 9 : mr) + (P.target.scale || 1) * 0.3;
       if (dist(me, P.target) <= reach && (st.ranged && !P.id ? L.los(me.x, me.y, P.target.x, P.target.y) : true)) {
         me.path = null;
         if (me.busy <= 0) {
@@ -1034,7 +1044,7 @@
   function updateProjs(L, dt) {
     var keep = [];
     L.projs.forEach(function (p) {
-      p.life -= dt;
+      p.life -= dt; p.age = (p.age || 0) + dt;
       if (p.homing) {
         var tg = nearestEnemy({ x: p.x, y: p.y }, p.side, 6, p.x, p.y);
         if (tg) {

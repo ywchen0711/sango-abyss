@@ -78,7 +78,7 @@
     S.CLASS_KEYS.forEach(function (k) {
       var C = S.CLASSES[k];
       h += '<button class="cls" data-cls="' + k + '"><img src="' + iconURL(C.sprite, heroPal(k), 64) + '"><b>' + C.name + '</b><small>' + C.desc +
-           '</small><span>' + C.trees.slice(0, 6).join('・') + '…共 20 棵技能樹</span></button>';
+           '</small>' + (S.CLASS_TRAITS[k] ? '<em class="trait">天性「' + S.CLASS_TRAITS[k].name + '」：' + S.CLASS_TRAITS[k].desc + '</em>' : '') + '<span>' + C.trees.slice(0, 6).join('・') + '…共 20 棵技能樹</span></button>';
     });
     h += '</div><label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>';
     var p = $('picker'); p.hidden = false; p.innerHTML = h; p.dataset.slot = slot;
@@ -124,6 +124,16 @@
     renderAll();
   }
   function fixHero(h) {
+    // 2026-12 職業特色改版：換掉的技能樹退回技能點
+    if ((h.treeV || 1) < 2 && S.TREE_REWORK) {
+      var idx = S.TREE_REWORK[h.cls] || [], back = 0;
+      Object.keys(h.skills || {}).forEach(function (id) {
+        var p = id.split('.');
+        if (p[0] === h.cls && idx.indexOf(+p[1]) >= 0) { back += h.skills[id]; delete h.skills[id]; h.bar = (h.bar || []).map(function (b) { return b === id ? null : b; }); if (h.aura === id) h.aura = null; }
+      });
+      h.skillPts = (h.skillPts || 0) + back; h.treeV = 2;
+      if (back) G.later && setTimeout(function () { G.msg && G.msg('職業特色改版：換掉的技能樹退回了 ' + back + ' 個技能點', '#f0d080'); }, 1500);
+    }
     // 技能樹改版：不存在的技能退回技能點；技能點補到「每級 2 點」
     var spent = 0;
     Object.keys(h.skills || {}).forEach(function (id) { if (!S.SKILLS[id]) delete h.skills[id]; else spent += h.skills[id]; });
@@ -504,6 +514,7 @@
       html += '<tr><td>' + names[i] + '</td><td><b>' + st[k] + '</b></td><td>' + (h.statPts ? '<button data-attr="' + i + '">+</button>' : '') + '</td></tr>';
     });
     html += '</table>' + (h.statPts ? '<p class="pts">剩餘能力點：' + h.statPts + '（Shift+點擊一次加 5 點）</p>' : '');
+    var TRt = S.CLASS_TRAITS[h.cls]; if (TRt) html += '<p class="trait">天性「' + TRt.name + '」：' + TRt.desc + '</p>';
     html += '<p class="hint">' + (C.main === 'dex' ? '敏捷' : '力量') + '每點 +1% 武器傷害；體力每點 +3 生命；精力每點 +2 法力；敏捷每 4 點 +1 防禦。</p>';
     var rows = [
       ['生命', Math.round(G.me.hp) + ' / ' + st.lifeMax], ['法力', Math.round(G.me.mp) + ' / ' + st.manaMax],

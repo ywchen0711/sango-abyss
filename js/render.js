@@ -268,9 +268,17 @@
         else { dy = -Math.sin(p * Math.PI) * 2.5; }
         dx *= e.facing * px * sc; dy *= px * sc;
       } else if (walking && frame === 1) dy = -px * sc;      // 走路的小跳步
+      var pose = e === me && S.CS ? S.CS.heroPose(walking, frame, G.time || 0) : null;   // 職業姿態
+      if (pose) { if (pose.noBob && e.atkAnim <= 0) dy = 0; dy += pose.dy * px * sc; }
+      if (pose && pose.sword) {                               // 劍仙：腳下的飛劍
+        g.strokeStyle = '#3a4a5a'; g.lineWidth = px * 2.5; g.beginPath(); g.moveTo(X - T * 0.42, GY - px * 2 + dy * 0.3); g.lineTo(X + T * 0.42, GY - px * 2 + dy * 0.3); g.stroke();
+        g.strokeStyle = '#8aa0b8'; g.lineWidth = px; g.beginPath(); g.moveTo(X - T * 0.4, GY - px * 2 + dy * 0.3); g.lineTo(X + T * 0.38, GY - px * 2 + dy * 0.3); g.stroke();
+        g.fillStyle = '#6a5030'; g.fillRect(X - T * 0.42 - px * 2, GY - px * 3.5 + dy * 0.3, px * 3, px * 3);
+      }
       var foot = img.foot || 1;
       if (doll) { var dw = size * S.DOLL.CW / 16; g.drawImage(img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw); if (RL) heroDraw = [img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw]; }
       else g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy, size, size);
+      if (e === me && S.CS && e.atkAnim <= 0) S.CS.heroImg = { img: img, w: doll ? dw : size, foot: foot, facing: e.facing };   // 殘影用
       // 近戰：武器揮砍的弧線 (主角拿著武器時武器本身會揮，不畫弧線)
       if (e.atkAnim > 0 && kind === 'melee' && p > 0.3 && !(doll && img.hasWeapon)) {
         var q = (p - 0.3) / 0.7, cx = X + e.facing * size * 0.25, cy = GY - size * 0.45, r = size * 0.55;
@@ -310,6 +318,7 @@
     L.projs.forEach(function (p) {
       if (!visible(p)) return;
       var X = sx(p.x), Y = sy(p.y) - LZ(p.x, p.y), a = Math.atan2(p.vy, p.vx);
+      if (S.CS && S.CS.drawProj(g, p, X, Y, T, px)) return;
       if (p.kind === 'arrow') {
         g.strokeStyle = p.color === '#f0f0f0' ? '#d8c8a0' : p.color; g.lineWidth = px;
         g.beginPath(); g.moveTo(X - Math.cos(a) * T * 0.35, Y - Math.sin(a) * T * 0.35); g.lineTo(X, Y); g.stroke();
@@ -324,6 +333,7 @@
     // ---- 特效 ----
     L.fx.forEach(function (f) {
       var k = f.t / f.dur, X = sx(f.x), Y = sy(f.y) - LZ(f.x, f.y);
+      if (S.CS && S.CS.drawFx(g, f, X, Y, T, px, function (x, y) { return [sx(x), sy(y) - LZ(x, y)]; })) return;
       if (f.kind === 'ring') {
         g.globalAlpha = (f.faint ? 0.35 : 0.8) * (1 - k);
         g.strokeStyle = f.color; g.lineWidth = px * 2;

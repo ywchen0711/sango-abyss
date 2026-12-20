@@ -223,3 +223,5 @@ table.stats td:first-child { color: var(--muted); }
 .chat-in textarea { flex: 1; resize: vertical; font: inherit; font-size: 13px; background: #15120e; color: #e8e0d0; border: 1px solid #4a4030; }
 .chat-ex { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .chat-ex button { font-size: 11px; opacity: 0.85; }
+.cls em.trait { display: block; font-style: normal; color: #d8b870; font-size: 12px; margin: 2px 0; }
+p.trait { color: #d8b870; margin: 4px 0; }
