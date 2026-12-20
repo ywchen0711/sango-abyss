@@ -140,6 +140,7 @@
     if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.3), Math.round(it.dmg[1] * 1.3)];
     if (it.def) it.def = Math.round(it.def * 1.3);
     it.ctx = S.Legend.context(opts.src);
+    it.pw = S.Legend.power(ilvl, opts.area !== undefined ? opts.area : S.dropArea());
     S.Legend.apply(it, toRaw(U, ilvl), 'fixed');
     it.uname = U.name;
     it.lg.from = '傳世名器' + (opts.src ? '・' + it.lg.from : '');
@@ -230,11 +231,14 @@
     if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.2), Math.round(it.dmg[1] * 1.2)];
     if (it.def) it.def = Math.round(it.def * 1.2);
     it.aff = statAff(P.stats, ilvl, 'set');
+    it.lg = { fx: [], rules: [], cond: [] }; it.gen = 1;      // 套裝也有自己的特殊能力 (Legend.luckify 會加)
+    S.Legend.luckify(it, S.Legend.power(ilvl, opts.area !== undefined ? opts.area : S.dropArea()), ['set']);
+    if (!it.lg.fx.length && !it.lg.rules.length) { delete it.lg; delete it.gen; }
     return it;
   };
-  function statAff(stats, ilvl, g) {
+  function statAff(stats, ilvl, g, mul) {
     return stats.map(function (s) {
-      var v = S.Legend.cap(s[0], ilvl) * s[1];
+      var v = S.Legend.cap(s[0], ilvl) * s[1] * (s[0] === 'skillsAll' ? 1 : mul || 1);
       v = s[0] === 'skillsAll' ? Math.max(1, Math.round(v)) : Math.abs(v) >= 10 || S.Legend.FLAT[s[0]] ? Math.round(v) : Math.round(v * 10) / 10;
       return { k: s[0], v: v, g: g };
     });
@@ -247,7 +251,7 @@
       var it = h.equip[slot]; if (!it || it.q !== 'set' || !S.SETS[it.set]) return;
       var o = out[it.set] || (out[it.set] = { pieces: {}, n: 0, ilvl: 999, it: it });
       if (!o.pieces[it.piece]) { o.pieces[it.piece] = 1; o.n++; }
-      o.ilvl = Math.min(o.ilvl, it.ilvl);
+      o.ilvl = Math.min(o.ilvl, Math.max(it.ilvl, it.plv || 0));      // 套裝加成跟著威力等級最低的那件
     });
     return out;
   };
@@ -258,7 +262,7 @@
       var c = C[id];
       S.SETS[id].bonus.forEach(function (b, bi) {
         if (c.n < b.n) return;
-        statAff(b.stats || [], c.ilvl, 'set').forEach(function (a) { var o = {}; o[a.k] = a.v; add(st, o); });
+        statAff(b.stats || [], c.ilvl, 'set', 1.25).forEach(function (a) { var o = {}; o[a.k] = a.v; add(st, o); });
         var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules, cond: b.cond }, c.ilvl);
         raw.effects.forEach(function (f, i) { fx.push({ fx: f, key: 'set:' + id + ':' + bi + ':' + i, ilvl: c.ilvl, it: c.it }); });
         rules = rules.concat(raw.rules); cond = cond.concat(raw.cond);
@@ -274,8 +278,8 @@
     D.pieces.forEach(function (p, i) { h += '<div class="' + (have[i] ? 'tt-set' : 'tt-sub') + '">　' + p.name + '</div>'; });
     D.bonus.forEach(function (b) {
       var on = n >= b.n, cls = on ? 'tt-set' : 'tt-sub', lines = [];
-      statAff(b.stats || [], it.ilvl, 'set').forEach(function (a) { lines.push(S.statLine(a.k, a.v, a)); });
-      var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules }, it.ilvl);
+      statAff(b.stats || [], C ? C.ilvl : Math.max(it.ilvl, it.plv || 0), 'set', 1.25).forEach(function (a) { lines.push(S.statLine(a.k, a.v, a)); });
+      var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules }, C ? C.ilvl : Math.max(it.ilvl, it.plv || 0));
       raw.effects.forEach(function (f) { lines.push(S.Legend.fxText(f, it)); });
       raw.rules.forEach(function (r) { lines.push(S.Legend.ruleText(r)); });
       h += '<div class="' + cls + '">' + (b.n === D.pieces.length ? '整套' : b.n + ' 件') + '：' + lines.join('；') + '</div>';

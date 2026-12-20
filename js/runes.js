@@ -98,6 +98,7 @@
   };
   function seeded(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   var used = {};
+  S.RW_THEMES = TH;
   S.RUNEWORDS = NAMES.map(function (N, i) {
     var rnd = seeded(9001 + i * 7919), type = N[1], n = N[2], th = TH[N[3]];
     // 等級：孔數越多越高；同孔數裡再隨機分散
@@ -163,6 +164,10 @@
       var out = S.Legend.sanitize(raw, { ilvl: ilvl, slot: it.slot, kind: it.kind, base: it.base, ctx: {} });
       it.lg = { fx: out.fx, rules: out.rules, cond: out.cond, lore: '', by: 'rw' };
       it.req = Math.max(it.req, W.lvl);
+      // 跟傳奇一樣：整件威力等級 + 每條大範圍隨機 + 可能多一個特殊能力；極低機率「滅天」
+      var lv0 = it.ilvl; it.ilvl = ilvl; it.lk0 = it.lk;
+      S.Legend.luckify(it, S.Legend.power(ilvl, { p: 0.015 * (it.ap || 1) }), ['rw']);
+      it.ilvl = lv0;
     }
     return true;
   };
@@ -170,7 +175,7 @@
   S.unsocket = function (it) {
     if (!it.sockets || !(it.runes || []).length) return false;
     it.aff = it.aff.filter(function (a) { return a.g !== 'rune' && a.g !== 'rw'; });
-    it.runes = []; if (it.q === 'runeword') { it.q = 'normal'; delete it.rw; delete it.lg; }
+    it.runes = []; if (it.q === 'runeword') { it.q = 'normal'; delete it.rw; delete it.lg; delete it.plv; delete it.pwDone; if (it.mie) { delete it.mie; S.liftBase && S.liftBase(it, it.bl0 || it.bl); } delete it.bl0; delete it.lk; if (it.lk0) it.lk = it.lk0; delete it.lk0; }
     it.req = Math.max(1, Math.floor((it.ilvl || 1) * 0.6));
     return true;
   };

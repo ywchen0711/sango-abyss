@@ -20,7 +20,7 @@ await page.click('[data-new="0"]'); await wait(200);
 await page.click('[data-cls="berserker"]'); await wait(500);
 const setup = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero;
   h.lvl = 18; h.skillPts = 12; h.statPts = 25;
-  const w = S.makeItem(18, 'rare', { slot: 'weapon', kind: 'axe' }); w.req = 10; w.aff.push({ k: 'wdmgPct', v: 120 }); h.inv.push(w);
+  const w = S.makeItem(18, 'rare', { slot: 'weapon', kind: 'axe' }); w.req = 10; w.aff.push({ k: 'wdmgPct', v: 120 }); w.dmg = [w.dmg[0] * 4, w.dmg[1] * 4]; h.inv.push(w);
   const ar = S.makeItem(18, 'magic', { slot: 'armor' }); ar.req = 10; ar.aff.push({ k: 'life', v: 60 }); h.stash.push(ar);
   for (let i = 0; i < 30; i++) h.inv.push(S.makeItem(14, ['normal', 'magic', 'rare'][i % 3], {}));
   G.refresh(); return { w: w.id, ar: ar.id }; });

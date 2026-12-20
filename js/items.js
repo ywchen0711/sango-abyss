@@ -160,6 +160,14 @@
   };
   S.LUCK_GRADES = [[0.8, '逆天', '#ff4060'], [0.5, '神品', '#ff9030'], [0.25, '極品', '#e8c040'], [0.08, '精品', '#90d0ff']];
   S.luckGrade = function (lk) { for (var i = 0; i < S.LUCK_GRADES.length; i++) if (lk >= S.LUCK_GRADES[i][0]) return S.LUCK_GRADES[i]; return null; };
+  // 把底材 (傷害 / 防禦) 換算到另一個等級：滅天會整件拉到終關
+  S.liftBase = function (it, lv) {
+    var from = it.bl || it.ilvl; if (!from || lv === from) return;
+    if (it.bl0 == null) it.bl0 = from;
+    if (it.dmg) { var r = baseScale(lv, 1.5) / baseScale(from, 1.5); it.dmg = [Math.max(1, Math.round(it.dmg[0] * r)), Math.max(2, Math.round(it.dmg[1] * r))]; }
+    if (it.def) { var df = function (d) { return (2 + d * 1.5) * Math.pow(1.02, d); }; it.def = Math.max(1, Math.round(it.def * df(lv) / df(from))); }
+    it.bl = Math.round(lv);
+  };
   function baseScale(lv, tier) { return (3 + lv * 1.6) * Math.pow(1.025, lv) * (0.75 + tier * 0.12); }
 
   function slotTag(slot) { return slot === 'weapon' ? 'w' : (slot === 'amulet' || slot === 'ring1') ? 'j' : 'a'; }
@@ -214,6 +222,7 @@
     addAffixes(it, S.INFIXES, nMid, 'mid', opts.cls);
     addAffixes(it, S.SUFFIXES, nSuf, 'suf', opts.cls);
     delete it.p0;
+    if (P0 !== LUCK_P) it.ap = Math.round(P0 / LUCK_P * 100) / 100;      // 掉落區域的爆率倍數 (之後做成符文之語時用)
     if (it.q === 'unique') {                     // 傳奇：詞綴都取最高等級，另外加一條所有技能 +1
       it.aff.forEach(function (a) { a.v = Math.round(a.v * 1.35); });
       if (ilvl >= 15) it.aff.push({ k: 'skillsAll', v: 1 });
@@ -269,7 +278,8 @@
   };
   // 極品以上的名字前面加上品相
   var nameRaw = S.itemName;
-  S.itemName = function (it) { var g = it.lk >= 0.25 && S.luckGrade(it.lk); return (g ? g[1] + '・' : '') + nameRaw(it); };
+  S.MIE_GRADE = ['滅天', '#ff2828'];
+  S.itemName = function (it) { var g = it.mie ? S.MIE_GRADE : it.lk >= 0.25 && S.luckGrade(it.lk); return (g ? (it.mie ? g[0] : g[1]) + '・' : '') + nameRaw(it); };
   S.itemColor = function (it) { return it.rune != null ? '#e09040' : it.sockets && it.q === 'normal' ? '#a8a8a8' : it.elixir ? S.ELIXIRS[it.elixir].color : it.potion ? (it.potion === 'hp' ? '#ff6060' : '#6080ff') : S.QUALITY[it.q].color; };
 
   S.statLine = function (k, v, a) {
@@ -284,7 +294,7 @@
     if (it.elixir) return 2000;
     if (it.rune != null) return Math.round(40 * Math.pow(it.rune + 1, 1.7));
     var m = { normal: it.sockets ? 2 : 1, magic: 3, rare: 7, set: 12, unique: 15, runeword: 16 }[it.q];
-    return Math.round((10 + it.ilvl * it.ilvl * 0.6 + it.ilvl * 5) * m * (1 + it.aff.length * 0.15) * (1 + (it.lk || 0) * 6));
+    return Math.round((10 + it.ilvl * it.ilvl * 0.6 + it.ilvl * 5) * m * (1 + it.aff.length * 0.15) * (1 + (it.lk || 0) * 6) * (it.mie ? 5 : 1));
   };
 
   S.itemTooltip = function (it, hero) {
@@ -296,7 +306,9 @@
     h += '<div class="tt-sub">' + S.SLOTS[it.slot] + '　' + S.QUALITY[it.q].name + '　物品等級 ' + it.ilvl + '</div>';
     if (it.special) h += '<div style="color:#c0a0ff">特殊底材・只在「' + it.special + '」掉落</div>';
     var gr = it.lk && S.luckGrade(it.lk);
-    if (gr) h += '<div style="color:' + gr[2] + '">品相：' + gr[1] + (it.bl > it.ilvl * 1.3 ? '（基礎數值相當於物品等級 ' + it.bl + '）' : '') + '</div>';
+    if (it.mie) h += '<div style="color:' + S.MIE_GRADE[1] + ';font-weight:bold">品相：滅天（整件都是終關頂級的數值）</div>';
+    else if (gr) h += '<div style="color:' + gr[2] + '">品相：' + gr[1] + (it.bl > it.ilvl * 1.3 ? '（基礎數值相當於物品等級 ' + it.bl + '）' : '') + '</div>';
+    if (it.plv && !it.mie && it.plv > it.ilvl * 1.3) h += '<div class="tt-sub">特效威力相當於物品等級 ' + it.plv + '</div>';
     if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + '</div>';
     if (it.def) h += '<div>防禦：' + it.def + '</div>';
     if (it.block) h += '<div>格擋：' + it.block + '%</div>';

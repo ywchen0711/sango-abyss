@@ -35,9 +35,11 @@
                alone: '附近沒有敵人時', boss: '首領在附近時' };
   Lg.CURSES = { def: '防禦降低', res: '抗性降低', slow: '緩速', leech: '攻擊它的人吸血' };
 
+  // 物品等級 60 以後還會繼續長，到 100 (終關) 是 1.5 倍
   Lg.cap = function (k, ilvl) {
-    if (k === 'skillsAll') return ilvl < 20 ? 1 : ilvl < 40 ? 2 : 3;
+    if (k === 'skillsAll') return ilvl < 20 ? 1 : ilvl < 40 ? 2 : ilvl < 80 ? 3 : 4;
     var t = Math.min(1, ilvl / 60), f = FLAT[k] ? 0.25 + 0.75 * t : 0.5 + 0.5 * t;
+    if (ilvl > 60) f += 0.5 * Math.min(1, (ilvl - 60) / 40);
     return Math.max(1, Math.round(CAP[k] * f));
   };
   // 觸發特效的基礎傷害 (威力 100% 時)
@@ -242,6 +244,7 @@
     if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.25), Math.round(it.dmg[1] * 1.25)];
     if (it.def) it.def = Math.round(it.def * 1.25);
     it.ctx = opts.ctx || Lg.context(opts.src);
+    it.pw = Lg.power(ilvl, opts.area !== undefined ? opts.area : S.dropArea());
     it.pending = 1; it.uname = '未鑑定的' + it.base;
     Lg.identify(it);
     return it;
@@ -256,6 +259,79 @@
     it.lg = { fx: s.fx, rules: s.rules, cond: s.cond, lore: s.lore, look: s.look, by: by,
               from: '掉落自：' + (c.mon ? (c.area || '魔域') + '的' + c.mon : c.area || '魔域') };
     delete it.pending;
+    if (it.pw && !it.pwDone) Lg.luckify(it, it.pw, ['leg']);
+    return it;
+  };
+
+  // ======================= 傳奇 / 套裝 / 符文之語的大範圍隨機 =======================
+  // 整件先骰一個「威力等級」：大多在物品等級附近，偶爾往上爆；
+  // 極低機率整件變成「滅天」：所有數值都是終關 (物品等級 100) 的頂級，第一章也掉得出來。
+  Lg.MIE_P = 0.003;                                         // 每件傳奇 / 套裝 / 符文之語：約 0.3% (難度越高、特殊區域越多)
+  Lg.power = function (ilvl, area) {
+    var p = area && area.p || 0.015, ratio = p / 0.015;
+    if (S.rand() < Lg.MIE_P * ratio) return { lv: 100, p: p, mie: 1 };
+    return { lv: Math.round(S.luckLvl(ilvl, p * 2).lv), p: p };
+  };
+  function rnd1(k, v) { return k === 'skillsAll' ? Math.max(1, Math.round(v)) : Math.abs(v) >= 10 || FLAT[k] ? Math.round(v) : Math.round(v * 10) / 10; }
+  // 每一條各自骰：等級 (可越級) × 很寬的倍率 (0.55 ~ 1.45)，再整體加強 1.2 倍
+  Lg.statLuck = function (k, v, ilvl, P) {
+    if (v <= 0) return { v: v };
+    var L = P.mie ? { lv: 92 + S.rand() * 8, lk: 1 } : S.luckLvl(ilvl, P.p * 2);
+    var sp = P.mie ? 1.05 + S.rand() * 0.15 : 0.55 + Math.pow(S.rand(), 1.3) * 0.9;
+    var r = Lg.cap(k, L.lv) / Math.max(1, Lg.cap(k, ilvl));
+    if (k === 'skillsAll') return { v: Math.max(1, Math.round(v * r * Math.min(1.1, sp))), lk: L.lk };
+    return { v: rnd1(k, v * r * sp * 1.2), lk: L.lk };
+  };
+  // 觸發特效也一樣：威力、機率有大範圍隨機
+  Lg.fxLuck = function (f, ilvl, P) {
+    var heal = f.do === 'heal' || f.do === 'mana';
+    var m = P.mie ? 1.6 + S.rand() * 0.3 : (0.7 + Math.pow(S.rand(), 1.6) * 1.0) * 1.15;
+    if (f.power) f.power = Math.round(Math.min(heal ? 70 : 600, f.power * m));
+    if (f.chance && f.chance < 100 && f.on !== 'tick' && f.on !== 'lowhp') f.chance = Math.min(100, Math.round(f.chance * (P.mie ? 1.4 : 0.8 + S.rand() * 0.5)));
+    if (f.cd && P.mie) f.cd = Math.max(0.5, Math.round(f.cd * 0.7 * 10) / 10);
+    if (f.do === 'buff' && f.val > 0) f.val = Lg.statLuck(f.stat, f.val, ilvl, P).v;
+    if (f.do === 'curse') f.val = Math.min(80, Math.round(f.val * (P.mie ? 1.5 : 0.8 + S.rand() * 0.6)));
+    if (f.count && (f.do === 'chain' || f.do === 'bolt') && (P.mie || S.rand() < 0.2)) f.count = Math.min(10, f.count + 1 + (P.mie ? 1 : 0));
+    return f;
+  };
+  // 額外的特殊能力：從符文之語的主題裡挑一個特效或規則
+  Lg.extra = function (it, elem, wantRule) {
+    var TH = S.RW_THEMES; if (!TH) return null;
+    var keys = Object.keys(TH), th = TH[pick(keys)];
+    if (elem) { var m = keys.filter(function (k) { return TH[k].elem === elem; }); if (m.length) th = TH[pick(m)]; }
+    var rules = th.rules.filter(function (r) { return r.rule !== 'multishot' || (S.WEAPONS[it.kind] || {}).ranged; });
+    var raw = wantRule && rules.length ? { rules: [JSON.parse(JSON.stringify(pick(rules)))] } : { effects: [JSON.parse(JSON.stringify(pick(th.fx)))] };
+    if (raw.effects) { var f = raw.effects[0]; f.elem = f.elem || th.elem || elem || 'phys'; if (f.val === 999) f.val = Lg.cap(f.stat, it.ilvl) * 0.7; }
+    var out = Lg.sanitize({ name: '-', stats: [{ k: 'dmgPct', v: 1 }], effects: raw.effects || [], rules: raw.rules || [] }, { ilvl: it.ilvl, slot: it.slot, kind: it.kind, base: it.base, ctx: it.ctx || {} });
+    return out.fx[0] || out.rules[0] || null;
+  };
+  Lg.addExtra = function (it, x) { if (!x) return; it.lg = it.lg || { fx: [], rules: [], cond: [] }; (x.rule ? it.lg.rules : it.lg.fx).push(x); x.extra = 1; };
+  // 套用到一件裝備：gs = 要骰的詞綴群組
+  Lg.luckify = function (it, P, gs) {
+    it.pwDone = 1; it.plv = P.lv; delete it.pw;
+    var top = 0;
+    it.aff.forEach(function (a) {
+      if (gs.indexOf(a.g) < 0 || !(a.v > 0)) return;
+      var r = Lg.statLuck(a.k, a.v, it.ilvl, P); a.v = r.v;
+      if (r.lk > 0.02) { a.lk = r.lk; top = Math.max(top, r.lk); }
+    });
+    if (it.lg) {
+      it.lg.fx.forEach(function (f) { Lg.fxLuck(f, it.ilvl, P); });
+      it.lg.cond.forEach(function (c) { if (c.v > 0) c.v = Lg.statLuck(c.k, c.v, it.ilvl, P).v; });
+      it.lg.rules.forEach(function (r) {
+        var m = P.mie ? 1.5 : 0.8 + S.rand() * 0.5;
+        if (r.pct) r.pct = Math.round(Math.min(r.rule === 'execute' ? 30 : r.rule === 'convert' ? 100 : 300, r.pct * m));
+        if (r.count) r.count = Math.min(6, Math.max(1, Math.round(r.count * m)));
+      });
+    }
+    // 額外特殊能力：傳奇 35%、套裝 50%、符文之語 45%；滅天一定多一個特效 + 一個規則
+    var ch = { leg: 0.35, set: 0.5, rw: 0.45 }[gs[0]] || 0.3, elem = it.ctx && it.ctx.elem;
+    if (P.mie) { Lg.addExtra(it, Lg.extra(it, elem, false)); Lg.addExtra(it, Lg.extra(it, elem, true)); }
+    else if (S.rand() < ch) Lg.addExtra(it, Lg.extra(it, elem, S.rand() < 0.3));
+    if (it.lg) it.lg.fx.forEach(function (f) { if (f.extra && !f.lucked) { f.lucked = 1; Lg.fxLuck(f, it.ilvl, P); } });
+    if (P.mie) { it.mie = 1; it.lk = 1; if (S.liftBase) S.liftBase(it, 100); }
+    else if (top > (it.lk || 0)) it.lk = top;
+    if (it.lk < 0.02) delete it.lk;
     return it;
   };
 
@@ -388,7 +464,7 @@
     var R = { convert: [], multishot: 0, cleave: null, execute: 0, berserk: 0, size: 1, pierce: 0 }, fx = [], cond = [];
     S.SLOT_KEYS.forEach(function (slot) {
       var it = h.equip[slot]; if (!it || !it.lg) return;
-      it.lg.fx.forEach(function (f, i) { fx.push({ fx: f, key: it.id + ':' + i, ilvl: it.ilvl, it: it }); });
+      it.lg.fx.forEach(function (f, i) { fx.push({ fx: f, key: it.id + ':' + i, ilvl: Math.max(it.ilvl, it.plv || 0), it: it }); });
       it.lg.rules.forEach(function (r) { addRule(R, r); });
       it.lg.cond.forEach(function (c) { cond.push(c); });
     });
