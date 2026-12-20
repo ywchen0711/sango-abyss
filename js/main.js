@@ -737,7 +737,9 @@
     var L = S.LLM, on = L.wanted(), cur = L.model();
     var html = '<h2>AI 暗金裝備　<small>WebLLM</small></h2>';
     html += '<p>打開後，打怪掉落的暗金裝備會交給在你瀏覽器裡執行的語言模型，依照<b>你殺的那隻怪物</b>（種類、元素、詞綴、地區）設計名字、傳說、屬性、觸發特效、特殊規則。' +
-            '每一件都不一樣，可能很瘋狂。數值會經過遊戲的檢查與預算，不會強到破壞遊戲。</p>';
+            '每一件都不一樣，可能很瘋狂。數值會經過遊戲的檢查與預算，不會強到破壞遊戲。</p>' +
+            '<p>同一個模型也是<b>配裝專家</b>（配裝顧問 V 裡的「問配裝專家」）：它會拿到遊戲真正的攻擊、防禦、掉落公式、相關的裝備資料，以及程式替你的角色實際算好的數值，用專家的口吻回答。' +
+            '小模型偶爾會講錯，要問得準建議選「大」或「專家」。</p>';
     html += '<p class="hint">需要支援 WebGPU 的瀏覽器（新版 Chrome / Edge）。第一次會下載模型，之後存在瀏覽器裡。模型在你自己的電腦上跑，不會連到任何 AI 伺服器。' +
             '沒打開或不支援時，暗金裝備由程式依怪物特性隨機產生（一樣有特效與規則）。</p>';
     html += '<div class="aibox"><button data-aion="' + (on ? 0 : 1) + '" class="' + (on ? 'on' : '') + '">' + (on ? '✔ 已開啟（點擊關閉）' : '開啟 AI 暗金裝備') + '</button>';
@@ -839,7 +841,13 @@
     showTip(tip, ev);
   });
   $('panel').addEventListener('mousemove', function (ev) { moveTip(ev); });
-  $('panel').addEventListener('input', function (ev) { if (ev.target.dataset && ev.target.dataset.nf) S.Advisor.noteInput(ev.target, G.hero); });
+  $('panel').addEventListener('input', function (ev) {
+    if (ev.target.id === 'adv-q' && S.Expert) { S.Expert.draft = ev.target.value; return; }
+    if (ev.target.dataset && ev.target.dataset.nf) S.Advisor.noteInput(ev.target, G.hero);
+  });
+  $('panel').addEventListener('keydown', function (ev) {     // 問專家：Enter 送出、Shift+Enter 換行
+    if (ev.target.id === 'adv-q' && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && S.Expert) { ev.preventDefault(); S.Expert.send(G.hero, ev.target.value, renderPanel); }
+  });
 
   // 稀有藥水：點兩下才喝 (怕誤點)
   function drinkElixir(i) {

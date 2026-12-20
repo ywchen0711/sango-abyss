@@ -12,7 +12,8 @@
   LLM.MODELS = [
     { id: 'Qwen2.5-0.5B-Instruct', name: '小（約 0.5 GB，最快、比較隨便）' },
     { id: 'Qwen2.5-1.5B-Instruct', name: '中（約 1.2 GB，建議）' },
-    { id: 'Qwen2.5-3B-Instruct', name: '大（約 2.3 GB，最有創意，需要好一點的顯卡）' }
+    { id: 'Qwen2.5-3B-Instruct', name: '大（約 2.3 GB，最有創意，需要好一點的顯卡）' },
+    { id: 'Qwen2.5-7B-Instruct', name: '專家（約 5 GB，配裝問答最準，需要 8 GB 以上顯示記憶體）' }
   ];
   function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 無痕模式 */ } }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -50,7 +51,7 @@
       if (!id) throw new Error('找不到模型 ' + want);
       return webllm.CreateMLCEngine(id, {
         initProgressCallback: function (r) { LLM.pct = r.progress || 0; LLM.text = '下載 / 載入模型 ' + Math.round(LLM.pct * 100) + '%'; notify(); }
-      });
+      }, { context_window_size: 8192 });                     // 配裝專家要放進公式、裝備資料和角色資料
     }).then(function (engine) {
       LLM.engine = engine; LLM.state = 'ready'; LLM.loaded = want; LLM.text = '模型就緒'; LLM.fails = 0; notify();
       pump();

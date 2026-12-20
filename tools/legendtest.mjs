@@ -103,7 +103,7 @@ ok(r === 395 && cells === 80 && uniqCells === 80 && lastPage === 75 && sorted ==
 // 5) AI 設定畫面
 await page.evaluate(() => { document.querySelector('[data-close]') && document.querySelector('[data-close]').click(); });
 await page.click('#btn-ai'); await wait(200);
-ok(await page.$('[data-aion]') !== null && await page.$$eval('[data-aimodel]', l => l.length) === 3, 'AI settings panel');
+ok(await page.$('[data-aion]') !== null && await page.$$eval('[data-aimodel]', l => l.length) === 4, 'AI settings panel');
 if (shots) await page.screenshot({ path: path.join(shots, 'leg-ai.png') });
 ok(!errs.length, 'no page errors ' + errs.slice(0, 3));
 await b.close();

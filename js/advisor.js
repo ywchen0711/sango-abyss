@@ -458,6 +458,7 @@
     var html = '<h2>配裝顧問　<small>用遊戲的傷害、防禦公式實際計算</small></h2><div class="adv-bar">';
     Object.keys(A.MODES).forEach(function (k) { html += '<button data-advmode="' + k + '"' + (A.mode === k ? ' class="on"' : '') + '>' + A.MODES[k].name + '</button>'; });
     html += '<span class="sp"></span><button data-adv="run">重新分析</button></div>';
+    if (S.Expert) html += S.Expert.panel();
     if (!R) return html + '<p class="hint" id="adv-wait">分析中…（會試遍背包和倉庫的每件裝備，模擬接下來每一個技能點）</p>';
     html += '<div class="adv-act">';
     if (R.gear.changes.length) html += '<button data-adv="apply">一鍵換上建議配裝（' + R.gear.changes.length + ' 件）</button>';
@@ -484,6 +485,14 @@
     if (d.advmode) { A.mode = d.advmode; A.run(h, refresh); refresh(); return; }
     var R = A.last && A.last.R;
     if (d.adv === 'run') { A.last = null; A.run(h, refresh); refresh(); return; }
+    var X = S.Expert;
+    if (X && d.adv === 'ask') { var qe = document.getElementById('adv-q'); X.send(h, qe ? qe.value : X.draft, refresh); return; }
+    if (X && d.adv === 'askex') { X.draft = d.q; X.send(h, d.q, refresh); return; }
+    if (X && d.adv === 'asksave') {
+      var m = X.chat[X.chat.length - 1]; if (!m) return;
+      A.addNote(h, '問專家：' + m.q.slice(0, 24), '■ 問題\n' + m.q + '\n\n■ ' + (m.by === 'ai' ? 'AI 專家' : '程式') + '的回答\n' + m.a, 'advice');
+      G.save(); G.msg('已存到筆記本（N 打開）', '#80e080'); return;
+    }
     if (!R) return;
     if (d.adv === 'apply') { var n = A.applyGear(R.gear); G.msg('換上了 ' + n + ' 件建議的裝備', '#80e080'); S.sound('equip'); G.refresh(); G.save(); A.last = null; A.run(h, refresh); }
     if (d.adv === 'learn') {
