@@ -125,25 +125,41 @@
       deep[y * W + x] = d;
     }
 
+    // 雜訊查表：格點的雜湊值和每一欄/列的平滑係數先算好 (結果和 vnoise 完全一樣，快很多)
+    var CW = cv.width, CH = cv.height, vnc = {};
+    function VN(sc, k) {
+      var id = sc + ':' + k; if (vnc[id]) return vnc[id];
+      var gw = Math.floor((CW - 1) / sc) + 2, gh = Math.floor((CH - 1) / sc) + 2, tab = new Float64Array(gw * gh), i, j;
+      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) tab[j * gw + i] = h3(i, j, k);
+      var gxs = new Int32Array(CW), fxs = new Float64Array(CW), gys = new Int32Array(CH), fys = new Float64Array(CH);
+      for (i = 0; i < CW; i++) { gxs[i] = Math.floor(i / sc); fxs[i] = sm(i / sc - gxs[i]); }
+      for (j = 0; j < CH; j++) { gys[j] = Math.floor(j / sc); fys[j] = sm(j / sc - gys[j]); }
+      return (vnc[id] = function (x, y) {
+        var o = gys[y] * gw + gxs[x], fx = fxs[x], fy = fys[y], a = tab[o], b = tab[o + 1], c = tab[o + gw], d = tab[o + gw + 1];
+        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+      });
+    }
+    var n22 = VN(22, seed), n7 = VN(7, seed + 1), n40 = VN(40, seed + 3), n9 = VN(9, seed + 4);
+    var n5 = sty.lava && VN(5, seed + 9), n10 = sty.lava && VN(10, seed + 5), n4 = sty.lava && VN(4, seed + 6);
+    function nd(xx, yy) { return xx < 0 || yy < 0 || xx >= W || yy >= H || !deep[yy * W + xx]; }
     // ---- 1. 逐像素的底色 ----
     for (var py = 0; py < cv.height; py++) for (var px = 0; px < cv.width; px++) {
       var tx = px >> 4, ty = py >> 4, o = (py * cv.width + px) * 4, c;
-      var n = vnoise(px, py, 22, seed) * 0.55 + vnoise(px, py, 7, seed + 1) * 0.3 + h3(px, py, seed + 2) * 0.15;
+      var n = n22(px, py) * 0.55 + n7(px, py) * 0.3 + h3(px, py, seed + 2) * 0.15;
       if (wall(tx, ty)) {
         var lavaHere = sty.lava && deep[ty * W + tx];
         if (lavaHere) {   // 岩岸：靠近一般牆的地方用雜訊切成不規則邊
           var u0 = px & 15, v0 = py & 15, ed = 99;
-          function nd(xx, yy) { return xx < 0 || yy < 0 || xx >= W || yy >= H || !deep[yy * W + xx]; }
           if (nd(tx - 1, ty)) ed = Math.min(ed, u0); if (nd(tx + 1, ty)) ed = Math.min(ed, 15 - u0);
           if (nd(tx, ty - 1)) ed = Math.min(ed, v0); if (nd(tx, ty + 1)) ed = Math.min(ed, 15 - v0);
-          if (ed < 3 + vnoise(px, py, 5, seed + 9) * 12) lavaHere = false;
+          if (ed < 3 + n5(px, py) * 12) lavaHere = false;
         }
         if (lavaHere) {
-          var lv = vnoise(px, py, 10, seed + 5) * 0.7 + vnoise(px, py, 4, seed + 6) * 0.3;
+          var lv = n10(px, py) * 0.7 + n4(px, py) * 0.3;
           c = lv > 0.74 ? [230, 110, 30] : lv > 0.66 ? [176, 56, 16] : lv > 0.6 ? [110, 28, 12] : lv > 0.4 ? [44, 14, 10] : [32, 10, 8];
         } else c = tp[Math.min(tp.length - 1, Math.floor(n * tp.length))];
       } else {
-        var pn = vnoise(px, py, 40, seed + 3) + vnoise(px, py, 9, seed + 4) * 0.15;
+        var pn = n40(px, py) + n9(px, py) * 0.15;
         var tg = key === 'town' ? townG(px / 16, py / 16) : 0;
         if (tg === 2) {                                         // 石板：錯開的小石塊，有縫
           var crow = Math.floor(py / 5), ccx = px + (crow % 2) * 3, cu = ccx % 6, cvv = py % 5;
@@ -159,7 +175,7 @@
       }
       // 高的地方亮、低的地方暗
       var shade = HG && !wall(tx, ty) ? 0.8 + HG[ty * W + tx] * 0.15 : 1;
-      D[o] = Math.min(255, c[0] * shade); D[o + 1] = Math.min(255, c[1] * shade); D[o + 2] = Math.min(255, c[2] * shade); D[o + 3] = 255;
+      D[o] = c[0] * shade; D[o + 1] = c[1] * shade; D[o + 2] = c[2] * shade; D[o + 3] = 255;   // 這是 Uint8ClampedArray，超過 255 自動變 255
     }
     g.putImageData(img, 0, 0);
 

@@ -167,10 +167,12 @@
   };
 
   // ---- 小物件 (32×40，底部中心 (16, 37))：接在原本的 propImg 後面 ----
-  var baseProp = S.propImg, smallCache = {};
+  var baseProp = S.propImg, smallCache = {}, SMALL = { banner: 1, barrels: 1, bench: 1, crates: 1, hay: 1, lantern: 1, logpile: 1, well: 1 };
   S.propImg = function (kind, v) {
     var key = kind + v;
     if (smallCache[key]) return smallCache[key];
+    // 不是營地的小物件就交給原本的 (先判斷，免得每一格畫面都白白開一張新畫布)
+    if (!SMALL[kind]) return baseProp(kind, v);
     var C = canvas(32, 40), r = C.r, g = C.g;
     function shadow(w) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(16, 36, w, 3, 0, 0, 6.283); g.fill(); }
     function barrel(x, y) { r(x, y, 10, 15, '#6a4424'); r(x, y - 1, 10, 2, '#4e3020'); r(x, y + 3, 10, 1, '#3a3a40'); r(x, y + 11, 10, 1, '#3a3a40'); r(x + 2, y, 1, 15, '#8a5c34'); r(x + 8, y, 1, 15, '#4e3020'); }

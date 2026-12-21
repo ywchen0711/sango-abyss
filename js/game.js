@@ -1034,9 +1034,16 @@
 
   // 單位之間互相推開
   function separate(L) {
-    var list = L.ents.filter(function (e) { return !e.dead && e.kind !== 'trap'; });
+    // 依 x 排序，只比 x 距離夠近的 (怪一多，原本兩兩全比會很慢)
+    var list = L.ents.filter(function (e) { return !e.dead && e.kind !== 'trap'; }), big = 1;
+    list.forEach(function (e) { if ((e.scale || 1) > big) big = e.scale || 1; });
+    list.sort(function (p, q) { return p.x - q.x; });
+    var reach = 0.55 * big;
     for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) {
-      var a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy), min = 0.55 * ((a.scale || 1) + (b.scale || 1)) / 2;
+      var a = list[i], b = list[j], dx = b.x - a.x;
+      if (dx > reach) break;
+      var dy = b.y - a.y; if (dy > reach || dy < -reach) continue;
+      var d = Math.sqrt(dx * dx + dy * dy), min = 0.55 * ((a.scale || 1) + (b.scale || 1)) / 2;
       if (d >= min || d < 0.0001) continue;
       var push = (min - d) / 2, nx = dx / d, ny = dy / d;
       var wa = a === G.me ? 0.3 : 1, wb = b === G.me ? 0.3 : 1;
