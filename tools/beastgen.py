@@ -301,8 +301,178 @@ def slime(t):
     return s.finish()
 
 
+# ---- 第二批：沒有五官，只看形體 ----
+def mammoth(t):                                  # 巨象：大耳、彎長牙、垂下的長鼻
+    s = Grid(32)
+    s.rect(8, 21, 12, 29 - t, 'a'); s.rect(7, 28 - t, 12, 29 - t, 'a')
+    s.rect(19, 21, 23, 29 - (1 - t), 'a'); s.rect(19, 28 - (1 - t), 24, 29 - (1 - t), 'a')
+    s.ell(16, 16, 12.5, 8.5, 'a')
+    s.E(6, 11, 4.2, 6, 'a')                      # 耳朵
+    s.ell(16, 8, 7, 6.2, 'a')                    # 頭頂
+    s.rect(15, 12, 16, 22 + t, 'a'); s.rect(14, 22 + t, 17, 23 + t, 'a')   # 長鼻
+    s.L(12, 14, 8, 20, 'f', 2); s.L(8, 20, 10, 23, 'f', 2)                # 長牙
+    for y in (12, 16, 20): s.L(6, y, 8, y + 3, 'b')                         # 長毛
+    s.P(12, 4, 'b'); s.P(14, 3, 'b')
+    return s.finish()
+
+
+def crystal(t):                                  # 晶魔：一團會走的水晶
+    s = Grid(32)
+    s.rect(10, 26, 13, 30 - t, 'k'); s.rect(18, 26, 21, 30 - (1 - t), 'k')
+    s.ell(16, 25, 11, 4, 'k')
+    s.tri((11, 25), (16, 1 + t), (21, 25), 'a'); s.line(16, 3 + t, 16, 23, 'd')
+    s.tri((4, 25), (6, 8 - t), (12, 25), 'a'); s.tri((20, 25), (26, 8 - t), (28, 25), 'a')
+    s.tri((1, 26), (2, 15), (8, 26), 'a'); s.tri((24, 26), (30, 15), (31, 26), 'a')
+    s.line(6, 10 - t, 7, 22, 'd'); s.line(25, 10 - t, 24, 22, 'd')
+    s.P(14, 12, 'd'); s.P(13, 18, 'd')
+    return s.finish()
+
+
+def hydra(t):                                    # 雙首蛇：盤起來的身體伸出兩條脖子
+    s = Grid(32)
+    s.ell(16, 26, 12, 4.5, 'a'); s.ell(16, 22, 9, 3.6, 'a'); s.ell(16, 19, 6, 2.8, 'a')
+    s.rect(6, 25, 25, 25, 'b')
+    sw = 1 if t else 0
+    s.line(13, 18, 9 - sw, 10, 'a', 3); s.line(9 - sw, 10, 7 - sw, 4, 'a', 3)
+    s.line(18, 18, 22 + sw, 10, 'a', 3); s.line(22 + sw, 10, 24 + sw, 4, 'a', 3)
+    s.ell(6 - sw, 3.5, 3.4, 2.4, 'a'); s.ell(25 + sw, 3.5, 3.4, 2.4, 'a')
+    s.px(3 - sw, 2, 'f'); s.px(28 + sw, 2, 'f')
+    for x in (8, 12, 16, 20, 24): s.px(x, 25, 'd')
+    s.line(12, 22, 20, 22, 'f')
+    return s.finish()
+
+
+def scorpion(t):                                 # 巨蠍：大螯、八隻腳、翹起來的毒尾
+    s = Grid(32)
+    legs = [((12, 20), (6, 19), (3, 24)), ((12, 22), (5, 23), (3, 28)), ((13, 24), (7, 27), (6, 31)), ((14, 25), (11, 28), (11, 31))]
+    for side in (0, 1):
+        m = (lambda x, y: (x, y)) if side == 0 else (lambda x, y: (31 - x, y))
+        for i, (b0, k, f) in enumerate(legs):
+            u = 1 if (i + t + side) % 2 else 0
+            K = m(k[0], k[1] - u); F = m(f[0], f[1] - u)
+            s.line(*m(*b0), *K, 'B'); s.line(*K, *F, 'B')
+    s.ell(16, 22, 6.5, 5, 'a'); s.ell(16, 16, 5, 3.4, 'a')
+    s.L(11, 15, 6, 11, 'a', 2)
+    s.E(5, 7.5, 3.8, 3.2, 'a')
+    if t == 0: s.L(2, 4, 5, 7, '.')
+    for i, (x, y) in enumerate(((16, 11.5), (16, 8), (17, 5), (19, 3))): s.ell(x, y, 2.6 - i * 0.3, 2.2 - i * 0.2, 'a')
+    s.tri((20, 1), (24, 3 + t), (20, 5), 'f')
+    s.rect(12, 21, 19, 21, 'b'); s.rect(13, 24, 18, 24, 'b')
+    return s.finish()
+
+
+def centipede(t):                                # 百足：昂起來的長身、一節一節的腳
+    import math as _m
+    s = Grid(32)
+    for i in range(7):
+        y = 28 - i * 3.6; x = 16 + _m.sin(i * 0.8 + t * 1.2) * 1.6; w = 5.2 - i * 0.35
+        u = 1 if (i + t) % 2 else -1
+        s.line(x - w + 1, y, x - w - 4, y + 2 + u, 'B'); s.line(x + w - 1, y, x + w + 4, y + 2 - u, 'B')
+        s.ell(x, y, w, 2.3, 'a'); s.line(x - w + 1, y + 1, x + w - 1, y + 1, 'b')
+    hx = 16 + _m.sin(7 * 0.8 + t * 1.2) * 1.6
+    s.ell(hx, 3.5, 3.6, 2.6, 'a')
+    s.line(hx - 2, 5, hx - 4, 8, 'f'); s.line(hx + 2, 5, hx + 4, 8, 'f')
+    s.line(hx - 1, 1, hx - 5, -1, 'B'); s.line(hx + 1, 1, hx + 5, -1, 'B')
+    return s.finish()
+
+
+def raptor(t):                                   # 怪鳥：張開的大翅膀
+    s = Grid(32)
+    if t == 0: tips = [(0, 6), (1, 11), (3, 15)]; wr = (5, 7)
+    else: tips = [(1, 18), (3, 22), (6, 24)]; wr = (5, 15)
+    for side in (0, 1):
+        m = (lambda p: p) if side == 0 else (lambda p: (31 - p[0], p[1]))
+        S0, W0 = m((13, 13)), m(wr); T0 = [m(p) for p in tips]
+        s.tri(S0, W0, T0[0], 'a'); s.tri(S0, T0[0], T0[1], 'a'); s.tri(S0, T0[1], T0[2], 'a'); s.tri(S0, T0[2], m((13, 19)), 'a')
+        for p in T0: s.line(*W0, *p, 'b')
+    s.ell(16, 16, 4.5, 6.5, 'a'); s.ell(16, 18, 3, 4, 'f')
+    s.ell(16, 8, 3, 3, 'a'); s.tri((15, 10), (16, 13), (17, 10), 'f')
+    s.R(13, 23, 14, 26, 'k'); s.L(12, 26, 11, 28, 'k'); s.L(14, 26, 15, 28, 'k')
+    s.P(14, 5, 'b'); s.P(15, 4, 'b')
+    return s.finish()
+
+
+def wraith(t):                                   # 怨靈：兜帽裡是一片黑，破爛的長袍飄著
+    s = Grid(32)
+    b = t
+    s.tri((16, 3 + b), (5, 29 + b), (27, 29 + b), 'a')
+    s.ell(16, 8 + b, 6.5, 6, 'a')
+    s.ell(16, 10 + b, 4, 4, 'p')
+    for x in range(5, 27, 4): s.tri((x, 30 + b), (x + 2, 25 + b), (x + 4, 30 + b), '.')
+    s.L(9, 13 + b, 4, 9 + b - t, 'a', 2)
+    s.L(4, 9 + b - t, 2, 6 + b - t, 'f'); s.L(4, 9 + b - t, 3, 5 + b - t, 'f')
+    s.L(12, 16 + b, 10, 26 + b, 'b'); s.P(16, 18 + b, 'b'); s.R(15, 18 + b, 15, 27 + b, 'b')
+    return s.finish()
+
+
+def mantis(t):                                   # 刀螳：高高舉起的兩把鐮刀
+    s = Grid(32)
+    for side in (0, 1):
+        m = (lambda x, y: (x, y)) if side == 0 else (lambda x, y: (31 - x, y))
+        u = (t + side) % 2
+        s.line(*m(14, 22), *m(9, 26 - u), 'B'); s.line(*m(9, 26 - u), *m(7, 31), 'B')
+        s.line(*m(14, 24), *m(11, 28), 'B'); s.line(*m(11, 28), *m(11, 31), 'B')
+    s.ell(16, 20, 3.2, 7, 'a'); s.ell(16, 11, 2.4, 3.5, 'a')
+    s.tri((12, 5), (16, 2), (20, 5), 'a'); s.ell(16, 5.5, 3.5, 2.4, 'a')
+    up = 2 if t else 0
+    s.L(14, 10, 9, 13 - up, 'a', 2); s.L(9, 13 - up, 7, 4 - up, 'a', 2)
+    s.L(7, 4 - up, 10, 12 - up, 'f')
+    s.E(13, 22, 2.6, 6.5, 'c')
+    return s.finish()
+
+
+def jelly(t):                                    # 浮游：傘、長長的觸鬚
+    s = Grid(24)
+    b = t
+    s.ell(12, 7 + b, 8.5, 6, 'a', clip=lambda x, y: y <= 9 + b)
+    s.rect(4, 9 + b, 19, 9 + b, 'c')
+    for i, x in enumerate((6, 9, 12, 15, 18)):
+        w = 1 if (i + t) % 2 else -1
+        s.line(x, 10 + b, x + w, 15 + b, 'c'); s.line(x + w, 15 + b, x, 21 + b, 'b')
+    s.E(8, 5 + b, 1.6, 1.4, 'c')
+    return s.finish()
+
+
+def urchin(t):                                   # 刺球：滿身尖刺，滾著走
+    import math as _m
+    s = Grid(24)
+    for k in range(12):
+        a = k / 12 * 6.283 + t * 0.26
+        s.line(12 + _m.cos(a) * 5, 13 + _m.sin(a) * 5, 12 + _m.cos(a) * 10.5, 13 + _m.sin(a) * 9.5, 'K')
+    s.ell(12, 13, 6.5, 6.2, 'a')
+    s.E(9, 11, 1.4, 1.4, 'd'); s.P(10, 16, 'd')
+    return s.finish()
+
+
+def flame(t):                                    # 焰靈：一團會飄的火
+    s = Grid(24)
+    f = 1 if t else 0
+    s.ell(12, 16, 7, 6.5, 'a'); s.tri((5, 15), (12, 1 + f), (19, 15), 'a')
+    s.tri((4, 13), (5 - f, 5), (9, 13), 'a'); s.tri((15, 13), (19 + f, 5), (20, 13), 'a')
+    s.ell(12, 17, 4.5, 4, 'c'); s.tri((8, 16), (12, 7 - f), (16, 16), 'c')
+    s.ell(12, 18, 2, 2, 'D')
+    return s.finish()
+
+
+def hornbug(t):                                  # 角甲蟲：大大的獨角
+    s = Grid(24)
+    legs = [((8, 15), (4, 16), (2, 20)), ((8, 17), (4, 19), (3, 23)), ((9, 19), (7, 21), (6, 23))]
+    for side in (0, 1):
+        m = (lambda x, y: (x, y)) if side == 0 else (lambda x, y: (23 - x, y))
+        for i, (b0, k, f) in enumerate(legs):
+            u = 1 if (i + t + side) % 2 else 0
+            s.line(*m(*b0), *m(k[0], k[1] - u), 'B'); s.line(*m(k[0], k[1] - u), *m(f[0], f[1] - u), 'B')
+    s.ell(12, 15, 7.5, 6.5, 'a'); s.R(11, 10, 11, 21, 'b')
+    s.ell(12, 8, 4, 2.6, 'a')
+    s.line(12, 7, 12, 2, 'k', 2); s.line(12, 2, 15, 0, 'k'); s.P(10, 4, 'k')
+    s.E(8, 13, 1.6, 1.2, 'c')
+    return s.finish()
+
+
 FORMS = {'golem': golem, 'ogre': ogre, 'treant': treant, 'beetle': beetle, 'spider': spider,
-         'ape': ape, 'toad': toad, 'bat': bat, 'mushroom': mushroom, 'slime': slime}
+         'ape': ape, 'toad': toad, 'bat': bat, 'mushroom': mushroom, 'slime': slime,
+         'mammoth': mammoth, 'crystal': crystal, 'hydra': hydra, 'scorpion': scorpion, 'centipede': centipede, 'raptor': raptor,
+         'wraith': wraith, 'mantis': mantis, 'jelly': jelly, 'urchin': urchin, 'flame': flame, 'hornbug': hornbug}
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 data = {k: [f(0), f(1)] for k, f in FORMS.items()}

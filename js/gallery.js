@@ -103,6 +103,16 @@
       });
       var rest = Object.keys(S.MONSTERS).filter(function (k) { return !used[k]; });
       if (rest.length) { var g3 = section('其他怪物', '出現在各地區的混合怪群'); rest.forEach(function (k) { g3.appendChild(monCard(k, S.MONSTERS[k])); }); }
+      if (S.Titan) {
+        var gt = section('超巨型巨獸', '身體就是地形，能打的是伸出來的頭、腳、手、觸手；第 2–6 章野外第 3 區的「巨獸」洞口', 'wide');
+        S.Titan.ORDER.forEach(function (k) {
+          var D = S.Titan.DEFS[k], c = S.Titan.preview(k), v = document.createElement('canvas');
+          v.width = 340; v.height = Math.round(340 * c.height / c.width); var vg = v.getContext('2d'); vg.imageSmoothingEnabled = false; vg.drawImage(c, 0, 0, v.width, v.height);
+          v.style.width = '340px'; v.style.height = 'auto';
+          var cd = card(v, '<b style="color:#f0a040">' + D.name + '</b><div class="t">' + S.AREAS[120 + D.act].name + '・' + S.THEMES[D.act].name + '<br>部位：' + D.parts.map(function (P) { return P.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join('、') + '</div><div class="d">' + D.desc + '</div>', 'boss');
+          cd.style.flexDirection = 'column'; cd.style.maxWidth = '360px'; gt.appendChild(cd);
+        });
+      }
       var g4 = section('菁英怪', '藍色名字是勇猛怪 (一群)，金色名字是頭目 (帶 2–3 個詞綴與跟班)', 'wide');
       var ex = S.MONSTERS[S.THEMES[2].mobs[0]];
       g4.appendChild(card(actor(ex.sprite, ex.pal, { size: 96 }), '<b style="color:#7080ff">勇猛的 ' + ex.name + '</b><div class="t">生命、傷害提高，成群出現</div>'));

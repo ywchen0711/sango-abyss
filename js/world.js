@@ -475,8 +475,8 @@
     L.dmap = d;
     // 支線洞口：第 1、2 區各一個，離傳送點、區域出口都遠一點
     var sideSpots = [];
-    [1, 2].forEach(function (z) {
-      var sid = 100 + act * 2 + z;
+    [1, 2, 3].forEach(function (z) {
+      var sid = z < 3 ? 100 + act * 2 + z : 120 + act;      // 第 3 區：巨獸
       if (!S.AREAS[sid]) return;
       var zc = zoneCells(z); if (!zc.length) return;
       var gz = L.gates[base + z], best = null, bs = -1;
@@ -531,6 +531,7 @@
   }
   S.makeSide = function (id, diff, seed) {
     var A = S.AREAS[id], type = A.side;
+    if (type === 'titan' && S.Titan) return S.Titan.make(id, diff, seed);
     var L = S.makeFloor(A.lvl, diff, seed || (id * 7919 + diff * 104729 + (Date.now() & 0xffff)), { w: 74, h: 58, kind: type === 'vault' ? 'rooms' : type === 'nest' ? 'cave' : null });
     var rnd = L.rnd, th = L.theme, tint = SIDE_TINT[type];
     L.theme = {}; for (var k in th) L.theme[k] = th[k];

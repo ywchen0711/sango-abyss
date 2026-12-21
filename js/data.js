@@ -172,6 +172,12 @@ window.Abyss = window.Sango = window.Sango || {};
       S.AREAS[f] = { f: f, act: act, k: i + 1, name: s[0], kind: 'side', side: s[1], mob: s[2], lvl: from + 1, from: from };
     });
   });
+  // 巨獸：每章 (第 2~6 章) 野外第 3 區一個洞口，裡面是跟地形合在一起的超巨型怪物 (titan.js)
+  S.SIDE_TYPES.titan = '巨獸';
+  [['turtle', '龜眠深湖'], ['bones', '萬骨坑'], ['worm', '鳴沙巨坑'], ['kraken', '碎冰淵'], ['dragon', '龍骸熔湖']].forEach(function (t, i) {
+    var act = i + 1, f = 120 + act, from = act * 5 + 3;
+    S.AREAS[f] = { f: f, act: act, k: 3, name: t[1], kind: 'side', side: 'titan', titan: t[0], lvl: from + 1, from: from };
+  });
   S.WP_AREAS = Object.keys(S.AREAS).map(Number).filter(function (f) { return S.AREAS[f].wp; });
   S.MAX_FLOOR = S.THEMES.length * S.FLOORS_PER_THEME;   // 30 層
   // 難度：怪物等級 +30 / +60，而且血量、傷害、菁英數量大幅提高；抗性懲罰；掉寶品質、經驗加成

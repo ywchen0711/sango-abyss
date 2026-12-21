@@ -254,6 +254,7 @@
   S.spawnMonster = function (L, type, x, y, opts) {
     var e = _spawn(L, type, x, y, opts);
     opts = opts || {};
+    if (opts.titan) return e;
     if (L.diff === 2 && !e.fd) {                      // 煉獄難度：首領 4、頭目 3、勇猛 1、一般怪 12% 一個
       var k = opts.boss ? 4 : opts.elite === 'unique' ? 3 : opts.elite === 'champion' ? (Math.random() < 0.5 ? 1 : 0) : Math.random() < 0.12 ? 1 : 0;
       if (k) F.give(e, k);

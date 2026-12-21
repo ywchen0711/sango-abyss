@@ -354,8 +354,8 @@
     t.hp -= total;
     t.flash = 0.12;
     S.text(t, (critHit ? '致命 ' : '') + total, isHero ? '#ff6060' : critHit ? '#ffb020' : o.color || '#ffffff', critHit);
-    if (o.stun && !t.boss) addBuff(t, { kind: 'stun', t: o.stun * (t.unique || t.champion ? 0.5 : 1) });
-    if (o.knock && !t.boss && src) { var d = dist(src, t) || 1; tryMove(L, t, (t.x - src.x) / d * 0.8, (t.y - src.y) / d * 0.8); }
+    if (o.stun && !t.boss && !t.titan) addBuff(t, { kind: 'stun', t: o.stun * (t.unique || t.champion ? 0.5 : 1) });
+    if (o.knock && !t.boss && !t.titan && src) { var d = dist(src, t) || 1; tryMove(L, t, (t.x - src.x) / d * 0.8, (t.y - src.y) / d * 0.8); }
     if (o.bleed) addBuff(t, { kind: 'poison', dps: total * 0.25, t: 4, bleed: 1 });
     if (src && !src.dead) {
       var lifeSteal = (o.leech || 0) + (src === G.me && (o.melee || o.ranged) ? G.st.leech : 0) + t.buffSum('leech');
@@ -365,7 +365,7 @@
       if (src.mburn && isHero) t.mp = Math.max(0, t.mp - total * 0.5);
       if (o.melee && isHero && G.st.thorns && src.kind === 'mon') S.hit(t, src, { phys: G.st.thorns * (1 + G.hero.lvl * 0.1) }, { color: '#c0ff60' });
     }
-    if (LR && LR.execute && t.hp > 0 && t.kind === 'mon' && !t.boss && t.hp < t.maxHp * LR.execute / 100) { t.hp = 0; S.text(t, '處決', '#ff5040', true); }
+    if (LR && LR.execute && t.hp > 0 && t.kind === 'mon' && !t.boss && !t.titan && t.hp < t.maxHp * LR.execute / 100) { t.hp = 0; S.text(t, '處決', '#ff5040', true); }
     if (S.Legend && !o.proc) {
       if (src === G.me && t.kind === 'mon') { S.Legend.fire('hit', { target: t }); if (critHit) S.Legend.fire('crit', { target: t }); }
       else if (isHero && src) S.Legend.fire('struck', { target: src.kind === 'mon' ? src : null });
@@ -657,7 +657,7 @@
         S.fx({ kind: 'ring', x: tx, y: ty, r: sk.radius + 0.1 * lv, color: '#c060ff', dur: 0.5 });
         enemiesOf(0).forEach(function (e) {
           if (Math.hypot(e.x - tx, e.y - ty) > sk.radius + 0.1 * lv) return;
-          if (deb.stun) addBuff(e, { kind: 'stun', t: e.boss ? 0 : deb.stun });
+          if (deb.stun) addBuff(e, { kind: 'stun', t: e.boss || e.titan ? 0 : deb.stun });
           addBuff(e, { id: 'curse', curse: sk.name, deb: deb, t: sk.dur + lv * 0.5 });
         });
         sound('magic', me);
@@ -773,6 +773,7 @@
     }
     if (!L.town) populate(L);
     if (S.Events) S.Events.update(L, dt);
+    if (L.titan && S.Titan) S.Titan.update(L, dt);
     L.flowT = (L.flowT || 0) - dt;
     if (L.flowT <= 0) { L.flowT = 0.35; flowField(L); }
     updateHero(dt);
@@ -785,7 +786,7 @@
       if (e.dead) { e.deathT -= dt; continue; }
       updateBuffs(e, dt);
       if (e.dead || e === me) continue;
-      if (e.kind === 'mon') monsterAI(L, e, dt);
+      if (e.kind === 'mon') { if (e.titan) S.Titan.ai(L, e, dt); else monsterAI(L, e, dt); }
       else if (e.kind === 'minion') minionAI(L, e, dt);
       else if (e.kind === 'trap') trapAI(L, e, dt);
       if (aura && auraTick && e.kind === 'mon' && aura.dps && dist(e, me) <= aura.radius) {

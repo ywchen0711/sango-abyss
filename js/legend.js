@@ -572,7 +572,7 @@
       case 'gold': S.dropGold(L, at.x, at.y, Math.max(1, Math.round(ilvl * (2 + Math.random() * 6)))); break;
       case 'pull':
         enemies(center.x, center.y, f.radius * 1.5).forEach(function (e) {
-          if (e.boss) return;
+          if (e.boss || e.titan) return;
           var px = e.x + (center.x - e.x) * 0.6, py = e.y + (center.y - e.y) * 0.6;
           if (!L.solid(px, py)) { e.x = px; e.y = py; }
         });

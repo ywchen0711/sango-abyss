@@ -67,7 +67,7 @@
       g.fillStyle = '#060404'; g.beginPath(); g.ellipse(X, Y + T * 0.05, T * 0.5, T * 0.55, 0, Math.PI, 0); g.fill(); g.fillRect(X - T * 0.5, Y + T * 0.05, T, T * 0.35);
       if (o.kind === 'sidedoor') {
         var SA = S.AREAS[o.to];
-        g.fillStyle = SA.side === 'vault' ? '#b08020' : SA.side === 'nest' ? '#6a8a20' : '#4060c0';
+        g.fillStyle = SA.side === 'vault' ? '#b08020' : SA.side === 'nest' ? '#6a8a20' : SA.side === 'titan' ? '#8a3020' : '#4060c0';
         g.fillRect(X - T * 0.12, Y - T * 0.95, T * 0.24, T * 0.18);
         label(g, '支線・' + S.SIDE_TYPES[SA.side] + '：' + SA.name + (o.done ? '（已探索）' : ''), X, Y - T * 1.05, '#d0b0ff');
       } else label(g, '洞穴入口：' + S.areaName(o.to), X, Y - T * 1.05, '#f0d080');
@@ -168,6 +168,7 @@
         g.fillStyle = a.color; g.fillRect(sx(a.x) - px * 3, sy(a.y) - LZ(a.x, a.y) - (1 - k) * T * 6 - px * 3, px * 6, px * 6);
       }
     }); }
+    if (L.titan && S.Titan) S.Titan.drawFloor(g, L, sx, sy, T, px);
     if (!RL) drawAreas();
 
     if (S.Events) S.Events.draw(g, L, sx, sy, T, px);
@@ -193,12 +194,13 @@
     if (!RL) L.items.forEach(function (it) { if (visible(it)) drawItem(it); });
 
     // ---- 單位 ----
-    var list = L.ents.filter(function (e) { return visible(e) && (e.kind !== 'mon' || inView(e)); });
+    var list = L.ents.filter(function (e) { return visible(e) && (e.kind !== 'mon' || e.titan || inView(e)); });
     // 高大物件 (樹、石柱…) 跟人物一起依前後排序；人走到後面時變半透明
     (L.props || []).forEach(function (p) {
       if (p.x + (p.w || 1) < x0 - 2 || p.x > x1 + 2 || p.y < y0 - 1 || p.y > y1 + (p.ih || 3) + (L.relief ? L.zmax * 0.5 + 2 : 0) || !L.seen[p.y * L.w + p.x]) return;
       list.push({ prop: p, y: p.y + 0.9 });
     });
+    if (L.titan && S.Titan) list.push({ titanBody: 1, y: S.Titan.sortY(L) });
     if (RL) {                                          // 高低差地圖：地形一排一排跟人物、物件一起排序
       var rowEnd = Math.min(L.h - 1, y1 + Math.ceil(L.zmax * E) + 2);
       for (var rr = y0; rr <= rowEnd; rr++) list.push({ row: rr, y: rr + 0.02 });
@@ -209,6 +211,7 @@
     list.sort(function (a, b) { return key(a) - key(b); });
     var heroDraw = null;
     list.forEach(function (e) {
+      if (e.titanBody) { S.Titan.drawBody(g, L, sx, sy, T); return; }
       if (e.row != null) { S.Relief.drawRow(g, L, e.row, x0, x1, sx, sy, T, me, view); return; }
       if (e.o) { drawO(e.o); return; }
       if (e.it) { drawItem(e.it); return; }
@@ -244,6 +247,7 @@
         return;
       }
       var alpha = e.dead ? Math.max(0, e.deathT / 0.6) : e.fd && S.Fiend ? S.Fiend.alpha(e) : 1;
+      if (e.titan) { g.globalAlpha = alpha; S.Titan.drawPart(g, e, X, Y, T, px, sx, sy); g.globalAlpha = 1; return; }
       g.globalAlpha = alpha;
       var GY = Y + T * 0.3 * sc;   // 地面 (腳的位置)
       g.fillStyle = 'rgba(0,0,0,0.38)';
@@ -377,6 +381,7 @@
       }
     }
 
+    if (L.titan && S.Titan) S.Titan.hud(g, L, W, H, Rd.dpr, (hv2 && !hv2.dead && hv2.kind === 'mon' ? 76 : 42) * Rd.dpr);
     if (hv2 && !hv2.dead && hv2.fd && S.Fiend) {        // 煉獄魔能
       g.font = Math.round(11 * Rd.dpr) + 'px "Microsoft JhengHei", sans-serif'; g.textAlign = 'center';
       hv2.fd.powers.forEach(function (w, i) {

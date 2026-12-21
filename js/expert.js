@@ -154,6 +154,9 @@
       add('職業天性：' + C.name, '職業 天性 ' + C.name + ' ' + T.name + ' 移動 閃現 瞬移 普攻',
         C.name + '的天性「' + T.name + '」：' + T.desc + '。（已經算進角色能力：生命×' + (T.life || 1) + '、防禦×' + (T.def || 1) + '、移動×' + (T.speed || 1) + '）');
     });
+    if (S.Titan) add('超巨型巨獸', '巨獸 巨型 三頭龍 三首龍 巨龜 巨蠕 巨蛸 萬骨 titan 首領 部位',
+      '第 2~6 章野外第 3 區各有一個「巨獸」洞口 (支線)：' + S.Titan.ORDER.map(function (k) { var D = S.Titan.DEFS[k]; return D.name + '（' + S.AREAS[120 + D.act].name + '，部位：' + D.parts.map(function (P) { return P.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join('、') + '）'; }).join('；') +
+      '。身體是地形打不到，要打伸出來的部位；每倒一個部位，剩下的攻擊更快更痛 (每倒一個 +25%)。所有大招先在地上畫虛線圈，0.6~1.2 秒後才落下，看到就走出去。部位不會被暈眩、擊退、處決、拉走。討伐成功必掉 2 件傳奇/套裝以上 + 5 件高品質 + 3 顆符石 + 稀有藥水。');
     if (S.Para) add('巔峰等級', '巔峰 巔峰點 99 級 paragon 滿級 升級',
       '99 級之後經驗繼續累積成巔峰等級，每級需要 ' + S.Para.need().toLocaleString() + ' 經驗 (固定)，等級沒有上限，每個角色各自計算。每級 1 點，每項最多 ' + S.Para.CAP + ' 點：' +
       S.Para.TABS.map(function (t) { return t.name + '（' + t.items.map(function (it) { var I = S.Para.ITEMS[it[0]]; return (I.name || '天性強化') + (I.per ? ' ' + Object.keys(I.per).map(function (k) { return stat(k) + '+' + I.per[k]; }).join('/') + '/點' : ''); }).join('、') + '）'; }).join('；') +

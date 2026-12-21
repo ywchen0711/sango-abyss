@@ -323,7 +323,7 @@
 
     // 支線區域：清到區域之主倒下 (或探索完)，就走回野外
     if (L.side) {
-      var bossUp = L.ents.some(function (e) { return e.sideBoss && !e.dead; }) || L.spawns.some(function (s) { return s.sideBoss; });
+      var bossUp = L.ents.some(function (e) { return e.sideBoss && !e.dead; }) || L.spawns.some(function (s) { return s.sideBoss; }) || (L.titan && !L.titan.dead);
       var ft = !L.sideClear && A.floorT < 240 ? nextFrontier(L, me) : null;
       if (ft) { A.state = '探索支線'; if (!go(ft.x, ft.y)) L.seen[Math.floor(ft.y) * L.w + Math.floor(ft.x)] = 1; return; }
       if (bossUp && L.sideBossAt && A.floorT < 300) { A.state = '討伐區域之主'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 0.5); return; }

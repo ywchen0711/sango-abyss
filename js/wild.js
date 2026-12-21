@@ -17,7 +17,7 @@
     return pk;
   }
   function hitList(list, f, ilvl, mul) { list.forEach(function (e) { S.hit(G.me, e, packet(f, ilvl, mul), { proc: 1, color: col(f.elem) }); }); }
-  function big(e) { return e.boss || e.sideBoss || e.inferno === 2; }
+  function big(e) { return e.boss || e.sideBoss || e.titan || e.inferno === 2; }
   var W = S.Wild = { holes: [], orbits: [], dooms: [], trail: [], hist: [], giantT: 0, stopT: 0 };
   var PIG = { o: '#402020', d: '#d88a8a', e: '#202020', n: '#f0b0a0', t: '#d88a8a' };
 
