@@ -71,6 +71,16 @@
         g.fillRect(X - T * 0.12, Y - T * 0.95, T * 0.24, T * 0.18);
         label(g, '支線・' + S.SIDE_TYPES[SA.side] + '：' + SA.name + (o.done ? '（已探索）' : ''), X, Y - T * 1.05, '#d0b0ff');
       } else label(g, '洞穴入口：' + S.areaName(o.to), X, Y - T * 1.05, '#f0d080');
+    } else if (o.kind === 'mazegate') {             // 死亡迷宮的冥門：石拱門 + 骷髏，門內一片暗
+      var mq = T / 16;
+      function mp(x, y, w, h, c) { g.fillStyle = c; g.fillRect(X + x * mq, Y + y * mq, w * mq, h * mq); }
+      mp(-11, -22, 22, 26, '#16141a'); mp(-10, -21, 20, 25, '#3a3640'); mp(-10, -21, 20, 3, '#4e4a54');
+      mp(-7, -17, 14, 21, '#0a080c'); mp(-6, -15, 12, 19, '#18141e'); mp(-4, -12, 8, 16, '#221c2a');
+      mp(-10, -9, 3, 1, '#26222c'); mp(7, -13, 3, 1, '#26222c'); mp(-10, -2, 3, 1, '#26222c'); mp(7, -5, 3, 1, '#26222c');
+      mp(-3, -27, 6, 5, '#a8a290'); mp(-2, -28, 4, 1, '#a8a290'); mp(-2, -26, 1, 2, '#1a1418'); mp(1, -26, 1, 2, '#1a1418'); mp(-1, -23, 2, 1, '#6a6658');
+      mp(-13, 2, 26, 2, '#26222c');
+      var MZ = G.hero && S.Maze ? S.Maze.of(G.hero) : null;
+      label(g, '冥門：死亡迷宮' + (MZ && MZ.deep ? '（最深 ' + MZ.deep + ' 層）' : ''), X, Y - T * 1.9, '#c8b0e8');
     } else if (o.kind === 'mark') {                 // 地標名稱
       label(g, o.name, X, Y, '#f0d8a0');
     } else if (o.kind === 'road') {                 // 路牌
@@ -424,7 +434,7 @@
     }
     L.objs.forEach(function (o) {
       if (!L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]) return;
-      g.fillStyle = o.kind === 'sidedoor' ? '#c080ff' : o.kind === 'exit' ? '#f0d080' : o.kind === 'waypoint' ? '#60a0ff' : o.kind === 'shrine' ? '#60ff90' : o.kind === 'portal' ? '#80b0ff' : '#c08040';
+      g.fillStyle = o.kind === 'sidedoor' || o.kind === 'mazegate' ? '#c080ff' : o.kind === 'exit' ? '#f0d080' : o.kind === 'waypoint' ? '#60a0ff' : o.kind === 'shrine' ? '#60ff90' : o.kind === 'portal' ? '#80b0ff' : '#c08040';
       g.fillRect(X0 + o.x * s - s, Y0 + o.y * s - s, s * 2, s * 2);
     });
     L.ents.forEach(function (e) {

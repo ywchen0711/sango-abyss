@@ -262,6 +262,7 @@
       var portal = L.objs.filter(function (o) { return o.kind === 'portal'; })[0];
       A.trip = null;
       if (portal && G.portal) G.interact(portal);
+      else if (A.lastMaze && S.Maze) S.Maze.go(A.lastMaze);
       else if (A.lastRegion != null && S.Relief) S.Relief.go(A.lastRegion, null, 'wp');
       else G.goFloor(Math.max(1, Math.min(c.maxFloor, A.lastFloor || h.wp[h.diff] || 1)));
       A.floorT = 0;
@@ -271,6 +272,7 @@
     // ---- 地城 ----
     if (A.lastFloor !== L.floor) A.floorT = 0;
     A.lastFloor = L.floor; A.lastRegion = L.relief ? L.region : null;
+    A.lastMaze = L.maze && S.Maze ? S.Maze.resumeAt(h, L.maze) : null;      // 死亡迷宮：回城後從檢查點再進去
     A.floorT = (A.floorT || 0) + dt;
     A.potT = (A.potT || 0) - dt; A.mpT = (A.mpT || 0) - dt;
     if (me.hp < me.maxHp * c.hpPct / 100 && h.pots.hp && A.potT <= 0) { G.api.drink('hp'); A.potT = 1.2; }
@@ -342,6 +344,21 @@
         return;
       }
       A.state = '重刷本區'; A.floorT = 0; S.Relief.go(L.region, null, 'wp', true); return;
+    }
+    if (L.maze) {                                      // 死亡迷宮：找階梯往下；首領層先打首領
+      var mex = L.objs.filter(function (o) { return o.kind === 'exit' && o.maze; })[0];
+      var mtp = L.objs.filter(function (o) { return o.kind === 'portal' && o.town; })[0];
+      var mboss = L.bossFloor && (L.ents.some(function (e) { return e.boss && !e.dead; }) || L.spawns.some(function (s) { return s.boss; }));
+      var mft = (c.clear || (!mex && !L.bossAt)) && A.floorT < 300 ? nextFrontier(L, me) : null;
+      if (mft) { A.state = '探索迷宮'; if (!go(mft.x, mft.y)) L.seen[Math.floor(mft.y) * L.w + Math.floor(mft.x)] = 1; return; }
+      if (mboss && L.bossAt) { A.state = '討伐迷宮首領'; go(L.bossAt.x + 0.5, L.bossAt.y + 0.5); return; }
+      var mgo = mex || mtp;
+      if (mgo) {
+        A.state = mex ? '前往' + S.areaName(mex.to) : '通關，回營地'; G.pending = { obj: mgo }; go(mgo.x, mgo.y);
+        if (dist(me, mgo) < 1.3) { G.pending = null; A.floorT = 0; if (!mex) A.lastMaze = null; G.interact(mgo); }
+        return;
+      }
+      A.state = '找不到出口，重走這層'; A.floorT = 0; S.Maze.go(L.maze, true); return;
     }
     var exit = L.objs.filter(function (o) { return o.kind === 'exit'; })[0];
     var AR = S.AREAS[L.floor], gate = L.outdoor && AR.k < 3 ? L.gates[L.floor] : null;

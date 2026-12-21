@@ -164,6 +164,7 @@
     L.ents.push(me);
     minions.forEach(function (m) { m.x = me.x + (Math.random() - 0.5) * 2; m.y = me.y + (Math.random() - 0.5) * 2; if (L.solid(m.x, m.y)) { m.x = me.x; m.y = me.y; } m.path = null; L.ents.push(m); });
     L.flowT = 0;
+    if (old && old.maze && !L.maze && G.hero) G.refresh();      // 離開死亡迷宮：抗性懲罰拿掉
     if (L.town) {
       L.objs = L.objs.filter(function (o) { return o.kind !== 'portal'; });
       if (G.portal) L.objs.push({ kind: 'portal', x: 18.5, y: 11.5, floor: G.portal.L.floor });
@@ -236,6 +237,7 @@
 
   G.onBossKilled = function (b) {
     var L = G.L, h = G.hero;
+    if (L.maze && S.Maze) { S.Maze.onBoss(b); return; }
     G.msg('擊敗 ' + b.name + '！', '#f8d040');
     S.sound('win');
     if (L.floor >= S.MAX_FLOOR) {
@@ -285,6 +287,8 @@
   G.interact = function (o) {
     var h = G.hero, L = G.L, me = G.me;
     if (o.kind === 'waypoint') { open('wp'); return; }
+    if (o.kind === 'mazegate') { open('maze'); return; }
+    if (o.maze && S.Maze) { S.Maze.use(o); return; }
     if (o.kind === 'road') { S.Relief.travel(o); return; }
     if (o.kind === 'exit') { goFloor(o.to || L.floor + 1, null, { at: 'wp' }); return; }
     if (o.kind === 'sidedoor') { o.done = 1; goFloor(o.to, null, { at: 'start' }); return; }
@@ -503,6 +507,7 @@
     }
     else if (openPanel === 'notes') html += S.Advisor.notesPanel(h);
     else if (openPanel === 'para') html += S.Para.panel(h);
+    else if (openPanel === 'maze') html += S.Maze.panel(h);
     p.className = 'panel panel-' + openPanel;
     p.innerHTML = html;
   }
@@ -745,7 +750,7 @@
         html += '</div>';
       });
     });
-    return html + (S.Relief ? S.Relief.wpHtml(h) : '');
+    return html + (S.Relief ? S.Relief.wpHtml(h) : '') + (S.Maze ? S.Maze.wpHtml(h) : '');
   }
   // ---- AI 暗金裝備 (WebLLM) ----
   function aiPanel() {
@@ -788,11 +793,13 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-para],[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
+    var t = ev.target.closest('[data-para],[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp],[data-maze],[data-mazeopen]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
     if (d.para === 'open') { open('para'); return; }
+    if (d.mazeopen) { open('maze'); return; }
+    if (d.maze) { close(); S.Maze.click(d); return; }
     if (d.para) { S.Para.click(d, h, ev); renderPanel(); return; }
     if (d.adv || d.advmode) { S.Advisor.click(d, h, renderPanel); return; }
     if (d.note) { S.Advisor.noteClick(d, h, renderPanel, open); return; }
@@ -999,6 +1006,7 @@
   };
   function updateTopbar() {
     var L = G.L, h = G.hero;
+    if (L.maze) { $('where').textContent = L.areaName + (L.bossFloor ? '（首領）' : ''); return; }
     if (L.relief) { $('where').textContent = (h.diff ? S.DIFFS[h.diff].name + '・' : '') + '天下行・' + L.areaName; return; }
     $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + L.theme.name + '・' + (L.side ? L.areaName : areaName(L.floor)) + (L.bossFloor ? '（首領）' : '');
   }

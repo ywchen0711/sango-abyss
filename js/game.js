@@ -114,7 +114,7 @@
     st.aps = 1.5 * (wpn ? wpn.spd : 1) * (1 + st.ias / 100);
     st.castTime = 0.55 / (1 + st.fcr / 100);
     st.def = Math.round((baseDef + st.dex / 4 + st.def) * (1 + st.defPct / 100) * (TR && TR.def || 1) * (PX ? PX.defMul : 1));
-    var pen = S.DIFFS[h.diff].res;
+    var pen = G.L && G.L.maze && S.Maze && h === G.hero ? S.Maze.pen(G.L) : S.DIFFS[h.diff].res;
     ['Fire', 'Cold', 'Light', 'Poison'].forEach(function (e) { st['res' + e] = Math.min(75, st['res' + e] + pen); });
     st.block = Math.min(CAP.block || 60, st.block);
     st.dodge = Math.min(CAP.dodge || 40, st.dodge);
@@ -774,6 +774,7 @@
     if (!L.town) populate(L);
     if (S.Events) S.Events.update(L, dt);
     if (L.titan && S.Titan) S.Titan.update(L, dt);
+    if (L.maze && S.Maze) S.Maze.update(L, dt);
     L.flowT = (L.flowT || 0) - dt;
     if (L.flowT <= 0) { L.flowT = 0.35; flowField(L); }
     updateHero(dt);

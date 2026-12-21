@@ -157,6 +157,12 @@
     if (S.Titan) add('超巨型巨獸', '巨獸 巨型 三頭龍 三首龍 巨龜 巨蠕 巨蛸 萬骨 titan 首領 部位',
       '第 2~6 章野外第 3 區各有一個「巨獸」洞口 (支線)：' + S.Titan.ORDER.map(function (k) { var D = S.Titan.DEFS[k]; return D.name + '（' + S.AREAS[120 + D.act].name + '，部位：' + D.parts.map(function (P) { return P.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join('、') + '）'; }).join('；') +
       '。身體是地形打不到，要打伸出來的部位；每倒一個部位，剩下的攻擊更快更痛 (每倒一個 +25%)。所有大招先在地上畫虛線圈，0.6~1.2 秒後才落下，看到就走出去。部位不會被暈眩、擊退、處決、拉走。討伐成功必掉 2 件傳奇/套裝以上 + 5 件高品質 + 3 顆符石 + 稀有藥水。');
+    if (S.Maze) add('死亡迷宮', '死亡迷宮 迷宮 亡靈 不死 冥門 100 層 冥咒 冥王 檢查點',
+      '營地西邊的「冥門」(傳送點面板也能開) 進入死亡迷宮，共 100 層，全部都是亡靈 (' + S.Maze.pool(100).map(function (k) { return S.MONSTERS[k].name; }).join('、') + ')。' +
+      '每層是一座迷宮，找到往下的階梯；每 10 層是首領層：' + S.Maze.BOSSES.map(function (B, i) { return (i + 1) * 10 + ' 層 ' + B.name; }).join('、') + '。' +
+      '難度：用煉獄難度的倍率，怪物等級 60 起 (最高 99)，第 n 層血量再 ×1.5×(1+0.05n)、傷害 ×(1+0.012n)，你的抗性 -80% 起，每 10 層再 -4%。' +
+      '每層 1~5 個冥咒 (每 25 層多一個)：' + Object.keys(S.Maze.CURSES).map(function (k) { var C = S.Maze.CURSES[k]; return C.name + '＝' + C.desc; }).join('；') + '。' +
+      '打倒第 10、20…層首領後，下次可從第 11、21…層開始；首領必掉傳奇/套裝 (每 30 層多一件)、2 顆符石、大寶箱。越深的層，極品與滅天的機率越高 (第 n 層 ×(1+n/40))。');
     if (S.Para) add('巔峰等級', '巔峰 巔峰點 99 級 paragon 滿級 升級',
       '99 級之後經驗繼續累積成巔峰等級，每級需要 ' + S.Para.need().toLocaleString() + ' 經驗 (固定)，等級沒有上限，每個角色各自計算。每級 1 點，每項最多 ' + S.Para.CAP + ' 點：' +
       S.Para.TABS.map(function (t) { return t.name + '（' + t.items.map(function (it) { var I = S.Para.ITEMS[it[0]]; return (I.name || '天性強化') + (I.per ? ' ' + Object.keys(I.per).map(function (k) { return stat(k) + '+' + I.per[k]; }).join('/') + '/點' : ''); }).join('、') + '）'; }).join('；') +

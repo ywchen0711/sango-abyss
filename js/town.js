@@ -41,6 +41,7 @@
     L.objs.push({ kind: 'npc', npc: 'gamble', name: '賭坊 阿九', x: 25.5, y: 18.5, sprite: 'assassin', pal: { a: '#702080', b: '#f0c0ff' } });
     L.objs.push({ kind: 'fire', x: 18.5, y: 12.5 }); L.set(18, 12, 3);
     L.objs.push({ kind: 'road', x: 33.5, y: 13.5, to: 0, side: 'west', town: 1 });   // 東門：天下行
+    L.objs.push({ kind: 'mazegate', x: 3.5, y: 13.5 });                                // 西門：死亡迷宮
     L.props = [];
     // 建築：x 左邊那格、y 最下面那一排；w 格寬、ih 畫多高、foot 佔幾排
     function big(kind, x, y, w, ih, foot) {
