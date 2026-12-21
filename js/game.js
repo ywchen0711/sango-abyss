@@ -98,8 +98,9 @@
     // 身上的增益、光環
     if (ent) ent.buffs.forEach(function (b) { if (b.stats) addStats(st, b.stats); });
     if (S.Legend) S.Legend.collect(h, st);
-    var TR = S.CLASS_TRAITS && S.CLASS_TRAITS[h.cls], CAP = (TR && TR.cap) || {};   // 職業天性 (classstyle.js)
+    var TR = S.CLASS_TRAITS && S.CLASS_TRAITS[h.cls], CAP = Object.assign({}, (TR && TR.cap) || {});   // 職業天性 (classstyle.js)
     if (TR && TR.add) addStats(st, TR.add);
+    var PX = S.Para ? S.Para.stats(h, st, addStats, CAP) : null;                                     // 巔峰點 (paragon.js)
     st.str = Math.round(st.str); st.dex = Math.round(st.dex); st.vit = Math.round(st.vit); st.ene = Math.round(st.ene);
     st.lifeMax = Math.round((90 + st.vit * 3 + h.lvl * 4 + st.life) * (1 + st.lifePct / 100) * (TR && TR.life || 1));
     st.manaMax = Math.round((20 + st.ene * 2 + h.lvl * 1.5 + st.mana) * (1 + st.manaPct / 100));
@@ -109,10 +110,10 @@
     st.wmin = Math.max(1, Math.round((wmin + st.minDmg) * wmul));
     st.wmax = Math.max(st.wmin, Math.round((wmax + st.maxDmg) * wmul));
     st.ranged = !!(wpn && wpn.ranged) || !!(TR && TR.ranged);
-    st.reach = st.ranged ? 9 : (TR && TR.reach) || 1.3;
+    st.reach = st.ranged ? 9 : ((TR && TR.reach) || 1.3) + (PX ? PX.reach : 0);
     st.aps = 1.5 * (wpn ? wpn.spd : 1) * (1 + st.ias / 100);
     st.castTime = 0.55 / (1 + st.fcr / 100);
-    st.def = Math.round((baseDef + st.dex / 4 + st.def) * (1 + st.defPct / 100) * (TR && TR.def || 1));
+    st.def = Math.round((baseDef + st.dex / 4 + st.def) * (1 + st.defPct / 100) * (TR && TR.def || 1) * (PX ? PX.defMul : 1));
     var pen = S.DIFFS[h.diff].res;
     ['Fire', 'Cold', 'Light', 'Poison'].forEach(function (e) { st['res' + e] = Math.min(75, st['res' + e] + pen); });
     st.block = Math.min(CAP.block || 60, st.block);
@@ -463,7 +464,7 @@
   // ======================= 經驗 / 升級 =======================
   S.gainXp = function (x) {
     var h = G.hero;
-    if (h.lvl >= 99) return;
+    if (h.lvl >= 99) { if (S.Para) { S.Para.gain(h, x); G.refresh(); } return; }
     h.xp += Math.round(x);
     while (h.xp >= S.xpNeed(h.lvl) && h.lvl < 99) {
       h.xp -= S.xpNeed(h.lvl);
@@ -475,6 +476,7 @@
       S.fx({ kind: 'ring', x: G.me.x, y: G.me.y, r: 2.5, color: '#f8e060', dur: 0.8 });
       G.msg('升到 ' + h.lvl + ' 級！獲得 5 能力點、' + S.SKILL_PER_LVL + ' 技能點', '#f8e060');
     }
+    if (h.lvl >= 99 && h.xp > 0 && S.Para) { var rest = h.xp; h.xp = 0; S.Para.gain(h, rest); }   // 剛好升到 99：多的經驗算巔峰
   };
 
   // ======================= 技能施放 =======================

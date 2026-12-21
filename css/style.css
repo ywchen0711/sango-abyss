@@ -225,3 +225,11 @@ table.stats td:first-child { color: var(--muted); }
 .chat-ex button { font-size: 11px; opacity: 0.85; }
 .cls em.trait { display: block; font-style: normal; color: #d8b870; font-size: 12px; margin: 2px 0; }
 p.trait { color: #d8b870; margin: 4px 0; }
+/* 巔峰 */
+.para-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.para-tab h3 { font-size: 15px; color: #d0a0f0; border-bottom: 1px solid #3a3224; margin: 4px 0; }
+.para-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 1px dashed #2a2418; font-size: 13px; }
+.para-row small { color: #a09070; }
+.para-row.full b { color: #d0a0f0; }
+.para-val { color: #9a9080; font-size: 12px; }
+.para-xp { color: #d0a0f0; margin: 2px 0 6px; }

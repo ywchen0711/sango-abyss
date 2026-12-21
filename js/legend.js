@@ -269,7 +269,8 @@
   Lg.MIE_P = 0.003;                                         // 每件傳奇 / 套裝 / 符文之語：約 0.3% (難度越高、特殊區域越多)
   Lg.power = function (ilvl, area) {
     var p = area && area.p || 0.015, ratio = p / 0.015;
-    if (S.rand() < Lg.MIE_P * ratio) return { lv: 100, p: p, mie: 1 };
+    var pm = S.Para && G.hero ? 1 + S.Para.n(G.hero, 'mie') / 100 : 1;          // 巔峰：滅天機率
+    if (S.rand() < Lg.MIE_P * ratio * pm) return { lv: 100, p: p, mie: 1 };
     return { lv: Math.round(S.luckLvl(ilvl, p * 2).lv), p: p };
   };
   function rnd1(k, v) { return k === 'skillsAll' ? Math.max(1, Math.round(v)) : Math.abs(v) >= 10 || FLAT[k] ? Math.round(v) : Math.round(v * 10) / 10; }
@@ -277,7 +278,7 @@
   Lg.statLuck = function (k, v, ilvl, P) {
     if (v <= 0) return { v: v };
     var L = P.mie ? { lv: 92 + S.rand() * 8, lk: 1 } : S.luckLvl(ilvl, P.p * 2);
-    var sp = P.mie ? 1.05 + S.rand() * 0.15 : 0.55 + Math.pow(S.rand(), 1.3) * 0.9;
+    var sp = P.mie ? 1.3 + S.rand() * 0.15 : 0.55 + Math.pow(S.rand(), 1.3) * 0.9;
     var r = Lg.cap(k, L.lv) / Math.max(1, Lg.cap(k, ilvl));
     if (k === 'skillsAll') return { v: Math.max(1, Math.round(v * r * Math.min(1.1, sp))), lk: L.lk };
     return { v: rnd1(k, v * r * sp * 1.2), lk: L.lk };

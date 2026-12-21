@@ -154,6 +154,10 @@
       add('職業天性：' + C.name, '職業 天性 ' + C.name + ' ' + T.name + ' 移動 閃現 瞬移 普攻',
         C.name + '的天性「' + T.name + '」：' + T.desc + '。（已經算進角色能力：生命×' + (T.life || 1) + '、防禦×' + (T.def || 1) + '、移動×' + (T.speed || 1) + '）');
     });
+    if (S.Para) add('巔峰等級', '巔峰 巔峰點 99 級 paragon 滿級 升級',
+      '99 級之後經驗繼續累積成巔峰等級，每級需要 ' + S.Para.need().toLocaleString() + ' 經驗 (固定)，等級沒有上限，每個角色各自計算。每級 1 點，每項最多 ' + S.Para.CAP + ' 點：' +
+      S.Para.TABS.map(function (t) { return t.name + '（' + t.items.map(function (it) { var I = S.Para.ITEMS[it[0]]; return (I.name || '天性強化') + (I.per ? ' ' + Object.keys(I.per).map(function (k) { return stat(k) + '+' + I.per[k]; }).join('/') + '/點' : ''); }).join('、') + '）'; }).join('；') +
+      '。天性強化各職業不同：' + Object.keys(S.Para.CLASS).map(function (k) { return S.CLASSES[k].name + ' 50 點時 ' + S.Para.CLASS[k].text(50); }).join('；') + '。');
     K.forEach(function (c) { c.grams = grams(c.t + ' ' + c.tags + ' ' + c.t); c.tgrams = grams(c.text); });
     return (E._kb = K);
   };
@@ -219,6 +223,7 @@
     L.push('職業 ' + C.name + '（主屬性' + (C.main === 'dex' ? '敏捷' : '力量') + '）、' + h.lvl + ' 級、難度 ' + S.DIFFS[h.diff || 0].name + '、評分模式 ' + A.MODES[mode].name + '。');
     L.push('能力（遊戲公式實算）：' + summary(base) + '。');
     L.push('力量/敏捷/體力/精力 ' + base.st.str + '/' + base.st.dex + '/' + base.st.vit + '/' + base.st.ene + '，所有技能 +' + (base.st.skillsAll || 0) + '，未分配能力點 ' + (h.statPts || 0) + '、技能點 ' + (h.skillPts || 0) + '。');
+    if (S.Para && h.para && (h.para.lvl || S.Para.spent(h))) L.push('巔峰 ' + h.para.lvl + ' 級，剩 ' + h.para.pts + ' 點，已分配：' + Object.keys(h.para.alloc).filter(function (k) { return h.para.alloc[k]; }).map(function (k) { return S.Para.itemName(h, k) + ' ' + h.para.alloc[k]; }).join('、') + '。');
     var eq = S.SLOT_KEYS.filter(function (s) { return h.equip[s]; }).map(function (s) { var it = h.equip[s]; return (S.SLOTS[s] || s) + '「' + nameOf(it) + '」' + affShort(it); });
     L.push('身上裝備：' + (eq.join('；') || '無') + '。');
     var sk = Object.keys(h.skills).filter(function (id) { return h.skills[id]; }).sort(function (a, b) { return h.skills[b] - h.skills[a]; }).slice(0, 8);

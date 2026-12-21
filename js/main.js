@@ -434,6 +434,7 @@
     else if (k === 'o') toggle('auto');
     else if (k === 'v') toggle('advisor');
     else if (k === 'n') toggle('notes');
+    else if (k === 'p') toggle('para');
     else if (k === 'escape' || k === ' ') { if (openPanel) close(); else if (k === ' ') ev.preventDefault(); }
   });
 
@@ -501,6 +502,7 @@
       if (!(AV.last && AV.last.hero === h && AV.last.mode === AV.mode)) AV.run(h, function () { if (openPanel === 'advisor') renderPanel(); });
     }
     else if (openPanel === 'notes') html += S.Advisor.notesPanel(h);
+    else if (openPanel === 'para') html += S.Para.panel(h);
     p.className = 'panel panel-' + openPanel;
     p.innerHTML = html;
   }
@@ -508,7 +510,9 @@
   function charPanel(h) {
     var st = G.st, C = S.CLASSES[h.cls], names = ['力量', '敏捷', '體力', '精力'], keys = ['str', 'dex', 'vit', 'ene'];
     var html = '<h2>' + esc(h.name) + '　<small>' + C.name + '　' + h.lvl + ' 級</small></h2>';
-    html += '<div class="xp">經驗 ' + h.xp + ' / ' + S.xpNeed(h.lvl) + '</div>';
+    var PP = S.Para.of(h);
+    html += h.lvl >= 99 ? '<div class="xp">巔峰 ' + PP.lvl + ' 級　經驗 ' + PP.xp.toLocaleString() + ' / ' + S.Para.need().toLocaleString() + '</div>' : '<div class="xp">經驗 ' + h.xp + ' / ' + S.xpNeed(h.lvl) + '</div>';
+    html += '<p><button data-para="open">巔峰等級（P）' + (PP.pts ? '　<b class="up">剩 ' + PP.pts + ' 點</b>' : '') + '</button></p>';
     html += '<table class="attr">';
     keys.forEach(function (k, i) {
       html += '<tr><td>' + names[i] + '</td><td><b>' + st[k] + '</b></td><td>' + (h.statPts ? '<button data-attr="' + i + '">+</button>' : '') + '</td></tr>';
@@ -784,10 +788,12 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
+    var t = ev.target.closest('[data-para],[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
+    if (d.para === 'open') { open('para'); return; }
+    if (d.para) { S.Para.click(d, h, ev); renderPanel(); return; }
     if (d.adv || d.advmode) { S.Advisor.click(d, h, renderPanel); return; }
     if (d.note) { S.Advisor.noteClick(d, h, renderPanel, open); return; }
     if (d.aion != null) { S.LLM.enable(d.aion === '1'); renderPanel(); return; }

@@ -56,7 +56,7 @@
     if (T.move === 'drift' && moved && (me.ghostT = (me.ghostT || 0) - dt) <= 0) { me.ghostT = 0.18; CS.ghost(me, '#7a9a80', 0.3); }
     if (T.move === 'glide' && moved && (me.ghostT = (me.ghostT || 0) - dt) <= 0) { me.ghostT = 0.12; S.fx({ kind: 'dust', x: me.x, y: me.y + 0.35, dur: 0.35, color: '#6a8ab0' }); }
     // 閃現 / 瞬移：沿著路徑跳過去 (中間要看得到)
-    var hop = T.move === 'blink' ? 3.2 : T.move === 'teleport' ? 5.5 : 0;
+    var hop = T.move === 'blink' ? 3.2 : T.move === 'teleport' ? 5.5 : 0, pt = S.Para ? S.Para.trait() : 0;
     if (hop && me.path && me.path.length && me.busy <= 0 && me.hopCd <= 0 && !me.has('stun')) {
       var last = me.path[me.path.length - 1];
       if (dist(me, last) > (T.move === 'blink' ? 1.6 : 4)) {
@@ -67,7 +67,7 @@
           CS.ghost(me, T.move === 'blink' ? '#6a4a7a' : '#5a7ab0', 0.55);
           if (T.move === 'teleport') S.fx({ kind: 'ring', x: me.x, y: me.y, r: 0.7, color: '#6a8ad0', dur: 0.3 });
           me.x = to.x; me.y = to.y; me.path.splice(0, k + 1); if (!me.path.length) me.path = null;
-          me.hopCd = T.move === 'blink' ? 0.4 : 1.4;
+          me.hopCd = (T.move === 'blink' ? 0.4 : 1.4) * (1 - pt / 100);
           if (T.move === 'teleport') S.fx({ kind: 'ring', x: me.x, y: me.y, r: 0.7, color: '#6a8ad0', dur: 0.3 });
           S.sound('magic', me);
         }
@@ -100,7 +100,7 @@
   S.attack = function (target, tx, ty) {
     var me = G.me, st = G.st, T = TR();
     if (!T || !T.basic || me.busy > 0 || me.dead) return baseAttack(target, tx, ty);
-    var X = target ? target.x : tx, Y = target ? target.y : ty;
+    var X = target ? target.x : tx, Y = target ? target.y : ty, pt = S.Para ? S.Para.trait() : 0;   // pt：巔峰的天性強化點數
     if (Math.abs(X - me.x) > 0.05) me.facing = X > me.x ? 1 : -1;
     me.busy = 1 / st.aps;
     var crit = st.crit, o = { crit: crit, melee: 1 };
@@ -115,6 +115,7 @@
           me.swSide = -(me.swSide || 1);
           var a = Math.atan2(Y - me.y, X - me.x) + me.swSide * 0.8;
           S.shoot(me, me.x + Math.cos(a) * 3, me.y + Math.sin(a) * 3, { speed: 12, homing: 1, life: 1.4, color: '#7aa0c8', packetFn: function () { return pk(1); }, o: ro });
+          if (Math.random() * 100 < pt) { var a3 = a - me.swSide * 1.6; S.shoot(me, me.x + Math.cos(a3) * 3, me.y + Math.sin(a3) * 3, { speed: 12, homing: 1, life: 1.4, color: '#7aa0c8', packetFn: function () { return pk(1); }, o: ro }); }
         }
         S.sound('magic', me);
         return true;
@@ -125,9 +126,9 @@
     me.atkAnim = 0.25; me.atkKind = 'melee';
     var mul = 1;
     if (T.move === 'charge' && (me.mom || 0) > 0.5) {               // 槍騎：衝鋒第一擊
-      mul = 1 + me.mom; o.knock = 1; S.text(me, '衝鋒', '#d0b070'); me.mom = 0;
+      mul = 1 + me.mom * (1 + pt / 100); o.knock = 1; S.text(me, '衝鋒', '#d0b070'); me.mom = 0;
     }
-    if (T.rage && me.maxHp) mul *= 1 + T.rage / 100 * Math.max(0, 1 - me.hp / me.maxHp);
+    if (T.rage && me.maxHp) mul *= 1 + (T.rage + pt) / 100 * Math.max(0, 1 - me.hp / me.maxHp);
     switch (T.basic) {
       case 'cleave':                                                // 狂戰士：主目標 + 周圍 60%
         S.hit(me, target, pk(mul), o);
@@ -149,15 +150,15 @@
         break;
       case 'claw':                                                  // 獸王：爪擊，機率喚靈狼
         S.hit(me, target, pk(mul), o);
-        if (Math.random() < T.wolf) {
+        if (Math.random() < T.wolf + pt * 0.003) {
           var wolves = G.L.ents.filter(function (e) { return e.kind === 'minion' && e.skill === 'cs.wolf' && !e.dead; });
-          if (wolves.length < 2) { var w = S.summon({ id: 'cs.wolf', minion: 'wolf', dur: 8, dmg: 0.7 }, 1, target.x, target.y); w.spirit = 1; }
+          if (wolves.length < (pt >= 50 ? 3 : 2)) { var w = S.summon({ id: 'cs.wolf', minion: 'wolf', dur: 8, dmg: 0.7 }, 1, target.x, target.y); w.spirit = 1; }
         }
         break;
       case 'flurry':                                                // 武僧：兩拳，每 4 擊掌風
         S.hit(me, target, pk(mul * 0.6), o);
         G.later(0.09, function () { if (!target.dead) S.hit(me, target, pk(mul * 0.6), { crit: crit, melee: 1 }); CS.swing('fist', me, target.x, target.y); });
-        me.combo = ((me.combo || 0) + 1) % 4;
+        me.combo = ((me.combo || 0) + 1) % (pt >= 25 ? 3 : 4);
         if (!me.combo) {
           S.fx({ kind: 'ring', x: target.x, y: target.y, r: 2, color: '#c8a060', dur: 0.35 });
           enemies().forEach(function (e) { if (dist(e, target) <= 2) S.hit(me, e, pk(mul), { crit: crit, knock: 1 }); });

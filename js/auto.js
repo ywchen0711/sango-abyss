@@ -244,6 +244,10 @@
     if (G.dead || me.dead) { A.state = '倒下了'; return; }
     if (G.autoHold > 0) { G.autoHold -= dt; A.state = '手動操作中'; return; }
     if (c.points && (h.skillPts || h.statPts >= 1) && A.spendPoints()) G.refresh();
+    if (c.points && S.Para && h.para && h.para.pts > 0) {                 // 巔峰點：照配裝評分 (有指定筆記就用筆記的模式)
+      var pn = S.Advisor && S.Advisor.planNote(h);
+      if (S.Para.autoSpend(h, pn ? pn.plan.mode : (S.Advisor ? S.Advisor.mode : 'bal'))) { G.refresh(); G.save(); }
+    }
     A.equipT = (A.equipT || 0) - dt;
     if (c.equip && A.equipT <= 0) { A.equipT = 2; if (A.equipBetter()) G.refresh(); }
 

@@ -26,8 +26,8 @@ const r = await page.evaluate(() => {
   // 強制滅天
   Lg.MIE_P = 1;
   const m = S.makeFixedUnique(Math.max(5, U.min), { id: U.id, area: A });
-  const hi = S.makeFixedUnique(100, { id: U.id, area: { p: 0.0000001 } });
-  out.mie = { name: S.itemName(m), v: val(m, k0), dmg: m.dmg, def: m.def, req: m.req, tt: /滅天/.test(S.itemTooltip(m)), plv: m.plv, end: val(hi, k0), nfx: m.lg.fx.length + m.lg.rules.length };
+  Lg.MIE_P = 0; const his = []; for (let i = 0; i < 61; i++) his.push(val(S.makeFixedUnique(100, { id: U.id, area: { p: 0.0000001 } }), k0)); his.sort((a, b) => a - b); Lg.MIE_P = 1;
+  out.mie = { name: S.itemName(m), v: val(m, k0), dmg: m.dmg, def: m.def, req: m.req, tt: /滅天/.test(S.itemTooltip(m)), plv: m.plv, end: his[30], nfx: m.lg.fx.length + m.lg.rules.length };
   const lg = Lg.create(3, { area: A, slot: 'weapon', ctx: { elem: 'fire' } });
   out.legMie = { mie: lg.mie, name: S.itemName(lg), dmg: lg.dmg, nx: lg.lg.fx.filter(f => f.extra).length + lg.lg.rules.filter(f => f.extra).length };
   const st = S.makeSetItem(4, { set: 'redcliff', piece: 1, area: A });
@@ -49,7 +49,7 @@ ok(r.uniq.p90 > r.uniq.p10 * 1.8, '傳奇數值範圍很大 (p10 ' + r.uniq.p10 
 ok(r.uniq.mie >= 0 && r.uniq.mie < 40, '滅天機率很低 (' + r.uniq.mie + '/3000)');
 ok(r.uniq.extra > 600 && r.uniq.extra < 1500, '傳奇約 35% 多一個特殊能力 (' + r.uniq.extra + ')');
 ok(/^滅天・/.test(r.mie.name) && r.mie.tt && r.mie.plv === 100, '滅天的名字 / 說明');
-ok(r.mie.v >= r.mie.end * 0.9, '第一章的滅天 ≈ 終關數值 (' + r.mie.v + ' vs 終關 ' + r.mie.end + ')');
+ok(r.mie.v >= r.mie.end * 0.9, '第一章的滅天 ≈ 終關數值 (' + r.mie.v + ' vs 終關中位數 ' + r.mie.end + ')');
 ok(r.mie.req <= 10, '滅天需求等級仍看掉落區域 (' + r.mie.req + ')');
 ok(r.legMie.mie && r.legMie.nx >= 2, 'AI/程式傳奇也能滅天，多兩個特殊能力');
 ok(r.setMie.mie && /^滅天・/.test(r.setMie.name), '套裝滅天');
