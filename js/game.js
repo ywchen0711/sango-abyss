@@ -941,7 +941,7 @@
     var tgt = null, td = 99;
     if (!me.dead) { tgt = me; td = dist(e, me); }
     L.ents.forEach(function (o) {
-      if (o.kind !== 'minion' || o.dead) return;
+      if (o.kind !== 'minion' || o.dead || unreach(e, o)) return;
       var d = dist(e, o) - (o.taunt ? 3 : 0);
       if (d < td) { td = d; tgt = o; }
     });
@@ -1001,13 +1001,30 @@
       if (e.charging) { e.charging -= dt; spd *= 2.6; if (e.charging <= 0) e.charging = 0; }
     }
     // 移動：看得到就直走，看不到沿距離場
-    var dest = null;
-    if (see) dest = tgt;
-    else if (tgt === me) dest = flowDir(L, e);
-    if (!dest) dest = tgt;
-    moveToward(L, e, dest.x, dest.y, spd, dt);
+    chase(L, e, tgt, spd, dt, tgt === me);
   }
 
+  // ---- 追擊：直線走不過去 (牆、峭壁、障礙物) 就尋路；走不到或一直卡住就把這個目標標成「暫時打不到」，換別的目標 ----
+  function unreach(e, o) { if (!e.unr) return false; for (var i = 0; i < e.unr.length; i++) if (e.unr[i].o === o && e.unr[i].t > G.time) return true; return false; }
+  function markUnreach(e, o, sec) { e.unr = (e.unr || []).filter(function (u) { return u.t > G.time && u.o !== o; }); e.unr.push({ o: o, t: G.time + (sec || 3) }); e.cpath = null; e.chTo = null; }
+  function chase(L, e, tgt, spd, dt, flow) {
+    if (e.chTo !== tgt || G.time - (e.chLast || 0) > 0.3) { e.chTo = tgt; e.chBest = dist(e, tgt); e.chT = 0; e.cpath = null; e.cpathT = 0; }
+    e.chLast = G.time;
+    var d = dist(e, tgt);
+    if (d < e.chBest - 0.08) { e.chBest = d; e.chT = 0; } else e.chT += dt;
+    if (e.chT > 1.5) { if (!flow) { markUnreach(e, tgt); return false; } e.chT = 0; e.chBest = d; e.cpath = null; }
+    if (walkLine(L, e.x, e.y, tgt.x, tgt.y)) { e.cpath = null; moveToward(L, e, tgt.x, tgt.y, spd, dt); return true; }
+    if (flow) { var fd = flowDir(L, e); if (fd) { moveToward(L, e, fd.x, fd.y, spd, dt); return true; } }
+    if (!e.cpath || (e.cpathT -= dt) <= 0) {
+      e.cpathT = 0.6 + Math.random() * 0.3;
+      e.cpath = S.findPath(L, e.x, e.y, tgt.x, tgt.y, 1500);
+      if (!e.cpath || e.cpath.length > d * 3 + 12) { e.cpath = null; if (!flow) { markUnreach(e, tgt); return false; } }
+    }
+    if (e.cpath && e.cpath.length) { if (moveToward(L, e, e.cpath[0].x, e.cpath[0].y, spd, dt)) e.cpath.shift(); }
+    else moveToward(L, e, tgt.x, tgt.y, spd, dt);
+    return true;
+  }
+  S.chase = chase; S.unreach = unreach;
   function minionAI(L, e, dt) {
     e.flash = Math.max(0, e.flash - dt);
     e.cd = Math.max(0, e.cd - dt);
@@ -1019,7 +1036,7 @@
     var spd = e.speed * (1 + e.buffs.reduce(function (s, b) { return s + (b.stats && b.stats.frw || 0); }, 0) / 100);
     var foe = null, fd = 9;
     L.ents.forEach(function (o) {
-      if (o.kind !== 'mon' || o.dead || !o.awake && dist(o, me) > 7 && dist(o, e) > 5) return;   // 走在前面的召喚物會主動打前方的怪
+      if (o.kind !== 'mon' || o.dead || !o.awake && dist(o, me) > 7 && dist(o, e) > 5 || unreach(e, o)) return;   // 走在前面的召喚物會主動打前方的怪
       var d = dist(o, e);
       if (d < fd && dist(o, me) < 11) { fd = d; foe = o; }
     });
@@ -1037,8 +1054,8 @@
         }
         return;
       }
-      moveToward(L, e, foe.x, foe.y, spd, dt);
-      return;
+      if (ranged && fd < 7 && !L.los(e.x, e.y, foe.x, foe.y) && fd < 2.5) { markUnreach(e, foe, 2); return; }
+      if (chase(L, e, foe, spd, dt)) return;
     }
     // 沒有敵人：站到主角前方的隊形位置 (主角移動時沿著主角的路線往前探路)
     var slot = minionSlot(L, e, me, dt), sd = dist(e, slot); e.trav = sd > 1.2;
