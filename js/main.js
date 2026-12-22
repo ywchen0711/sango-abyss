@@ -494,6 +494,7 @@
     else if (openPanel === 'skills') html += skillPanel(h);
     else if (openPanel === 'shop') html += shopPanel(h);
     else if (openPanel === 'stash') html += stashPanel(h);
+    else if (openPanel === 'runes') html += runePanel(h);
     else if (openPanel === 'smith') html += smithPanel(h);
     else if (openPanel === 'gamble') html += gamblePanel(h);
     else if (openPanel === 'wp') html += wpPanel(h);
@@ -543,6 +544,182 @@
     return '<div class="cell q-' + (it.potion ? 'pot' : it.q) + (G.hero.lvl < (it.req || 0) ? ' low' : '') + (G.runeSel && it.id === G.runeSel ? ' runesel' : '') + '" ' + attrs + ' style="border-color:' + S.itemColor(it) + '">' +
            '<img class="icon" src="' + S.itemIconURL(it) + '"><span>' + esc(name) + '</span>' + ((it.n || 1) > 1 ? '<b class="qty">×' + it.n + '</b>' : '') + '</div>';
   }
+
+  // ---- 背包 / 倉庫：篩選、排序、多選 ----
+  var VCAT = [['all', '全部種類'], ['weapon', '武器'], ['armor', '防具'], ['jewel', '首飾'], ['rune', '符石'], ['sock', '有孔裝備'], ['misc', '藥水・其他']];
+  var VQ = [['all', '全部品質'], ['normal', '白色'], ['magic', '藍色'], ['rare', '黃色'], ['set', '套裝'], ['unique', '暗金'], ['runeword', '符文之語'], ['special', '特殊數值']];
+  var VSORT = [['none', '原本順序'], ['q', '品質'], ['slot', '部位'], ['ilvl', '物品等級'], ['req', '需求等級'], ['val', '賣價'], ['name', '名稱']];
+  var QR = { unique: 0, runeword: 0.5, set: 1, rare: 2, magic: 3, normal: 4 };
+  function vf(kind) { G.vf = G.vf || {}; return G.vf[kind] || (G.vf[kind] = { cat: 'all', q: 'all', sort: 'none' }); }
+  function isGear(it) { return !it.potion && !it.elixir && it.rune == null; }
+  function passCat(it, c) {
+    if (c === 'all') return true;
+    if (c === 'rune') return it.rune != null;
+    if (c === 'misc') return !isGear(it) && it.rune == null;
+    if (!isGear(it)) return false;
+    if (c === 'weapon') return it.slot === 'weapon';
+    if (c === 'jewel') return it.slot === 'amulet' || it.slot === 'ring1' || it.slot === 'ring2';
+    if (c === 'armor') return ['helm', 'armor', 'gloves', 'boots', 'belt', 'offhand'].indexOf(it.slot) >= 0;
+    if (c === 'sock') return !!it.sockets;
+    return true;
+  }
+  function passQ(it, q) {
+    if (q === 'all') return true;
+    if (!isGear(it)) return false;
+    if (q === 'special') return (it.lk || 0) >= 0.08 || !!it.godBase || (it.aff || []).some(function (a) { return a.god; });
+    return it.q === q;
+  }
+  function sortKey(it, k) {
+    if (k === 'q') return it.rune != null ? 6 + (29 - it.rune) / 100 : !isGear(it) ? 9 : QR[it.q] != null ? QR[it.q] - (it.lk || 0) / 10 : 5;
+    if (k === 'slot') return !isGear(it) ? 99 : S.SLOT_KEYS.indexOf(it.slot === 'ring2' ? 'ring1' : it.slot);
+    if (k === 'ilvl') return -(it.ilvl || it.lvl || 0);
+    if (k === 'req') return -(it.req || 0);
+    if (k === 'val') return -S.itemValue(it) * (it.n || 1);
+    return 0;
+  }
+  function viewIdx(list, kind) {
+    var F = vf(kind), idx = [];
+    list.forEach(function (it, i) { if (it && passCat(it, F.cat) && passQ(it, F.q)) idx.push(i); });
+    if (F.sort === 'name') idx.sort(function (a, b) { return S.itemName(list[a]).localeCompare(S.itemName(list[b]), 'zh-Hant') || a - b; });
+    else if (F.sort !== 'none') idx.sort(function (a, b) { return sortKey(list[a], F.sort) - sortKey(list[b], F.sort) || sortKey(list[a], 'q') - sortKey(list[b], 'q') || a - b; });
+    return idx;
+  }
+  function viewPlain(kind) { var F = vf(kind); return F.cat === 'all' && F.q === 'all' && F.sort === 'none'; }
+  // 多選：用物品本身當 key (重畫後還在)
+  function msel(kind) { G.msel = G.msel || {}; return G.msel[kind] || (G.msel[kind] = new Set()); }
+  function mselOn() { return !!G.mselOn; }
+  function selOpt(attr, opts, cur) { return '<select ' + attr + '>' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
+  function viewBar(kind, list) {
+    var F = vf(kind), set = msel(kind), n = 0, val = 0;
+    list.forEach(function (it) { if (set.has(it)) { n++; val += S.itemValue(it) * (it.n || 1); } });
+    var html = '<div class="viewbar">' + selOpt('data-vf="' + kind + ':cat"', VCAT, F.cat) + selOpt('data-vf="' + kind + ':q"', VQ, F.q) + '<span>排序</span>' + selOpt('data-vf="' + kind + ':sort"', VSORT, F.sort) +
+               '<button data-vsort="' + kind + '" title="照目前的排序方式真的把東西重新排好">整理</button>' +
+               '<span class="sp"></span><button data-msel="mode"' + (mselOn() ? ' class="on"' : '') + '>' + (mselOn() ? '✔ 多選中' : '多選') + '</button></div>';
+    if (mselOn()) {
+      html += '<div class="viewbar msel"><span>已選 <b>' + n + '</b> 件' + (n ? '（值 ' + val + ' 金）' : '') + '</span>' +
+              '<button data-msel="all:' + kind + '">全選（目前篩選）</button><button data-msel="none:' + kind + '">清除</button>';
+      if (G.L.town) html += '<button data-msel="sell:' + kind + '"' + (n ? '' : ' disabled') + '>賣出選取</button>';
+      if (openPanel === 'stash') html += kind === 'inv' ? '<button data-msel="put"' + (n ? '' : ' disabled') + '>存入倉庫</button>' : '<button data-msel="take"' + (n ? '' : ' disabled') + '>拿回背包</button>';
+      html += '</div>';
+    }
+    return html;
+  }
+  function pickCell(list, i, kind, attrs) {
+    var it = list[i];
+    if (!mselOn()) return itemCell(it, attrs);
+    return itemCell(it, 'data-pick="' + kind + ':' + i + '"').replace('class="cell', 'class="cell' + (msel(kind).has(it) ? ' picked' : ''));
+  }
+  function listOf(kind) { return kind === 'inv' ? G.hero.inv : SB(); }
+  function mselAction(cmd) {
+    var h = G.hero, p = cmd.split(':'), op = p[0], kind = p[1];
+    if (op === 'mode') { G.mselOn = !G.mselOn; G.msel = {}; return; }
+    if (op === 'all') { var L0 = listOf(kind), st = msel(kind); viewIdx(L0, kind).forEach(function (i) { st.add(L0[i]); }); return; }
+    if (op === 'none') { msel(kind).clear(); return; }
+    if (op === 'sell') {
+      if (!G.L.town) return;
+      var L1 = listOf(kind), s1 = msel(kind), gain = 0, nn = 0, keep = [];
+      L1.forEach(function (it) { if (s1.has(it) && !it.pending) { gain += S.itemValue(it) * (it.n || 1); nn++; } else keep.push(it); });
+      L1.length = 0; keep.forEach(function (it) { L1.push(it); });
+      s1.clear(); h.gold += gain;
+      if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); }
+      if (kind === 'stash' && G.stashMode === 'shared' && S.saveShared) S.saveShared();
+      return;
+    }
+    if (op === 'put' || op === 'take') {
+      var from = op === 'put' ? h.inv : SB(), to = op === 'put' ? SB() : h.inv, max = op === 'put' ? (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX) : INV_MAX;
+      var s2 = msel(op === 'put' ? 'inv' : 'stash'), moved = 0, full = false, rest = [];
+      from.forEach(function (it) {
+        if (s2.has(it) && !full) { if (op === 'take' && G.stashMode === 'shared') it.id = S.newId(); if (putItem(to, it, max)) { moved++; return; } full = true; }
+        rest.push(it);
+      });
+      from.length = 0; rest.forEach(function (it) { from.push(it); });
+      s2.clear();
+      G.msg((op === 'put' ? '存入 ' : '拿回 ') + moved + ' 件' + (full ? '（' + (op === 'put' ? '倉庫' : '背包') + '已滿）' : ''), full ? '#ff8080' : '#c8c8c8');
+    }
+  }
+  function physSort(kind) {
+    var L2 = listOf(kind), F = vf(kind), k = F.sort === 'none' ? 'q' : F.sort;
+    var keep = F.sort; F.sort = k; var cat = F.cat, q = F.q; F.cat = 'all'; F.q = 'all';
+    var order = viewIdx(L2, kind).map(function (i) { return L2[i]; });
+    F.sort = 'none'; F.cat = cat; F.q = q;
+    L2.length = 0; order.forEach(function (it) { L2.push(it); });
+    if (keep === 'none') F.sort = 'none';
+  }
+
+  // ---- 符文鑲嵌台 ----
+  function canSock(it) { return it && it.sockets && it.q === 'normal' && (it.runes || []).length < it.sockets; }
+  function runeSrc() {   // 背包 + (在營地) 個人倉庫 的符石
+    var h = G.hero, out = [];
+    h.inv.forEach(function (it, i) { if (it.rune != null) out.push({ list: h.inv, i: i, it: it, ref: 'inv:' + i }); });
+    if (G.L.town) h.stash.forEach(function (it, i) { if (it && it.rune != null) out.push({ list: h.stash, i: i, it: it, ref: 'own:' + i }); });
+    return out;
+  }
+  function runeCount() { var c = {}; runeSrc().forEach(function (r) { c[r.it.rune] = (c[r.it.rune] || 0) + (r.it.n || 1); }); return c; }
+  function rsItems() {
+    var h = G.hero, out = [];
+    S.SLOT_KEYS.forEach(function (s) { if (canSock(h.equip[s])) out.push({ it: h.equip[s], where: '身上' }); });
+    h.inv.forEach(function (it) { if (canSock(it)) out.push({ it: it, where: '背包' }); });
+    if (G.L.town) h.stash.forEach(function (it) { if (canSock(it)) out.push({ it: it, where: '倉庫' }); });
+    return out;
+  }
+  function rwFits(it) {
+    var cur = it.runes || [];
+    return S.RUNEWORDS.filter(function (W) { return W.n === it.sockets && S.rwTypeOk(W.type, it) && cur.every(function (r, k) { return W.runes[k] === r; }); });
+  }
+  function runePanel(h) {
+    var items = rsItems(), sel = G.rsItem;
+    if (sel && !canSock(sel)) sel = null;
+    if (!sel && items.length) sel = items[0].it;
+    G.rsItem = sel;
+    var html = '<h2>符文鑲嵌台　<small><button data-open="inv">← 回背包</button>' + (G.L.town ? '　（含個人倉庫裡的裝備和符石）' : '　（在營地時也會列出倉庫裡的）') + '</small></h2>' +
+               '<p class="hint">左邊選一件有空孔的白色裝備，右邊點符石就鑲進去。中間列出這件裝備還能湊成的符文之語：符石都有的話，按「一鍵鑲完」照順序全部鑲好。鑲錯了可以找鐵匠敲掉。</p><div class="rsgrid"><div class="rscol"><h3>有空孔的裝備</h3><div class="bag rsbag">';
+    if (!items.length) html += '<p>沒有可以鑲的裝備（要白色、有孔、孔沒滿）</p>';
+    items.forEach(function (o, k) { html += itemCell(o.it, 'data-rsi="' + k + '"').replace('class="cell', 'class="cell' + (o.it === sel ? ' picked' : '')).replace('</div>', '<small class="where">' + o.where + '</small></div>'); });
+    html += '</div></div><div class="rscol mid">';
+    var cnt = runeCount();
+    if (sel) {
+      var cur = sel.runes || [];
+      html += '<h3 style="color:' + S.itemColor(sel) + '">' + esc(S.itemName(sel)) + '</h3><div class="socks">';
+      for (var k = 0; k < sel.sockets; k++) html += '<div class="sock' + (k < cur.length ? ' full' : '') + '">' + (k < cur.length ? S.RUNES[cur[k]].name : '空') + '</div>';
+      html += '</div><h3>可以湊成的符文之語</h3><div class="rwlist">';
+      var fits = rwFits(sel);
+      if (!fits.length) html += '<p class="hint">這個順序已經湊不出任何符文之語了（只會是普通的鑲孔裝備）。</p>';
+      fits.slice(0, 40).forEach(function (W) {
+        var need = {}, ok = true, lvOk = true;
+        W.runes.slice(cur.length).forEach(function (r) { need[r] = (need[r] || 0) + 1; if (S.RUNES[r].lvl > h.lvl) lvOk = false; });
+        Object.keys(need).forEach(function (r) { if ((cnt[r] || 0) < need[r]) ok = false; });
+        html += '<div class="rw' + (ok ? ' ok' : '') + '" data-rwtip="' + S.RUNEWORDS.indexOf(W) + '"><b>' + W.name + '</b> <small>' + S.RW_TYPES[W.type] + '・' + W.lvl + ' 級</small><div>' +
+                W.runes.map(function (r, j) { return '<span class="' + (j < cur.length ? 'done' : (cnt[r] || 0) ? 'have' : 'miss') + '">' + S.RUNES[r].name + '</span>'; }).join('・') + '</div>' +
+                (ok && lvOk ? '<button data-rwfill="' + S.RUNEWORDS.indexOf(W) + '">一鍵鑲完</button>' : ok ? '<em>等級不足</em>' : '') + '</div>';
+      });
+      if (fits.length > 40) html += '<p class="hint">還有 ' + (fits.length - 40) + ' 種…</p>';
+      html += '</div>';
+    } else html += '<p>先在左邊選一件裝備</p>';
+    html += '</div><div class="rscol"><h3>符石</h3><div class="bag rsbag">';
+    var src = runeSrc().sort(function (a, b) { return a.it.rune - b.it.rune; });
+    var nextR = {}; if (sel) rwFits(sel).forEach(function (W) { nextR[W.runes[(sel.runes || []).length]] = 1; });
+    if (!src.length) html += '<p>沒有符石</p>';
+    src.forEach(function (o) { html += itemCell(o.it, 'data-rput="' + o.ref + '"').replace('class="cell', 'class="cell' + (nextR[o.it.rune] ? ' hint-next' : '') + (S.RUNES[o.it.rune].lvl > h.lvl ? ' low' : '')).replace('</div>', '<small class="where">' + (o.ref[0] === 'o' ? '倉庫' : '背包') + '</small></div>'); });
+    return html + '</div></div></div>';
+  }
+  function rsRef(ref) { var h = G.hero, k = +ref.slice(4); return ref.indexOf('inv:') === 0 ? { list: h.inv, i: k } : { list: h.stash, i: +ref.slice(4) }; }
+  function rsSocket(list, i) {
+    var h = G.hero, it = G.rsItem, rune = list[i];
+    if (!canSock(it)) { G.msg('先選一件有空孔的裝備', '#ff8080'); return false; }
+    if (h.lvl < S.RUNES[rune.rune].lvl) { G.msg('等級不足，要 ' + S.RUNES[rune.rune].lvl + ' 級才能用這顆符石', '#ff8080'); return false; }
+    S.socketRune(it, takeOne(list, i));
+    if (it.q === 'runeword') { G.msg('符文之語「' + S.itemName(it) + '」誕生了！', S.QUALITY.runeword.color); S.sound('loot_unique'); }
+    else { G.msg('鑲入「' + S.RUNES[rune.rune].name + '」（' + it.runes.length + ' / ' + it.sockets + '）', '#e09040'); S.sound('equip'); }
+    G.refresh();
+    return true;
+  }
+  function rsFill(wi) {
+    var W = S.RUNEWORDS[wi], it = G.rsItem; if (!W || !canSock(it)) return;
+    while (canSock(it)) {
+      var want = W.runes[(it.runes || []).length], src = runeSrc().filter(function (o) { return o.it.rune === want; })[0];
+      if (!src || !rsSocket(src.list, src.i)) break;
+    }
+  }
   // 紙娃娃預覽 (跟著裝備換)
   var dollURLCache = {};
   function dollURL(h) {
@@ -562,9 +739,9 @@
       html += '<div class="eslot"><small>' + S.SLOTS[s] + '</small>' + (it ? itemCell(it, 'data-uneq="' + s + '"') : '<div class="cell empty"></div>') + '</div>';
     });
     html += '</div></div><div class="belt">生命藥水 ×' + h.pots.hp + '（Q）　法力藥水 ×' + h.pots.mp + '（E）</div>';
-    html += '<p class="hint">點背包裡的物品＝裝備' + (G.L.town ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。</p><div class="bag">';
-    h.inv.forEach(function (it, i) { html += itemCell(it, 'data-inv="' + i + '"'); });
-    for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';
+    html += '<p class="hint">' + (mselOn() ? '多選中：點物品＝選取／取消，再用上面的按鈕一起處理。' : '點背包裡的物品＝裝備' + (G.L.town ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。') + '　<button data-open="runes">符文鑲嵌台</button></p>' + viewBar('inv', h.inv) + '<div class="bag">';
+    viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-inv="' + i + '"'); });
+    if (viewPlain('inv')) for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';
     html += '</div>';
     if (G.L.town) html += '<div class="sellrow"><button data-sellq="normal">賣掉所有白色</button><button data-sellq="magic">賣掉所有藍色</button><button data-sellq="rare">賣掉所有黃色</button><button data-sellq="sock">賣掉所有有孔的</button></div>' +
       '<div class="sellrow"><span class="hint">藍、黃裝有特殊數值的不賣：</span><select data-aset="keep">' + S.KEEP_LEVELS.map(function (o) { return '<option value="' + o[0] + '"' + (S.Auto.cfg().keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
@@ -696,21 +873,19 @@
     return html + '</div>';
   }
   function stashPanel(h) {
-    var F = G.stashFilter || 'all', idx = [];
-    SB().forEach(function (it, i) { if (F === 'all' || (F === 'unique' ? it.q === 'unique' : F === 'set' ? it.q === 'set' : F === 'rune' ? it.rune != null || it.sockets : F === 'rare' ? it.q === 'rare' : it.q !== 'unique' && it.q !== 'rare' && it.q !== 'set')) idx.push(i); });
+    var F = viewPlain('stash') ? 'all' : 'f', idx = viewIdx(SB(), 'stash');
     var pages = Math.max(1, Math.ceil(Math.max(idx.length, F === 'all' ? (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX) : 1) / STASH_PAGE));
     G.stashPage = Math.min(G.stashPage || 0, pages - 1);
     var sh = G.stashMode === 'shared', MAX = sh ? SHARED_MAX : STASH_MAX;
     var html = '<div class="stashbar"><button data-smode="own"' + (sh ? '' : ' class="on"') + '>個人倉庫</button><button data-smode="shared"' + (sh ? ' class="on"' : '') + '>共用寶箱</button></div>' +
                '<h2>' + (sh ? '共用寶箱' : '倉庫') + '　<small>' + SB().length + ' / ' + MAX + '</small></h2><p class="hint">' + (sh ? '共用寶箱裡的東西所有存檔（所有角色）都拿得到：把裝備放進來，換別的角色就能拿出來用。' : '點倉庫的物品＝拿回背包；點下面背包的物品＝存入。') + '</p>';
-    html += '<div class="stashbar">' + [['all', '全部'], ['unique', '暗金'], ['set', '套裝'], ['rune', '符文'], ['rare', '稀有'], ['other', '其他']].map(function (f) { return '<button data-sfilter="' + f[0] + '"' + (F === f[0] ? ' class="on"' : '') + '>' + f[1] + '</button>'; }).join('') +
-            '<span class="sp"></span><button data-ssort>整理</button></div><div class="stashpages">';
+    html += viewBar('stash', SB()) + '<div class="stashpages">';
     for (var p = 0; p < pages; p++) html += '<button data-spage="' + p + '"' + (p === G.stashPage ? ' class="on"' : '') + '>' + (p + 1) + '</button>';
     html += '</div><div class="bag">';
-    idx.slice(G.stashPage * STASH_PAGE, (G.stashPage + 1) * STASH_PAGE).forEach(function (i) { html += itemCell(SB()[i], 'data-unstash="' + i + '"'); });
+    idx.slice(G.stashPage * STASH_PAGE, (G.stashPage + 1) * STASH_PAGE).forEach(function (i) { html += pickCell(SB(), i, 'stash', 'data-unstash="' + i + '"'); });
     if (F === 'all') for (var k = Math.max(0, Math.min(STASH_PAGE, SB().length - G.stashPage * STASH_PAGE)); k < STASH_PAGE && G.stashPage * STASH_PAGE + k < (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX); k++) html += '<div class="cell empty"></div>';
-    html += '</div><h3>背包</h3><div class="bag">';
-    h.inv.forEach(function (it, i) { html += itemCell(it, 'data-stash="' + i + '"'); });
+    html += '</div><h3>背包　<small><button data-open="runes">符文鑲嵌台</button></small></h3>' + viewBar('inv', h.inv).replace(/<button data-msel="mode"[^<]*<\/button>/, '') + '<div class="bag">';
+    viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-stash="' + i + '"'); });
     return html + '</div>';
   }
   function smithPanel(h) {
@@ -776,7 +951,7 @@
     var b = $('btn-ai'); if (b) { b.classList.toggle('on', S.LLM.wanted() && S.LLM.state === 'ready'); b.textContent = S.LLM.state === 'loading' ? 'AI ' + Math.round(S.LLM.pct * 100) + '%' : S.LLM.busy ? 'AI 設計中…' : 'AI 暗金'; }
     if (openPanel === 'ai') renderPanel();
   };
-  G.refreshUI = function () { if (openPanel === 'inv' || openPanel === 'stash') renderPanel(); };
+  G.refreshUI = function () { if (openPanel === 'inv' || openPanel === 'stash' || openPanel === 'runes') renderPanel(); };
   function helpPanel() {
     return '<h2>操作說明　<small><a class="gal-link" href="gallery.html" target="_blank">🖼 美術圖鑑</a></small></h2><table class="stats">' + [
       ['左鍵', '移動 / 攻擊 / 撿東西 / 跟物件互動（按住可連續攻擊）'], ['Shift + 左鍵', '原地攻擊'],
@@ -795,10 +970,17 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-para],[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp],[data-maze],[data-mazeopen]');
+    var t = ev.target.closest('[data-para],[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp],[data-maze],[data-mazeopen],[data-pick],[data-msel],[data-vsort],[data-open],[data-rsi],[data-rput],[data-rwfill]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
+    if (d.open) { G.mselOn = false; G.msel = {}; open(d.open); return; }
+    if (d.pick) { var pp = d.pick.split(':'), pl = listOf(pp[0]), pit = pl[+pp[1]], ps = msel(pp[0]); if (pit) { if (ps.has(pit)) ps.delete(pit); else ps.add(pit); } hideTip(); renderPanel(); return; }
+    if (d.msel) { mselAction(d.msel); hideTip(); renderPanel(); G.save(); return; }
+    if (d.vsort) { physSort(d.vsort); renderPanel(); G.save(); return; }
+    if (d.rsi != null) { var ro = rsItems()[+d.rsi]; if (ro) G.rsItem = ro.it; renderPanel(); return; }
+    if (d.rput) { var rr = rsRef(d.rput); if (rr.list[rr.i]) rsSocket(rr.list, rr.i); hideTip(); renderPanel(); G.save(); return; }
+    if (d.rwfill != null) { rsFill(+d.rwfill); hideTip(); renderPanel(); G.save(); return; }
     if (d.para === 'open') { open('para'); return; }
     if (d.mazeopen) { open('maze'); return; }
     if (d.maze) { close(); S.Maze.click(d); return; }
@@ -846,9 +1028,13 @@
     hideTip(); renderPanel(); G.save();
   });
   $('panel').addEventListener('mouseover', function (ev) {
-    var t = ev.target.closest('[data-inv],[data-uneq],[data-skill],[data-buy],[data-stash],[data-unstash],[data-reforge],[data-unsock]');
+    var t = ev.target.closest('[data-inv],[data-uneq],[data-skill],[data-buy],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-pick],[data-rsi],[data-rput],[data-rwtip]');
     if (!t) { hideTip(); G.hoverSkill = null; return; }
     var h = G.hero, d = t.dataset, it = null;
+    if (d.rwtip != null) { showTip(S.rwTooltip(S.RUNEWORDS[+d.rwtip]), ev); return; }
+    if (d.pick) { var pq = d.pick.split(':'); it = listOf(pq[0])[+pq[1]]; }
+    else if (d.rsi != null) { var rso = rsItems()[+d.rsi]; it = rso && rso.it; }
+    else if (d.rput) { var rq = rsRef(d.rput); it = rq.list[rq.i]; }
     if (d.skill) { G.hoverSkill = d.skill; showTip(skillTip(d.skill), ev); return; }
     G.hoverSkill = null;
     if (d.inv != null) it = h.inv[+d.inv];
@@ -858,7 +1044,7 @@
     else if (d.unstash != null) it = SB()[+d.unstash];
     else if (d.unsock) it = d.unsock.indexOf('inv:') === 0 ? h.inv[+d.unsock.slice(4)] : h.equip[d.unsock.slice(3)];
     else if (d.reforge) it = d.reforge.indexOf('inv:') === 0 ? h.inv[+d.reforge.slice(4)] : h.equip[d.reforge.slice(3)];
-    if (!it) return;
+    if (!it) { hideTip(); return; }
     var tip = S.itemTooltip(it, h);
     if (d.buy != null) tip += '<div class="tt-h">售價 ' + S.itemValue(it) * 3 + ' 金</div>';
     if (d.reforge) tip += '<div class="tt-h">重鑄費用 ' + reforgeCost(it) + ' 金</div>';
@@ -1081,6 +1267,8 @@
   S.startGame = startGame;    // 測試用
   G.api = { putItem: putItem, canPut: canPut, townPortal: townPortal, drink: drink, potPrice: potPrice, INV_MAX: INV_MAX, STASH_MAX: STASH_MAX, open: open };
   $('panel').addEventListener('change', function (ev) {
+    var vt = ev.target.closest('[data-vf]');
+    if (vt) { var vp = vt.dataset.vf.split(':'); vf(vp[0])[vp[1]] = vt.value; if (vp[0] === 'stash') G.stashPage = 0; renderPanel(); return; }
     var t = ev.target.closest('[data-aset]'); if (!t) return;
     var c = S.Auto.cfg(), k = t.dataset.aset;
     c[k] = t.type === 'checkbox' ? t.checked : /^\d+$/.test(t.value) ? +t.value : t.value;

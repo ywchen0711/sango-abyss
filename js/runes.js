@@ -134,6 +134,7 @@
     return { id: i, name: N[0], type: type, n: n, theme: N[3], runes: seq, lvl: lvl, stats: stats, fx: fx, rules: rules };
   });
   S.RW_TYPES = { weapon: '任何武器', melee: '近戰武器', ranged: '弓、弩', caster: '法杖、短杖', armor: '鎧甲', helm: '頭盔', offhand: '盾' };
+  S.rwTypeOk = typeOk;
   function typeOk(type, it) {
     if (type === 'armor' || type === 'helm' || type === 'offhand') return it.slot === type;
     if (it.slot !== 'weapon') return false;

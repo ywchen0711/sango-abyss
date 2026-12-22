@@ -401,9 +401,25 @@
   }
   S.sound = sound;
 
+  // 主角要倒下之前先判定：低血觸發 (補血、時光倒流…) 和快捷列上的補血技能，救回來就不算死
+  function lastChance(me) {
+    me.hp = 0;
+    if (S.Legend) S.Legend.fire('lowhp', {});
+    if (me.hp >= 1) { S.text(me, '絕處逢生', '#60ff90', true); return true; }
+    var h = G.hero, ids = (h.bar || []).filter(Boolean);
+    for (var i = 0; i < ids.length; i++) {
+      var sk = S.SKILLS[ids[i]]; if (!sk || sk.type !== 'heal' || !S.slvl(h, ids[i])) continue;
+      var b0 = me.busy; me.busy = 0;
+      if (!S.cast(ids[i], me.x, me.y)) me.busy = b0;
+      if (me.hp >= 1) { S.text(me, '絕處逢生', '#60ff90', true); return true; }
+    }
+    me.hp = 0;
+    return false;
+  }
+  S.lastChance = lastChance;
   function kill(t, src) {
     if (t.dead) return;
-    if (t === G.me) { t.hp = 0; t.dead = true; G.onHeroDeath(); return; }
+    if (t === G.me) { if (lastChance(t)) return; t.hp = 0; t.dead = true; G.onHeroDeath(); return; }
     t.dead = true; t.deathT = 0.6;
     if (t.kind === 'mon') {
       sound(t.boss ? 'generalDeath' : 'death', t);
