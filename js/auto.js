@@ -239,7 +239,65 @@
     G.interact(p);
   }
 
+  // ---- 躲地上的法術圈 (預警圈、隕石、持續燃燒的地面…) ----
+  function hot(L, x, y, pad) {
+    for (var i = 0; i < L.areas.length; i++) { var a = L.areas[i];
+      if (a.side === G.me.side || a.t >= a.delay + a.dur + 0.05) continue;
+      if (Math.hypot(x - a.x, y - a.y) <= a.r + pad) return a; }
+    return null;
+  }
+  A.hot = hot;
+  // 逃跑路線不要穿過別的圈 (自己現在站的圈不算)
+  function crosses(L, me, x, y) {
+    var l = Math.hypot(x - me.x, y - me.y), n = Math.ceil(l / 0.4);
+    for (var i = 0; i < L.areas.length; i++) { var a = L.areas[i];
+      if (a.side === me.side || a.t >= a.delay + a.dur + 0.05 || Math.hypot(me.x - a.x, me.y - a.y) <= a.r + 0.35) continue;
+      for (var k = 1; k < n; k++) { var px = me.x + (x - me.x) * k / n, py = me.y + (y - me.y) * k / n; if (Math.hypot(px - a.x, py - a.y) <= a.r + 0.3) return true; }
+    }
+    return false;
+  }
+  function dodge(L, me, foe, dt) {
+    if (!L.areas.length) { A.dodgeTo = null; return false; }
+    if (!hot(L, me.x, me.y, 0.35)) {
+      A.dodgeTo = null;
+      return false;
+    }
+    var D = A.dodgeTo;
+    if (D) {                                     // 卡在牆角走不過去：換一個點
+      var dd = Math.hypot(D.x - me.x, D.y - me.y);
+      if (D.best == null || dd < D.best - 0.05) { D.best = dd; D.t = 0; } else D.t += dt;
+      if (D.t > 0.2) { (A.badSpots = A.badSpots || []).push({ x: D.x, y: D.y }); if (A.badSpots.length > 12) A.badSpots.shift(); D = null; }
+    }
+    if (!D || hot(L, D.x, D.y, 0.45) || Math.hypot(D.x - me.x, D.y - me.y) < 0.15) {
+      D = null;
+      var best = 1e9, R = G.st.ranged ? 5 : 1.2;
+      [0.9, 1.5, 2.2, 3, 4, 5.2].some(function (r) {
+        for (var k = 0; k < 16; k++) {
+          var ang = k / 16 * Math.PI * 2, x = me.x + Math.cos(ang) * r, y = me.y + Math.sin(ang) * r;
+          if (L.solid(x, y) || L.solid(x + 0.3, y) || L.solid(x - 0.3, y) || L.solid(x, y + 0.3) || L.solid(x, y - 0.3) || hot(L, x, y, 0.45) || (S.walkLine && !S.walkLine(L, me.x, me.y, x, y)) || crosses(L, me, x, y) || (A.badSpots || []).some(function (q) { return Math.hypot(q.x - x, q.y - y) < 0.6; })) continue;
+          // 越近越好；有目標時盡量留在打得到的距離，別一路退到怪堆裡
+          var sc = r + (foe ? Math.abs(Math.hypot(foe.x - x, foe.y - y) - R) * 0.3 : 0);
+          L.ents.forEach(function (e) { if (!e.dead && e.side !== me.side && e.kind !== 'trap' && Math.hypot(e.x - x, e.y - y) < 1.2) sc += 1.5; });
+          if (sc < best) { best = sc; D = { x: x, y: y }; }
+        }
+        return !!D;
+      });
+      A.dodgeTo = D;
+    }
+    if (!D) return false;
+    me.path = [{ x: D.x, y: D.y }]; G.pending = null; A.state = '閃避法術圈';
+    A.dodges = (A.dodges || 0) + 1;
+    return true;
+  }
+
   A.tick = function (dt) {
+    tick0(dt);
+    var L = G.L, me = G.me;       // 其他動作排好路線之後再檢查一次：下一步會踩進法術圈就停下
+    if (A.on && L && me && !L.town && !me.dead && !A.dodgeTo && me.path && me.path.length && L.areas.length && !hot(L, me.x, me.y, 0.35)) {
+      var n = me.path[0]; if (hot(L, n.x, n.y, 0.3)) { me.path = null; if (G.pending && !G.pending.item && !G.pending.obj) G.pending = null; A.state = '等法術圈消失'; }
+    }
+  };
+  function tick0(dt) {
     if (!A.on || !G.hero || !G.L) return;
     var L = G.L, me = G.me, h = G.hero, c = A.cfg();
     if (G.dead || me.dead) { A.state = '倒下了'; return; }
@@ -279,6 +337,7 @@
     if (me.hp < me.maxHp * c.hpPct / 100 && h.pots.hp && A.potT <= 0) { G.api.drink('hp'); A.potT = 1.2; }
     if (me.mp < me.maxMp * 0.15 && h.pots.mp && A.mpT <= 0) { G.api.drink('mp'); A.mpT = 1.5; }
     if (me.busy > 0) return;
+    if (dodge(L, me, A.foe && !A.foe.dead ? A.foe : null, dt)) return;
 
     A.clock = (A.clock || 0) + dt;
     var foe = null, fd = 9;

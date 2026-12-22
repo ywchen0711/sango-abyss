@@ -394,15 +394,7 @@
       }
       if (e.pat === 'shamble') L.ents.forEach(function (o) { if (o.pat === 'shamble' && !o.dead && dist(o, e) < 5 && (o.frenzy || 0) < 3) { o.frenzy = (o.frenzy || 0) + 1; o.speed *= 1.15; S.text(o, '屍潮', '#a0c080'); } });
     }
-    // 自動練功：站在敵人的預警圈裡就往外跨一步
-    var me = G.me;
-    if (S.Auto && S.Auto.on && me && !me.dead && me.busy <= 0) {
-      L.areas.forEach(function (a) {
-        if (a.side === 0 || !a.warn || a.t >= a.delay) return;
-        var dx = me.x - a.x, dy = me.y - a.y, l = Math.hypot(dx, dy);
-        if (l < a.r + 0.3) { if (l < 0.01) { dx = 1; l = 1; } S.tryMove(L, me, dx / l * G.st.speed * dt, dy / l * G.st.speed * dt); }
-      });
-    }
+    // 自動練功躲法術圈：在 auto.js (A.hot / dodge)
   };
 
   // ======================= 畫面 =======================
