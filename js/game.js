@@ -1003,13 +1003,13 @@
     var spd = e.speed * (1 + e.buffs.reduce(function (s, b) { return s + (b.stats && b.stats.frw || 0); }, 0) / 100);
     var foe = null, fd = 9;
     L.ents.forEach(function (o) {
-      if (o.kind !== 'mon' || o.dead || !o.awake && dist(o, me) > 7) return;
+      if (o.kind !== 'mon' || o.dead || !o.awake && dist(o, me) > 7 && dist(o, e) > 5) return;   // 走在前面的召喚物會主動打前方的怪
       var d = dist(o, e);
       if (d < fd && dist(o, me) < 11) { fd = d; foe = o; }
     });
     var pk = function () { var p = {}, d = e.dmg * dmgMul * rnd(0.85, 1.15); if (e.elem) p[e.elem] = d; else p.phys = d; if (e.poison) p.poison = d * 0.6; return p; };
     if (foe) {
-      foe.awake = true;
+      foe.awake = true; e.trav = false;
       var ranged = e.ai === 'ranged' || e.ai === 'caster';
       if (ranged ? fd < 7 && L.los(e.x, e.y, foe.x, foe.y) : fd <= 1.2 + (foe.scale - 1) * 0.5) {
         if (e.cd <= 0) {
@@ -1024,12 +1024,77 @@
       moveToward(L, e, foe.x, foe.y, spd, dt);
       return;
     }
-    if (dist(e, me) > 2.5) {
-      var p2 = L.los(e.x, e.y, me.x, me.y) ? me : null;
-      if (!p2 && (!e.path || (e.pathT = (e.pathT || 0) - dt) <= 0)) { e.pathT = 0.6; e.path = S.findPath(L, e.x, e.y, me.x, me.y, 1500); }
-      if (p2) moveToward(L, e, me.x, me.y, spd * 1.1, dt);
-      else if (e.path && e.path.length) { if (moveToward(L, e, e.path[0].x, e.path[0].y, spd * 1.1, dt)) e.path.shift(); }
+    // 沒有敵人：站到主角前方的隊形位置 (主角移動時沿著主角的路線往前探路)
+    var slot = minionSlot(L, e, me, dt), sd = dist(e, slot); e.trav = sd > 1.2;
+    if (sd > 0.45) {
+      var H = heroMotion(me, dt), fast = sd > 1.8 ? Math.max(spd * 1.3, H.spd * 1.25) : Math.max(spd, H.spd * 1.05);
+      // 卡住偵測：0.5 秒沒前進就改用尋路
+      e.stuckT = (e.lastSd != null && sd > e.lastSd - fast * dt * 0.3) ? (e.stuckT || 0) + dt : 0; e.lastSd = sd;
+      if (e.stuckT < 0.5 && !(e.path && e.path.length && e.pathT > 0) && walkLine(L, e.x, e.y, slot.x, slot.y)) { e.path = null; moveToward(L, e, slot.x, slot.y, fast, dt); }
+      else {
+        if (e.stuckT >= 0.5) { e.stuckT = 0; e.pathT = 0; }
+        if (!e.path || !e.path.length || (e.pathT = (e.pathT || 0) - dt) <= 0) { e.pathT = 0.5; e.path = S.findPath(L, e.x, e.y, slot.x, slot.y, 1500); }
+        if (e.path && e.path.length) { if (moveToward(L, e, e.path[0].x, e.path[0].y, fast, dt)) e.path.shift(); }
+        else moveToward(L, e, me.x, me.y, fast, dt);
+      }
+    } else if (!e.atkAnim) e.facing = (heroMotion(me, dt).dx || e.facing) > 0 ? 1 : -1;
+  }
+  // 兩點之間能不能直直走過去：中間不能有牆、峭壁，也不能有一步上下超過一層的高低差 (天下行)
+  function walkLine(L, x0, y0, x1, y1) {
+    var d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 0.3), pz = L.z ? L.z[Math.floor(y0) * L.w + Math.floor(x0)] : 0;
+    for (var i = 1; i <= n; i++) {
+      var x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+      if (L.solid(x, y)) return false;
+      if (L.z) { var z = L.z[Math.floor(y) * L.w + Math.floor(x)]; if (Math.abs(z - pz) > 1) return false; pz = z; }
     }
+    return true;
+  }
+  S.walkLine = walkLine;
+  // 主角的移動方向和速度 (每幀算一次)：有路徑就看路徑往哪走，不然看最近的位移
+  var HM = { t: -1, x: 0, y: 0, dx: 1, dy: 0, spd: 0, moving: false, still: 0 };
+  function heroMotion(me, dt) {
+    var now = G.time || 0; if (HM.t === now && HM.me === me) return HM;
+    if (HM.me !== me) { HM.me = me; HM.x = me.x; HM.y = me.y; }
+    var vx = me.x - HM.x, vy = me.y - HM.y, step = Math.hypot(vx, vy);
+    HM.x = me.x; HM.y = me.y; HM.t = now;
+    if (step > 1.5) step = 0;                                  // 瞬移不算速度
+    var v = dt > 0 ? step / dt : 0; HM.spd = HM.spd * 0.85 + v * 0.15;
+    var tx = vx, ty = vy;
+    if (me.path && me.path.length) { var q = me.path[Math.min(me.path.length - 1, 3)]; tx = q.x - me.x; ty = q.y - me.y; }
+    var tl = Math.hypot(tx, ty);
+    if (tl > 0.01 && (step > 0.001 || (me.path && me.path.length))) { HM.dx = HM.dx * 0.8 + tx / tl * 0.2; HM.dy = HM.dy * 0.8 + ty / tl * 0.2; var n = Math.hypot(HM.dx, HM.dy) || 1; HM.dx /= n; HM.dy /= n; HM.still = 0; }
+    else HM.still += dt;
+    HM.moving = HM.still < 0.35;
+    // 這一幀的召喚物順序 (排隊形用)
+    HM.mins = G.L.ents.filter(function (o) { return o.kind === 'minion' && !o.dead; });
+    return HM;
+  }
+  // 隊形位置：近戰在最前面 (3.5 格)、遠程在主角前面一點 (2 格)，左右排開；
+  // 主角有路徑就沿著路徑量前方的距離 (轉彎、繞牆都跟得上)；位置是牆或看不到就往主角縮
+  function minionSlot(L, e, me, dt) {
+    var H = heroMotion(me, dt), ranged = e.ai === 'ranged' || e.ai === 'caster';
+    var group = H.mins.filter(function (o) { return (o.ai === 'ranged' || o.ai === 'caster') === ranged; });
+    var i = Math.max(0, group.indexOf(e)), n = group.length;
+    var lead = (ranged ? 1.9 : 3.4) * (H.moving ? 1 : 0.7) + (ranged ? 0 : Math.floor(i / 4) * -0.9);   // 超過 4 隻排第二排
+    var col = i % 4, cols = Math.min(4, n - Math.floor(i / 4) * 4), lat = (col - (cols - 1) / 2) * (ranged ? 1.3 : 1.1);
+    var bx = me.x, by = me.y, dx = H.dx, dy = H.dy;
+    if (H.moving && me.path && me.path.length) {             // 沿著路徑往前走 lead 格
+      var px = me.x, py = me.y, left = lead;
+      for (var k = 0; k < me.path.length && left > 0; k++) {
+        var q = me.path[k], sl = Math.hypot(q.x - px, q.y - py);
+        if (sl >= left) { bx = px + (q.x - px) * left / sl; by = py + (q.y - py) * left / sl; dx = (q.x - px) / sl; dy = (q.y - py) / sl; left = 0; break; }
+        left -= sl; px = q.x; py = q.y; bx = px; by = py;
+      }
+      if (left > 0) { bx += H.dx * left; by += H.dy * left; }
+    } else { bx = me.x + dx * lead; by = me.y + dy * lead; }
+    // 先把左右間距縮小 (窄走廊排成一列)，還不行再往主角拉近
+    var C = [[1, 1], [1, 0.5], [1, 0.2], [0.6, 0.3], [0.35, 0.3]];
+    for (var tries = 0; tries < C.length; tries++) {
+      var f = C[tries][0], l = lat * C[tries][1] + (C[tries][1] < 1 ? (i % 2 ? 0.25 : -0.25) : 0);
+      var sx = me.x + (bx - me.x) * f - dy * l, sy = me.y + (by - me.y) * f + dx * l;
+      if (!L.solid(sx, sy) && walkLine(L, me.x, me.y, sx, sy)) return { x: sx, y: sy };
+    }
+    return { x: me.x - dx * 0.8 - dy * lat * 0.5, y: me.y - dy * 0.8 + dx * lat * 0.5 };
   }
 
   function trapAI(L, e, dt) {
@@ -1063,6 +1128,8 @@
       var a = list[i], b = list[j], dx = b.x - a.x;
       if (dx > reach) break;
       var dy = b.y - a.y; if (dy > reach || dy < -reach) continue;
+      // 召喚物可以穿過主角 (才能超到前面探路)；趕路中的召喚物彼此也不擠
+      if (a.kind === 'minion' || b.kind === 'minion') { var o = a.kind === 'minion' ? b : a; if (o === G.me || (o.kind === 'minion' && (a.trav || b.trav))) continue; }
       var d = Math.sqrt(dx * dx + dy * dy), min = 0.55 * ((a.scale || 1) + (b.scale || 1)) / 2;
       if (d >= min || d < 0.0001) continue;
       var push = (min - d) / 2, nx = dx / d, ny = dy / d;
