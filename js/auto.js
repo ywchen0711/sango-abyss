@@ -11,6 +11,7 @@
     maxFloor: 30,      // 推進到這層就停下來原地刷
     pick: 'magic',     // 撿取：all / magic / rare / unique
     sell: 'magic',     // 回城時賣掉：normal / magic / rare (含以下品質)
+    keep: '0.25',      // 賣東西時保留有特殊數值的藍/黃裝 (S.KEEP_LEVELS；自動練功和背包的批次賣都用這個)
     hpPct: 45,         // 生命低於這個比例喝藥
     potHp: 10, potMp: 5,
     points: true,      // 自動配技能點、能力點
@@ -142,7 +143,7 @@
   A.townService = function () {
     var h = G.hero, c = A.cfg(), gain = 0, n = 0;
     h.inv = h.inv.filter(function (it) {
-      if (!it.potion && !it.elixir && it.rune == null && !it.sockets && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set' && it.q !== 'runeword') { gain += S.itemValue(it); n++; return false; }
+      if (!it.potion && !it.elixir && it.rune == null && !it.sockets && QRANK[it.q] <= QRANK[c.sell] && it.q !== 'unique' && it.q !== 'set' && it.q !== 'runeword' && !S.keepSpecial(it, c.keep)) { gain += S.itemValue(it); n++; return false; }
       return true;
     });
     h.gold += gain;
@@ -419,6 +420,7 @@
       '<span>最多到</span>' + sel('maxFloor', floors) +
       '<span>撿取</span>' + sel('pick', [['normal', '全部'], ['magic', '藍色以上'], ['rare', '黃色以上'], ['unique', '只撿傳奇/套裝']]) +
       '<span>回城賣掉</span>' + sel('sell', [['normal', '白色'], ['magic', '白色＋藍色'], ['rare', '白色＋藍色＋黃色']]) +
+      '<span>特殊數值不賣</span>' + sel('keep', S.KEEP_LEVELS) +
       '<span>喝生命藥水</span>' + sel('hpPct', [[30, '生命低於 30%'], [45, '生命低於 45%'], [60, '生命低於 60%']]) +
       '<span>補藥水到</span>' + sel('potHp', [[5, '生命 5 瓶'], [10, '生命 10 瓶'], [20, '生命 20 瓶']]) +
       '</div>' +

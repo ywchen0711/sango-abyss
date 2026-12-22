@@ -164,6 +164,12 @@
   S.godRoll = function (mul) { return S.rand() < S.GOD_P * (mul || 1) ? 2.2 + Math.pow(S.rand(), 2) * 1.3 : 0; };
   S.GOD_COLOR = '#ff4060';
   S.LUCK_GRADES = [[0.8, '逆天', '#ff4060'], [0.5, '神品', '#ff9030'], [0.25, '極品', '#e8c040'], [0.08, '精品', '#90d0ff']];
+  // 賣東西時保留「有特殊數值」的藍、黃裝：品相 (精品/極品/神品/逆天) 達到門檻，或有任何一條逆天
+  S.KEEP_LEVELS = [['off', '不保留，照樣賣'], ['0.08', '精品以上'], ['0.25', '極品以上'], ['0.5', '神品以上'], ['0.8', '只留逆天']];
+  S.keepSpecial = function (it, lvl) {
+    if (!it || !lvl || lvl === 'off' || (it.q !== 'magic' && it.q !== 'rare')) return false;
+    return (it.lk || 0) >= parseFloat(lvl) || !!it.godBase || (it.aff || []).some(function (a) { return a.god; });
+  };
   S.luckGrade = function (lk) { for (var i = 0; i < S.LUCK_GRADES.length; i++) if (lk >= S.LUCK_GRADES[i][0]) return S.LUCK_GRADES[i]; return null; };
   // 把底材 (傷害 / 防禦) 換算到另一個等級：滅天會整件拉到終關
   S.liftBase = function (it, lv) {
