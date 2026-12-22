@@ -157,6 +157,10 @@
     if (S.Titan) add('超巨型巨獸', '巨獸 巨型 三頭龍 三首龍 巨龜 巨蠕 巨蛸 萬骨 titan 首領 部位',
       '第 2~6 章野外第 3 區各有一個「巨獸」洞口 (支線)：' + S.Titan.ORDER.map(function (k) { var D = S.Titan.DEFS[k]; return D.name + '（' + S.AREAS[120 + D.act].name + '，部位：' + D.parts.map(function (P) { return P.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join('、') + '）'; }).join('；') +
       '。身體是地形打不到，要打伸出來的部位；每倒一個部位，剩下的攻擊更快更痛 (每倒一個 +25%)。所有大招先在地上畫虛線圈，0.6~1.2 秒後才落下，看到就走出去。部位不會被暈眩、擊退、處決、拉走。討伐成功必掉 2 件傳奇/套裝以上 + 5 件高品質 + 3 顆符石 + 稀有藥水。');
+    if (S.CLASS_SIG) Object.keys(S.CLASS_SIG).forEach(function (k) {
+      var C = S.CLASSES[k], g = S.CLASS_SIG[k];
+      if (C) add(C.name + '的絕學', C.name + ' 絕學 ' + g.name + ' 量表 資源 爆發', C.name + '的職業絕學「' + g.name + '」(畫面下方的量表)：' + g.desc + ' 全部自動觸發，自動練功也會用到。');
+    });
     if (S.Maze) add('死亡迷宮', '死亡迷宮 迷宮 亡靈 不死 冥門 100 層 冥咒 冥王 檢查點',
       '營地西邊的「冥門」(傳送點面板也能開) 進入死亡迷宮，共 100 層，全部都是亡靈 (' + S.Maze.pool(100).map(function (k) { return S.MONSTERS[k].name; }).join('、') + ')。' +
       '每層是一座迷宮，找到往下的階梯；每 10 層是首領層：' + S.Maze.BOSSES.map(function (B, i) { return (i + 1) * 10 + ' 層 ' + B.name; }).join('、') + '。' +

@@ -19,7 +19,7 @@
     ranger:       { name: '游擊', speed: 1.2, add: { dodge: 10 }, proj: 'arc',
                     desc: '移動 +20%、閃避 +10%，箭矢劃出高高的拋物線' },
     elementalist: { name: '遁術', life: 0.8, add: { spellPct: 25, fcr: 20 }, ranged: 1, move: 'teleport', basic: 'orb', proj: 'orb',
-                    desc: '法術傷害 +25%、施法 +20%，但生命 −20%；長距離移動會自動瞬移，普攻是搖曳的元素球' },
+                    desc: '法術傷害 +25%、施法 +20%，但生命 −20%；長距離移動會自動瞬移，普攻是輪流火、冰、電的搖曳元素球' },
     necro:        { name: '亡者', life: 0.9, speed: 0.9, add: { minionPct: 40 }, ranged: 1, move: 'drift', basic: 'bone', proj: 'bone',
                     desc: '召喚物 +40%，走路拖著殘影；普攻射出旋轉的骨片' },
     assassin:     { name: '影步', life: 0.75, add: { dodge: 20, crit: 10, ias: 15 }, cap: { dodge: 55 }, move: 'blink', basic: 'shadow', swing: 'x',
@@ -108,7 +108,10 @@
       case 'orb': case 'bone': case 'note': case 'flysword': {
         me.atkAnim = 0.25; me.atkKind = 'cast'; me.castColor = { orb: '#7a8ad8', bone: '#a8a088', note: '#c86888', flysword: '#7aa0c8' }[T.basic];
         var ro = { crit: crit, ranged: 1 };
-        if (T.basic === 'orb') S.shoot(me, X, Y, { speed: 9, color: '#7a8ad8', packetFn: function () { return pk(1, 'magic'); }, o: ro });
+        if (T.basic === 'orb') {                                   // 方士：元素球輪流是火、冰、電 (方便打出元素反應)
+          var OE = ['fire', 'cold', 'light'], oe = OE[me.orbEl = ((me.orbEl || 0) + 1) % 3];
+          S.shoot(me, X, Y, { speed: 9, color: S.ELEM_COLOR[oe], packetFn: function () { return pk(1, oe); }, o: ro });
+        }
         if (T.basic === 'bone') S.shoot(me, X, Y, { count: 2, spread: 0.22, speed: 12, color: '#b0a890', packetFn: function () { return pk(0.6); }, o: ro });
         if (T.basic === 'note') S.shoot(me, X, Y, { speed: 8, chain: 1, color: '#c86888', packetFn: function () { return pk(1, 'magic'); }, o: ro });
         if (T.basic === 'flysword') {                             // 飛劍：從側面繞出去再轉向目標
