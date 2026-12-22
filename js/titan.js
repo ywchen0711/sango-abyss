@@ -307,6 +307,21 @@
       var hs = ((x * 374761393 + y * 668265263) ^ (x * y * 2246822519)) >>> 0, k = 1 + ((hs % 1000) / 1000 - 0.5) * 0.12;
       D[i] = Math.min(255, D[i] * k); D[i + 1] = Math.min(255, D[i + 1] * k); D[i + 2] = Math.min(255, D[i + 2] * k);
     }
+    // 光影：光從左上來，形狀的上緣亮、下緣和右緣暗 (環境遮蔽)，大塊的面才有立體感
+    var AL = new Uint8Array(w * h);
+    for (i = 0; i < w * h; i++) AL[i] = D[i * 4 + 3];
+    function op(xx, yy) { return xx >= 0 && yy >= 0 && xx < w && yy < h && AL[yy * w + xx]; }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      if (!AL[y * w + x]) continue;
+      var up = 0, dn = 0, rt = 0, n2;
+      for (n2 = 1; n2 <= 3; n2++) { if (!up && !op(x - (n2 >> 1), y - n2)) up = n2; if (!dn && !op(x, y + n2)) dn = n2; if (!rt && !op(x + n2, y + (n2 >> 1))) rt = n2; }
+      var m = 1;
+      var lum = (D[(y * w + x) * 4] + D[(y * w + x) * 4 + 1] + D[(y * w + x) * 4 + 2]) / 3;
+      if (up && lum < 160) m *= 1 + 0.2 * (4 - up) / 3;            // 已經很亮的 (冰、骨) 不再提亮，免得發白
+      if (dn) m *= 1 - 0.24 * (4 - dn) / 3;
+      if (rt) m *= 1 - 0.12 * (4 - rt) / 3;
+      if (m !== 1) { i = (y * w + x) * 4; D[i] = Math.min(255, D[i] * m); D[i + 1] = Math.min(255, D[i + 1] * m); D[i + 2] = Math.min(255, D[i + 2] * m); }
+    }
     if (outline !== false) {
       var O = hexRGB(outline || '#140e0a'), A = new Uint8Array(w * h);
       for (i = 0; i < w * h; i++) A[i] = D[i * 4 + 3];
@@ -508,9 +523,22 @@
   T.drawBody = function (g, L, sx, sy, Tz) {
     var Ti = L.titan; if (!Ti) return;
     var art = Ti.art || (Ti.art = BODYART[Ti.k]()), k = Tz / 16, bob = Ti.dead ? 0 : Math.round(Math.sin(Ti.t * 1.4) * 1.2) * k;
+    var cx0 = sx(Ti.bx), cy0 = sy(Ti.by), W0 = art.img.width * k, H0 = art.img.height * k;
+    // 地上的大影子
+    g.fillStyle = 'rgba(0,0,0,0.32)'; g.beginPath(); g.ellipse(cx0, cy0 - art.ay * k + H0 * 0.9, W0 * 0.42, H0 * 0.1, 0, 0, 6.283); g.fill();
     if (Ti.dead) g.globalAlpha = 0.75;
-    g.drawImage(art.img, Math.round(sx(Ti.bx) - art.ax * k), Math.round(sy(Ti.by) - art.ay * k + bob), art.img.width * k, art.img.height * k);
+    var br = Ti.dead ? 0 : Math.sin(Ti.t * 1.4) * 0.012;      // 呼吸：身體微微脹縮
+    g.drawImage(art.img, Math.round(cx0 - art.ax * k * (1 + br)), Math.round(cy0 - art.ay * k * (1 + br) + bob), W0 * (1 + br), H0 * (1 + br * 1.5));
     g.globalAlpha = 1;
+    // 身邊飄的東西：龍是火星、巨蛸是氣泡、骨巨人是骨灰、其他是塵土
+    if (!Ti.dead) {
+      var PC = { dragon: ['#c85a20', '#e08a3a'], kraken: ['#5a8aa8', '#8ab0c8'], bones: ['#8a8474', '#a8a290'], turtle: ['#6a7a50', '#8a9a68'], worm: ['#7a6448', '#9a8060'] }[Ti.k] || ['#7a6a50', '#9a8a70'];
+      for (var q = 0; q < 14; q++) {
+        var ph = (Ti.t * 0.25 + q * 0.071) % 1, px0 = cx0 + (((q * 37) % 100) / 100 - 0.5) * W0 * 0.8 + Math.sin(Ti.t + q) * k * 3, py0 = cy0 - art.ay * k + H0 * (0.9 - ph * 0.9);
+        g.globalAlpha = Math.sin(ph * Math.PI) * 0.7; g.fillStyle = PC[q % 2]; g.fillRect(Math.round(px0), Math.round(py0), Math.max(1, k * (q % 3 ? 1 : 2)), Math.max(1, k * (q % 3 ? 1 : 2)));
+      }
+      g.globalAlpha = 1;
+    }
   };
   T.sortY = function (L) { return L.titan.by + L.titan.def.body[1] * 0.4; };
   function blit(g, img, X, Y, k, ax, ay, flash) {

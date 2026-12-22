@@ -101,10 +101,7 @@
       fp(-3, 1 - hgt * 0.5, 6, hgt * 0.5, '#b8461a'); fp(-2, 1 - hgt * 0.8, 4, hgt * 0.6, '#d8702a'); fp(-1 + (fl === 1 ? 1 : 0), 1 - hgt, 2, hgt * 0.5, '#e8a03a');
       if (fl !== 2) fp(fl ? 1 : -2, -hgt - 1, 1, 1, '#d8702a');
     } else if (o.kind === 'portal') {
-      g.fillStyle = '#14204a'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.38, T * 0.62, 0, 0, 6.283); g.fill();
-      g.fillStyle = '#2a50b0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.32, T * 0.56, 0, 0, 6.283); g.fill();
-      g.fillStyle = '#5a88e0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.2, T * 0.42, 0, 0, 6.283); g.fill();
-      g.fillStyle = '#90b8f0'; g.beginPath(); g.ellipse(X, Y - T * 0.3, T * 0.08, T * 0.26, 0, 0, 6.283); g.fill();
+      drawPortal(g, X, Y, T, o);
       label(g, o.town ? '回到營地' : '傳送門（' + S.areaName(o.floor) + '）', X, Y - T, '#a0c8ff');
     } else if (o.kind === 'chest') {
       var cp = o.rare ? { w: '#7a2a20', W: '#a04030', d: '#d8a838' } : { w: '#7a5030', W: '#a07040', d: '#5a5a60' };
@@ -125,6 +122,35 @@
     }
   }
   S.drawObj = drawObj;
+  // 回城傳送門：石框 + 旋轉的漩渦 + 往上飄的光點 + 地上的光暈 (顏色壓低，不刺眼)
+  function drawPortal(g, X, Y, T, o) {
+    var t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000, q = T / 16, cy = Y - T * 0.45;
+    var C = o.town ? ['#16203a', '#24406e', '#3a64a0', '#5a86b8', '#7aa0c8'] : ['#1e1630', '#3a2860', '#58408a', '#7860a8', '#9a84c0'];
+    function P(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(X + x * q), Math.round(cy + y * q), Math.max(1, Math.round(w * q)), Math.max(1, Math.round(h * q))); }
+    // 地上的光暈
+    g.globalAlpha = 0.28 + 0.06 * Math.sin(t * 3); g.fillStyle = C[2]; g.beginPath(); g.ellipse(X, Y + T * 0.32, T * 0.62, T * 0.16, 0, 0, 6.283); g.fill(); g.globalAlpha = 1;
+    // 門裡：一層層暗到亮的橢圓
+    for (var r = 0; r < 4; r++) { g.fillStyle = C[r]; g.beginPath(); g.ellipse(X, cy, T * (0.36 - r * 0.07), T * (0.6 - r * 0.11), 0, 0, 6.283); g.fill(); }
+    // 漩渦：三條螺旋臂的點，慢慢轉
+    for (var arm = 0; arm < 3; arm++) for (var j = 0; j < 9; j++) {
+      var a = t * 2.2 + arm * 2.094 + j * 0.55, rr = j / 9;
+      g.fillStyle = j > 5 ? C[4] : C[3];
+      P(Math.cos(a) * rr * 5.2 - 0.5, Math.sin(a) * rr * 8.6 - 0.5, 1, 1, g.fillStyle);
+    }
+    g.fillStyle = C[4]; g.globalAlpha = 0.6 + 0.3 * Math.sin(t * 5); g.beginPath(); g.ellipse(X, cy, T * 0.05, T * 0.09, 0, 0, 6.283); g.fill(); g.globalAlpha = 1;
+    // 石框：一圈石塊，上面有慢慢亮起的符文
+    for (var s2 = 0; s2 < 16; s2++) {
+      var sa = s2 / 16 * 6.283, bx = Math.cos(sa) * 6.6, by = Math.sin(sa) * 10.4;
+      if (by > 8) continue;                                   // 底部埋在地裡
+      P(bx - 1.5, by - 1.5, 3, 3, '#2a2622'); P(bx - 1, by - 1, 2, 2, s2 % 2 ? '#6a6458' : '#7a7466'); P(bx - 1, by - 1, 1, 1, '#8a8474');
+      var lit = (Math.floor(t * 2) + s2) % 5 === 0;
+      if (lit) P(bx - 0.5, by - 0.5, 1, 1, C[4]);
+    }
+    P(-8, 9, 4, 2, '#3a3630'); P(4, 9, 4, 2, '#3a3630'); P(-7, 8, 2, 1, '#5a564c'); P(5, 8, 2, 1, '#5a564c');
+    // 往上飄的光點
+    for (var k = 0; k < 6; k++) { var ph = (t * 0.6 + k / 6) % 1; g.globalAlpha = Math.sin(ph * Math.PI) * 0.8; P(Math.sin(k * 2.3 + t) * 4, 7 - ph * 18, 1, 1, C[k % 2 ? 3 : 4]); }
+    g.globalAlpha = 1;
+  }
 
   Rd.draw = function (canvas) {
     var g = canvas.getContext('2d'), L = G.L, me = G.me;
@@ -301,7 +327,15 @@
       if (doll) { var dw = size * S.DOLL.CW / 16; g.drawImage(img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw); if (RL) heroDraw = [img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw]; }
       else {
         if (e.windT > 0) dx += Math.sin((G.time || 0) * 70) * px * 0.8 * sc;     // 蓄力時發抖
-        g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy - HOP, size, size);
+        // 動作細節：待機呼吸、出手前縮後伸、被打往後縮、死掉往後倒
+        var tt2 = G.time || 0, ksx = 1, ksy = 1, rot = 0, sink = 0;
+        if (e.dead) { var dk = 1 - Math.max(0, Math.min(1, e.deathT / 0.6)); rot = -e.facing * dk * dk * 1.35; sink = dk * size * 0.08; }
+        else if (e.atkAnim > 0 && kind === 'melee') { if (p < 0.35) { ksx = 1.07; ksy = 0.93; } else { ksx = 0.94; ksy = 1.07; } }
+        else if (e.atkAnim > 0) { ksy = 1 + Math.sin(p * Math.PI) * 0.06; ksx = 1 - Math.sin(p * Math.PI) * 0.03; }
+        else if (!walking) { ksy = 1 + Math.sin(tt2 * 2.4 + (e.id || 0)) * 0.025; ksx = 1 - (ksy - 1) * 0.5; }
+        if (e.flash > 0 && !e.dead) { ksx *= 1.07; ksy *= 0.92; dx -= e.facing * px * sc; }
+        if (ksx === 1 && ksy === 1 && !rot) g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy - HOP, size, size);
+        else { g.save(); g.translate(X + dx, GY + dy - HOP + sink); if (rot) g.rotate(rot); g.scale(ksx, ksy); g.drawImage(img, -size / 2, -size * foot, size, size); g.restore(); }
         if (e.kind === 'mon' && S.MonAI) S.MonAI.drawOver(g, e, X, GY - HOP, T, px, sc, size);
       }
       if (e === me && S.CS && e.atkAnim <= 0) S.CS.heroImg = { img: img, w: doll ? dw : size, foot: foot, facing: e.facing };   // 殘影用
