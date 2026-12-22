@@ -328,6 +328,7 @@
     return true;
   };
   // 主角的姿態：劍仙浮空 (腳下一把劍)、鐵衛重步
+  CS.glides = function () { var T = TR(); return !!(T && T.move === 'glide'); };
   CS.heroPose = function (walking, frame, t) {
     var T = TR(); if (!T) return null;
     if (T.move === 'glide') return { dy: -3 - Math.sin(t * 4) * 1, noBob: 1, sword: 1 };

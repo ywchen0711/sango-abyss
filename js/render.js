@@ -301,6 +301,7 @@
       if (Math.abs(e.x - (e.lx == null ? e.x : e.lx)) + Math.abs(e.y - (e.ly == null ? e.y : e.ly)) > 0.0005) e.walkT = 0.12; else e.walkT = Math.max(0, (e.walkT || 0) - 0.016);
       e.lx = e.x; e.ly = e.y;
       var frame = (e.atkAnim > 0 || !walking || Math.floor(e.anim * 1.5) % 2 === 0) ? 0 : 1;
+      if (e === me && S.CS && S.CS.glides && S.CS.glides()) frame = 0;     // 御劍飛行：站在劍上不邁步
       var pal = e === me ? S.mergePal(S.SIDE_PALETTES[0], S.CLASSES[G.hero.cls].pal) : e.side === 0 && e.kind === 'minion' && !e.pal ? null : e.pal;
       var sprite = e === me ? S.CLASSES[G.hero.cls].sprite : e.sprite;
       var tint = e.flash > 0 ? '#ff9090' : e.has('chill') ? null : null;
