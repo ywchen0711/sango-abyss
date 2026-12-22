@@ -158,6 +158,11 @@
     var p = LUCK_P * [1, 1.6, 2.4][L.diff || 0] * (L.relief && L.region >= 6 ? 1.3 : 1) * (L.maze ? 1 + L.maze / 40 : 1);   // 死亡迷宮：越深越好
     return { key: key, name: name, p: p };
   };
+  // 逆天：每一條數值 (詞綴、基礎傷害/防禦、傳奇/套裝/符文之語的屬性與特效、鑲入的符石、套裝加成) 都各自有極低機率
+  // 直接翻 2.2~3.5 倍，超過正常上限。每條約 0.05% (越難的區域越容易)，一件裝備大概幾百到上千件才一次。
+  S.GOD_P = 0.0005;
+  S.godRoll = function (mul) { return S.rand() < S.GOD_P * (mul || 1) ? 2.2 + Math.pow(S.rand(), 2) * 1.3 : 0; };
+  S.GOD_COLOR = '#ff4060';
   S.LUCK_GRADES = [[0.8, '逆天', '#ff4060'], [0.5, '神品', '#ff9030'], [0.25, '極品', '#e8c040'], [0.08, '精品', '#90d0ff']];
   S.luckGrade = function (lk) { for (var i = 0; i < S.LUCK_GRADES.length; i++) if (lk >= S.LUCK_GRADES[i][0]) return S.LUCK_GRADES[i]; return null; };
   // 把底材 (傷害 / 防禦) 換算到另一個等級：滅天會整件拉到終關
@@ -211,6 +216,12 @@
       if (A.def) it.def = Math.max(1, Math.round((2 + dl * 1.5) * Math.pow(1.02, dl) * A.def * (0.8 + tier * 0.15) * (0.9 + S.rand() * 0.2)));
       if (A.block) it.block = Math.round(A.block + tier * 3 + (S.rand() * 6 - 2) + BL.lk * 12);
     }
+    var gb = S.godRoll(P0 / LUCK_P);
+    if (gb && (it.dmg || it.def)) {
+      if (it.dmg) it.dmg = [Math.round(it.dmg[0] * gb), Math.round(it.dmg[1] * gb)];
+      if (it.def) it.def = Math.round(it.def * gb);
+      it.godBase = 1;
+    }
     var nPre = 0, nSuf = 0;
     if (it.q === 'magic') { nPre = S.rand() < 0.6 ? 1 : 0; nSuf = nPre && S.rand() < 0.5 ? 0 : 1; if (!nPre && !nSuf) nSuf = 1; }
     if (it.q === 'rare') { var n = rnd(3, 6); nPre = Math.min(3, rnd(1, n - 1)); nSuf = Math.min(3, n - nPre); }
@@ -234,6 +245,7 @@
     if (it.q === 'rare') it.rname = pick(['血', '魂', '影', '龍', '虎', '鳳', '鬼', '雷', '霜', '炎']) + pick(['之牙', '之刃', '之握', '之心', '之眼', '之魄', '之怒', '之誓']);
     it.req = Math.max(1, Math.floor(ilvl * 0.9));                    // 需求等級只看掉落區域的難度 (物品等級)
     it.aff.forEach(function (a) { if (a.lk > it.lk) it.lk = a.lk; });
+    if (it.godBase) it.lk = 1;
     if (it.lk < 0.02) delete it.lk;
     return it;
   };
@@ -250,7 +262,9 @@
       // 數值：藍裝詞綴少，數值偏高 (取上半段)；黃裝整段隨機
       var lo = it.q === 'magic' ? Math.ceil((t[2] + t[3]) / 2) : t[2];
       var a = { k: def.k || k, v: rnd(lo, t[3]), n: t[0], g: kind };
-      if (t[1] > it.ilvl) { a.lk = AL.lk; a.over = 1; }                     // 越級的詞綴
+      if (t[1] > it.ilvl) { a.lk = AL.lk; a.over = 1; }
+      var gm = S.godRoll(it.p0 / LUCK_P);
+      if (gm) { a.v = a.k === 'skillsAll' ? a.v + 1 + (gm > 3 ? 1 : 0) : Math.max(a.v + 1, Math.round(a.v * gm)); a.god = 1; a.lk = 1; }                     // 越級的詞綴
       if (t === def.tiers[def.tiers.length - 1]) a.top = 1;            // 整張表的最高階：頂級詞綴
       if (def.cls) { a.cls = cls && S.rand() < 0.7 ? cls : pick(S.CLASS_KEYS); a.n = S.CLASSES[a.cls].name + '之'; }
       it.aff.push(a);
@@ -309,10 +323,11 @@
     if (it.mie) h += '<div style="color:' + S.MIE_GRADE[1] + ';font-weight:bold">品相：滅天（整件都是終關頂級的數值）</div>';
     else if (gr) h += '<div style="color:' + gr[2] + '">品相：' + gr[1] + (it.bl > it.ilvl * 1.3 ? '（基礎數值相當於物品等級 ' + it.bl + '）' : '') + '</div>';
     if (it.plv && !it.mie && it.plv > it.ilvl * 1.3) h += '<div class="tt-sub">特效威力相當於物品等級 ' + it.plv + '</div>';
-    if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + '</div>';
-    if (it.def) h += '<div>防禦：' + it.def + '</div>';
+    var GB = it.godBase ? ' <span style="color:' + S.GOD_COLOR + ';font-weight:bold">‼逆天</span>' : '';
+    if (it.dmg) h += '<div>傷害：' + it.dmg[0] + ' - ' + it.dmg[1] + (it.ranged ? '（遠程）' : '') + '　攻速 ×' + it.spd + GB + '</div>';
+    if (it.def) h += '<div>防禦：' + it.def + (it.dmg ? '' : GB) + '</div>';
     if (it.block) h += '<div>格擋：' + it.block + '%</div>';
-    it.aff.forEach(function (a) { h += '<div class="tt-aff' + (a.v < 0 ? ' tt-neg' : '') + (a.top ? ' tt-top' : '') + '"' + (a.over ? ' style="color:#ff9030"' : '') + '>' + S.statLine(a.k, a.v, a) + (a.top ? ' ★' : '') + (a.over ? ' ⇡越級' : '') + '</div>'; });
+    it.aff.forEach(function (a) { h += '<div class="tt-aff' + (a.v < 0 ? ' tt-neg' : '') + (a.top ? ' tt-top' : '') + '"' + (a.god ? ' style="color:' + S.GOD_COLOR + ';font-weight:bold"' : a.over ? ' style="color:#ff9030"' : '') + '>' + S.statLine(a.k, a.v, a) + (a.god ? ' ‼逆天' : a.top ? ' ★' : '') + (a.over && !a.god ? ' ⇡越級' : '') + '</div>'; });
     if (it.gen && S.Legend) h += S.Legend.tooltip(it);
     if (it.sockets && S.socketTooltip) h += S.socketTooltip(it);
     if (it.q === 'set' && S.setTooltip) h += S.setTooltip(it, hero);

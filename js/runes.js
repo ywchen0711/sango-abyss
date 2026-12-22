@@ -146,7 +146,14 @@
     for (var i = 0; i < S.RUNEWORDS.length; i++) { var W = S.RUNEWORDS[i]; if (W.n === it.sockets && W.runes.join(',') === sig && typeOk(W.type, it)) return W; }
     return null;
   };
-  function runeAff(it, r) { var R0 = S.RUNES[r], s = it.slot === 'weapon' ? R0.w : R0.a; return { k: s.k, v: s.v, g: 'rune', n: R0.name }; }
+  // 鑲進去的時候才骰：70%~130%，極低機率逆天 (符石在背包裡照樣可以疊在一起)
+  function runeAff(it, r) {
+    var R0 = S.RUNES[r], s = it.slot === 'weapon' ? R0.w : R0.a, gm = S.godRoll(4), m = gm || 0.7 + Math.pow(S.rand(), 1.2) * 0.6;
+    var v = s.v * m; v = s.k === 'skillsAll' ? Math.max(1, Math.round(v)) : Math.abs(v) >= 10 || (S.Legend && S.Legend.FLAT[s.k]) ? Math.max(1, Math.round(v)) : Math.max(0.1, Math.round(v * 10) / 10);
+    var a = { k: s.k, v: v, g: 'rune', n: R0.name };
+    if (gm) { a.god = 1; a.lk = 1; it.lk = 1; if (S.G && S.G.msg) S.G.msg('「' + R0.name + '」符石鑲入時爆出逆天數值！', S.GOD_COLOR); }
+    return a;
+  }
 
   // 鑲嵌：成功回傳 true；鑲滿而且順序對就變成符文之語
   S.socketRune = function (it, runeItem) {
@@ -177,6 +184,7 @@
     it.aff = it.aff.filter(function (a) { return a.g !== 'rune' && a.g !== 'rw'; });
     it.runes = []; if (it.q === 'runeword') { it.q = 'normal'; delete it.rw; delete it.lg; delete it.plv; delete it.pwDone; if (it.mie) { delete it.mie; S.liftBase && S.liftBase(it, it.bl0 || it.bl); } delete it.bl0; delete it.lk; if (it.lk0) it.lk = it.lk0; delete it.lk0; }
     it.req = Math.max(1, Math.floor((it.ilvl || 1) * 0.6));
+    if (it.lk === 1 && !it.godBase && !it.mie && !it.aff.some(function (a) { return a.god || a.lk === 1; })) delete it.lk;   // 逆天符石碎掉了
     return true;
   };
 
@@ -185,6 +193,7 @@
     var R0 = S.RUNES[it.rune], n = S.RUNEWORDS.filter(function (W) { return W.runes.indexOf(it.rune) >= 0; }).length;
     return '<div class="tt-sub">符石　第 ' + (it.rune + 1) + ' 級</div>' +
       '<div>鑲在武器：' + S.statLine(R0.w.k, R0.w.v, {}) + '</div><div>鑲在鎧甲、頭盔、盾：' + S.statLine(R0.a.k, R0.a.v, {}) + '</div>' +
+      '<div class="tt-sub">鑲入時數值隨機 70%~130%，極低機率<span style="color:' + S.GOD_COLOR + '">逆天</span> (2~3 倍以上)</div>' +
       '<div class="tt-sub">用在 ' + n + ' 個符文之語</div><div class="tt-sub">點這顆符石，再點有孔的白色裝備就能鑲進去</div>';
   };
   S.socketTooltip = function (it) {

@@ -218,7 +218,7 @@
     if (it.pending) return '<div class="tt-lg">' + (S.LLM && S.LLM.wanted() ? 'AI 鑑定中…' : '鑑定中…') + '</div>';
     var g = it.lg; if (!g) return '';
     var h = '';
-    g.fx.forEach(function (f) { h += '<div class="tt-fx">' + Lg.fxText(f, it) + '</div>'; });
+    g.fx.forEach(function (f) { h += '<div class="tt-fx"' + (f.god ? ' style="color:' + S.GOD_COLOR + '"' : '') + '>' + Lg.fxText(f, it) + (f.god ? ' ‼逆天' : '') + '</div>'; });
     g.rules.forEach(function (r) { h += '<div class="tt-fx">' + Lg.ruleText(r) + '</div>'; });
     g.cond.forEach(function (c) { h += '<div class="tt-cond">' + Lg.condText(c) + '</div>'; });
     if (g.lore) h += '<div class="tt-lore">「' + g.lore + '」</div>';
@@ -280,7 +280,9 @@
     var L = P.mie ? { lv: 92 + S.rand() * 8, lk: 1 } : S.luckLvl(ilvl, P.p * 2);
     var sp = P.mie ? 1.3 + S.rand() * 0.15 : 0.55 + Math.pow(S.rand(), 1.3) * 0.9;
     var r = Lg.cap(k, L.lv) / Math.max(1, Lg.cap(k, ilvl));
-    if (k === 'skillsAll') return { v: Math.max(1, Math.round(v * r * Math.min(1.1, sp))), lk: L.lk };
+    var gm = S.godRoll(P.p / 0.015);
+    if (k === 'skillsAll') { var sv = Math.max(1, Math.round(v * r * Math.min(1.1, sp))); return gm ? { v: sv + 1 + (gm > 3 ? 1 : 0), lk: 1, god: 1 } : { v: sv, lk: L.lk }; }
+    if (gm) return { v: rnd1(k, v * r * sp * 1.2 * gm), lk: 1, god: 1 };
     return { v: rnd1(k, v * r * sp * 1.2), lk: L.lk };
   };
   // 觸發特效也一樣：威力、機率有大範圍隨機
@@ -293,6 +295,13 @@
     if (f.do === 'buff' && f.val > 0) f.val = Lg.statLuck(f.stat, f.val, ilvl, P).v;
     if (f.do === 'curse') f.val = Math.min(80, Math.round(f.val * (P.mie ? 1.5 : 0.8 + S.rand() * 0.6)));
     if (f.count && (f.do === 'chain' || f.do === 'bolt') && (P.mie || S.rand() < 0.2)) f.count = Math.min(10, f.count + 1 + (P.mie ? 1 : 0));
+    var gm = S.godRoll(P.p / 0.015);                   // 逆天特效：威力翻倍以上、更常觸發
+    if (gm && (f.power || f.chance || f.val)) {
+      if (f.power) f.power = Math.round(f.power * (heal ? Math.min(1.6, gm) : gm));
+      if (f.chance && f.chance < 100) f.chance = Math.min(100, Math.round(f.chance * 1.6));
+      if (f.do === 'curse' && f.val) f.val = Math.min(95, Math.round(f.val * 1.4));
+      f.god = 1;
+    }
     return f;
   };
   // 額外的特殊能力：從符文之語的主題裡挑一個特效或規則
@@ -313,7 +322,7 @@
     var top = 0;
     it.aff.forEach(function (a) {
       if (gs.indexOf(a.g) < 0 || !(a.v > 0)) return;
-      var r = Lg.statLuck(a.k, a.v, it.ilvl, P); a.v = r.v;
+      var r = Lg.statLuck(a.k, a.v, it.ilvl, P); a.v = r.v; if (r.god) a.god = 1;
       if (r.lk > 0.02) { a.lk = r.lk; top = Math.max(top, r.lk); }
     });
     if (it.lg) {
@@ -330,6 +339,7 @@
     if (P.mie) { Lg.addExtra(it, Lg.extra(it, elem, false)); Lg.addExtra(it, Lg.extra(it, elem, true)); }
     else if (S.rand() < ch) Lg.addExtra(it, Lg.extra(it, elem, S.rand() < 0.3));
     if (it.lg) it.lg.fx.forEach(function (f) { if (f.extra && !f.lucked) { f.lucked = 1; Lg.fxLuck(f, it.ilvl, P); } });
+    if (it.lg && it.lg.fx.some(function (f) { return f.god; })) top = 1;
     if (P.mie) { it.mie = 1; it.lk = 1; if (S.liftBase) S.liftBase(it, 100); }
     else if (top > (it.lk || 0)) it.lk = top;
     if (it.lk < 0.02) delete it.lk;

@@ -232,7 +232,12 @@
     if (it.def) it.def = Math.round(it.def * 1.2);
     it.aff = statAff(P.stats, ilvl, 'set');
     it.lg = { fx: [], rules: [], cond: [] }; it.gen = 1;      // 套裝也有自己的特殊能力 (Legend.luckify 會加)
-    S.Legend.luckify(it, S.Legend.power(ilvl, opts.area !== undefined ? opts.area : S.dropArea()), ['set']);
+    var PW = S.Legend.power(ilvl, opts.area !== undefined ? opts.area : S.dropArea());
+    S.Legend.luckify(it, PW, ['set']);
+    // 套裝加成強度：每件各自骰 (75%~130%)；穿著的幾件取平均。滅天 150%，極低機率逆天
+    var sg = S.godRoll(PW.p / 0.015);
+    it.sb = PW.mie ? 1.5 : sg ? Math.round(sg * 0.9 * 100) / 100 : Math.round((0.75 + Math.pow(S.rand(), 1.3) * 0.55) * 100) / 100;
+    if (sg) { it.sbGod = 1; it.lk = 1; }
     if (!it.lg.fx.length && !it.lg.rules.length) { delete it.lg; delete it.gen; }
     return it;
   };
@@ -250,7 +255,7 @@
     S.SLOT_KEYS.forEach(function (slot) {
       var it = h.equip[slot]; if (!it || it.q !== 'set' || !S.SETS[it.set]) return;
       var o = out[it.set] || (out[it.set] = { pieces: {}, n: 0, ilvl: 999, it: it });
-      if (!o.pieces[it.piece]) { o.pieces[it.piece] = 1; o.n++; }
+      if (!o.pieces[it.piece]) { o.pieces[it.piece] = 1; o.n++; o.sbs = (o.sbs || 0) + (it.sb || 1); o.sb = Math.round(o.sbs / o.n * 100) / 100; }
       o.ilvl = Math.min(o.ilvl, Math.max(it.ilvl, it.plv || 0));      // 套裝加成跟著威力等級最低的那件
     });
     return out;
@@ -262,8 +267,9 @@
       var c = C[id];
       S.SETS[id].bonus.forEach(function (b, bi) {
         if (c.n < b.n) return;
-        statAff(b.stats || [], c.ilvl, 'set', 1.25).forEach(function (a) { var o = {}; o[a.k] = a.v; add(st, o); });
+        statAff(b.stats || [], c.ilvl, 'set', 1.25 * (c.sb || 1)).forEach(function (a) { var o = {}; o[a.k] = a.v; add(st, o); });
         var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules, cond: b.cond }, c.ilvl);
+        raw.effects.forEach(function (f) { if (f.power && f.do !== 'heal' && f.do !== 'mana') f.power = Math.round(f.power * (c.sb || 1)); });
         raw.effects.forEach(function (f, i) { fx.push({ fx: f, key: 'set:' + id + ':' + bi + ':' + i, ilvl: c.ilvl, it: c.it }); });
         rules = rules.concat(raw.rules); cond = cond.concat(raw.cond);
       });
@@ -274,13 +280,15 @@
   S.setTooltip = function (it, hero) {
     var D = S.SETS[it.set]; if (!D) return '';
     var C = hero ? S.setCounts(hero)[it.set] : null, have = C ? C.pieces : {}, n = C ? C.n : 0;
+    var SB = C ? C.sb || 1 : it.sb || 1;
     var h = '<div class="tt-set">' + D.name + '（' + n + '/' + D.pieces.length + '）</div>';
+    if (it.sb) h += '<div' + (it.sbGod ? ' style="color:' + S.GOD_COLOR + ';font-weight:bold"' : ' class="tt-sub"') + '>這件的套裝加成強度 ' + Math.round(it.sb * 100) + '%' + (it.sbGod ? ' ‼逆天' : '') + (C && C.n > 1 ? '（穿著的平均 ' + Math.round(SB * 100) + '%）' : '') + '</div>';
     D.pieces.forEach(function (p, i) { h += '<div class="' + (have[i] ? 'tt-set' : 'tt-sub') + '">　' + p.name + '</div>'; });
     D.bonus.forEach(function (b) {
       var on = n >= b.n, cls = on ? 'tt-set' : 'tt-sub', lines = [];
-      statAff(b.stats || [], C ? C.ilvl : Math.max(it.ilvl, it.plv || 0), 'set', 1.25).forEach(function (a) { lines.push(S.statLine(a.k, a.v, a)); });
+      statAff(b.stats || [], C ? C.ilvl : Math.max(it.ilvl, it.plv || 0), 'set', 1.25 * SB).forEach(function (a) { lines.push(S.statLine(a.k, a.v, a)); });
       var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules }, C ? C.ilvl : Math.max(it.ilvl, it.plv || 0));
-      raw.effects.forEach(function (f) { lines.push(S.Legend.fxText(f, it)); });
+      raw.effects.forEach(function (f) { if (f.power && f.do !== 'heal' && f.do !== 'mana') f.power = Math.round(f.power * SB); lines.push(S.Legend.fxText(f, it)); });
       raw.rules.forEach(function (r) { lines.push(S.Legend.ruleText(r)); });
       h += '<div class="' + cls + '">' + (b.n === D.pieces.length ? '整套' : b.n + ' 件') + '：' + lines.join('；') + '</div>';
     });
