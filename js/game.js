@@ -186,6 +186,7 @@
     e.dmg = dmg;
     e.atkRate = M.ai === 'melee' || M.ai === 'charger' ? 1.4 : 2.2;
     L.ents.push(e);
+    if (S.MonAI && !opts.boss) S.MonAI.assign(e);           // 每種怪自己的行為模式
     return e;
   };
 
@@ -541,9 +542,10 @@
 
   function areaAt(x, y, o) {
     G.L.areas.push({ x: x, y: y, r: o.r, side: o.side, src: o.src, pkFn: o.pkFn, o: o.o || {}, delay: o.delay || 0, dur: o.dur || 0, tick: 0,
-                     color: o.color, t: 0, once: !o.dur, fire: o.fire });
+                     color: o.color, t: 0, once: !o.dur, fire: o.fire, warn: o.warn });
   }
   S.areaAt = areaAt;
+  S.moveToward = moveToward; S.tryMove = tryMove; S.baseMonAI = monsterAI;   // 怪物行為模式 (monai.js) 用
   function nova(src, r, pkFn, o, color) {
     S.fx({ kind: 'ring', x: src.x, y: src.y, r: r, color: color, dur: 0.35 });
     enemiesOf(src.side).forEach(function (e) { if (dist(e, src) <= r && G.L.los(src.x, src.y, e.x, e.y)) S.hit(src, e, pkFn(), o); });
@@ -787,7 +789,7 @@
       if (e.dead) { e.deathT -= dt; continue; }
       updateBuffs(e, dt);
       if (e.dead || e === me) continue;
-      if (e.kind === 'mon') { if (e.titan) S.Titan.ai(L, e, dt); else monsterAI(L, e, dt); }
+      if (e.kind === 'mon') { if (e.titan) S.Titan.ai(L, e, dt); else if (S.MonAI && e.pat) S.MonAI.ai(L, e, dt); else monsterAI(L, e, dt); }
       else if (e.kind === 'minion') minionAI(L, e, dt);
       else if (e.kind === 'trap') trapAI(L, e, dt);
       if (aura && auraTick && e.kind === 'mon' && aura.dps && dist(e, me) <= aura.radius) {

@@ -139,6 +139,7 @@
     var ox = W / 2 - me.x * T, oy = H / 2 - (me.y - camLift) * T;
     if (S.Wild && S.Wild.shakeT > 0) { var sh = T * 0.12 * S.Wild.shakeT / 0.4; ox += Math.round((Math.random() - 0.5) * sh); oy += Math.round((Math.random() - 0.5) * sh); }
     function sx(x) { return x * T + ox; }
+    Rd.toScreen = function (x, y) { return [sx(x), sy(y) - LZ(x, y)]; };      // 怪物瞄準線用
     function sy(y) { return y * T + oy; }
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     var th = L.theme;
@@ -170,7 +171,10 @@
       g.strokeStyle = a.color; g.fillStyle = a.color;
       g.globalAlpha = a.t < a.delay ? 0.25 : 0.22;
       g.beginPath(); g.arc(sx(a.x), sy(a.y) - LZ(a.x, a.y), a.r * T, 0, 6.283);
-      if (a.t < a.delay) { g.lineWidth = px; g.setLineDash([px * 3, px * 3]); g.stroke(); g.setLineDash([]); }
+      if (a.t < a.delay) {
+        g.lineWidth = px; g.setLineDash([px * 3, px * 3]); g.stroke(); g.setLineDash([]);
+        if (a.warn) { g.globalAlpha = 0.3; g.beginPath(); g.arc(sx(a.x), sy(a.y) - LZ(a.x, a.y), a.r * T * Math.min(1, a.t / a.delay), 0, 6.283); g.fill(); }   // 預警：內圈長滿就打下來
+      }
       else g.fill();
       g.globalAlpha = 1;
       if (a.t < a.delay && a.fire) {                       // 隕石：從天上落下
@@ -259,9 +263,11 @@
         return;
       }
       var alpha = e.dead ? Math.max(0, e.deathT / 0.6) : e.fd && S.Fiend ? S.Fiend.alpha(e) : 1;
+      if (e.mAlpha != null && !e.dead) alpha = Math.min(alpha, e.mAlpha);               // 隱身、靈體
       if (e.titan) { g.globalAlpha = alpha; S.Titan.drawPart(g, e, X, Y, T, px, sx, sy); g.globalAlpha = 1; return; }
       g.globalAlpha = alpha;
       var GY = Y + T * 0.3 * sc;   // 地面 (腳的位置)
+      var HOP = e.hopH ? e.hopH * T : 0;                         // 跳躍中：身體離地，影子留在地上
       g.fillStyle = 'rgba(0,0,0,0.38)';
       g.beginPath(); g.ellipse(X, GY, T * 0.3 * sc, T * 0.09 * sc, 0, 0, 6.283); g.fill();
       if (e.kind === 'mon' && S.Events) S.Events.drawAura(g, e, X, GY, T, px, sc, G.time || 0);
@@ -293,7 +299,11 @@
       }
       var foot = img.foot || 1;
       if (doll) { var dw = size * S.DOLL.CW / 16; g.drawImage(img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw); if (RL) heroDraw = [img, X - dw / 2 + dx, GY - dw * foot + dy, dw, dw]; }
-      else g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy, size, size);
+      else {
+        if (e.windT > 0) dx += Math.sin((G.time || 0) * 70) * px * 0.8 * sc;     // 蓄力時發抖
+        g.drawImage(img, X - size / 2 + dx, GY - size * foot + dy - HOP, size, size);
+        if (e.kind === 'mon' && S.MonAI) S.MonAI.drawOver(g, e, X, GY - HOP, T, px, sc, size);
+      }
       if (e === me && S.CS && e.atkAnim <= 0) S.CS.heroImg = { img: img, w: doll ? dw : size, foot: foot, facing: e.facing };   // 殘影用
       // 近戰：武器揮砍的弧線 (主角拿著武器時武器本身會揮，不畫弧線)
       if (e.atkAnim > 0 && kind === 'melee' && p > 0.3 && !(doll && img.hasWeapon)) {
