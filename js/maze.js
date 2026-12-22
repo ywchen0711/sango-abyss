@@ -23,7 +23,7 @@
     uLich:      { name: '巫妖', sprite: 'sorcerer', pal: { a: '#34283e', b: '#6a5088', s: BONE }, hp: 1.5, dmg: 1.7, speed: 2.6, ai: 'caster', elem: 'cold', xp: 2.2 },
     uWisp:      { name: '冥火', sprite: 'snake', pal: { g: '#3e5a7a', G: '#26364e', o: '#0e1420', e: '#8aa0b8', t: '#5a7490' }, hp: 0.7, dmg: 1.3, speed: 4.0, ai: 'caster', elem: 'fire', xp: 1.3 },
     uDeathKnight: { name: '死亡騎士', sprite: 'heavycav', pal: { a: '#2a2a32', b: '#5e2028', s: '#7a8274', h: '#22222a', H: '#121216' }, hp: 2.8, dmg: 1.9, speed: 3.6, ai: 'charger', xp: 2.8, scale: 1.25 },
-    uBoneGolem: { name: '骨魔像', sprite: 'b_golem', pal: { o: '#26221c', a: BONE, b: BONE2, c: '#d4cebc', d: '#6a6658', D: '#4a4840', e: '#7a3028' }, hp: 4.2, dmg: 1.9, speed: 1.9, ai: 'melee', xp: 3.4, scale: 2.1, pack: 0.3 }
+    uBoneGolem: { name: '骨魔像', sprite: 'b_golem', pal: S.BEAST_ALT && S.BEAST_ALT.boneGolem, hp: 4.2, dmg: 1.9, speed: 1.9, ai: 'melee', xp: 3.4, scale: 2.1, pack: 0.3 }
   };
   Object.keys(UND).forEach(function (k) { UND[k].undead = 1; S.MONSTERS[k] = UND[k]; });
   ['zombie', 'skelBow', 'ghost', 'tombGuard', 'wraithBlue', 'wraithPurple'].forEach(function (k) { if (S.MONSTERS[k]) S.MONSTERS[k].undead = 1; });
@@ -45,7 +45,7 @@
     { name: '冥火巫妖', sprite: 'sorcerer', pal: { a: '#2a2034', b: '#8a4a30', s: BONE }, hp: 18, dmg: 2.7, ai: 'caster', elem: 'fire', scale: 1.9 },
     { name: '屍山巨魔', sprite: 'bear', pal: { d: '#4a5638', o: '#0e120a', e: '#8a2a20', n: '#222a18' }, hp: 28, dmg: 2.7, ai: 'melee', poison: 1, scale: 2.4 },
     { name: '黑無常', sprite: 'heavycav', pal: { a: '#1c1c22', b: '#3a3a48', s: '#6a7068', h: '#18181e', H: '#0c0c10' }, hp: 24, dmg: 2.9, ai: 'charger', elem: 'cold', scale: 1.9 },
-    { name: '怨魂之王', sprite: 'b_wraith', pal: { o: '#0e0c16', a: '#4a4a66', b: '#2a2a40', c: '#6a6a88', d: '#5a4a78', D: '#3a2e52', e: '#8a7aa8' }, hp: 24, dmg: 3.0, ai: 'caster', elem: 'light', scale: 2.6 },
+    { name: '怨魂之王', sprite: 'b_wraith', pal: S.BEAST_ALT && S.BEAST_ALT.wraithKing, hp: 24, dmg: 3.0, ai: 'caster', elem: 'light', scale: 2.6 },
     { name: '不死將軍 鬼面', sprite: 'general', pal: { a: '#2a1c1c', b: '#7a2a22', h: '#3a2424', H: '#1a0e0e' }, hp: 30, dmg: 3.2, ai: 'melee', scale: 2.0 },
     { name: '冥王 九幽', sprite: 'general', pal: { a: '#1a1424', b: '#5a3a78', h: '#241c30', H: '#0e0a14' }, hp: 44, dmg: 3.0, ai: 'caster', elem: 'cold', scale: 2.3 }
   ];
