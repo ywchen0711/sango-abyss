@@ -535,7 +535,8 @@
       G.L.projs.push({ x: src.x + Math.cos(a) * 0.3, y: src.y + Math.sin(a) * 0.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, side: src.side, src: src,
                        pk: o.pk, o: o.o || {}, pierce: o.pierce, explode: o.explode, chain: o.chain, homing: o.homing, life: o.life || 1.6,
                        color: o.color || '#f0f0f0', kind: o.kind || 'bolt', hitSet: [], packet: o.packetFn, life0: o.life || 1.6,
-                       style: o.style || (src === G.me && S.CLASS_TRAITS ? (S.CLASS_TRAITS[G.hero.cls] || {}).proj : null), age: 0 });
+                       style: o.style || (src === G.me && S.CLASS_TRAITS ? (S.CLASS_TRAITS[G.hero.cls] || {}).proj : null), age: 0,
+                       terr: S.Terrain ? S.Terrain.guess(src, o) : null, h0: S.Terrain ? S.Terrain.h(G.L, src.x, src.y) : 0 });   // 地形規則 (terrain.js)
     }
   }
   S.shoot = shoot;
@@ -548,7 +549,7 @@
   S.moveToward = moveToward; S.tryMove = tryMove; S.baseMonAI = monsterAI;   // 怪物行為模式 (monai.js) 用
   function nova(src, r, pkFn, o, color) {
     S.fx({ kind: 'ring', x: src.x, y: src.y, r: r, color: color, dur: 0.35 });
-    enemiesOf(src.side).forEach(function (e) { if (dist(e, src) <= r && G.L.los(src.x, src.y, e.x, e.y)) S.hit(src, e, pkFn(), o); });
+    enemiesOf(src.side).forEach(function (e) { if (dist(e, src) <= r && G.L.los(src.x, src.y, e.x, e.y) && (!S.Terrain || S.Terrain.sameLevel(src, e))) S.hit(src, e, pkFn(), o); });   // 地波：不上下峭壁
   }
 
   // 主動技能：回傳 true 表示有施放
@@ -605,7 +606,7 @@
           (function (delay) {
             G.later(delay, function () {
               shoot(me, tx + rnd(-0.2, 0.2) * vi, ty + rnd(-0.2, 0.2) * vi, {
-                count: cnt, spread: sk.spread || 0.15, speed: sk.speed || 14, kind: 'arrow', color: S.ELEM_COLOR[el],
+                count: cnt, spread: sk.spread || 0.15, speed: sk.speed || 14, kind: 'arrow', color: S.ELEM_COLOR[el], terr: S.Terrain && S.Terrain.ofSkill(sk),
                 pierce: sk.pierce || Math.random() * 100 < st.pierce, explode: sk.explode, chain: sk.chain, homing: sk.homing,
                 packetFn: function () { return weaponPacket(sk, lv); },
                 o: { crit: crit, slow: sk.slow, knock: sk.knock, ranged: 1 }
@@ -619,7 +620,7 @@
       case 'bolt': {
         me.busy = st.castTime;
         var n2 = (sk.count || 1) + (sk.per ? Math.floor((lv - 1) / sk.per) : 0);
-        shoot(me, tx, ty, { count: n2, spread: sk.spread || 0.15, speed: sk.speed || 10, color: color, pierce: sk.pierce, explode: sk.explode,
+        shoot(me, tx, ty, { count: n2, spread: sk.spread || 0.15, speed: sk.speed || 10, color: color, pierce: sk.pierce, explode: sk.explode, terr: S.Terrain && S.Terrain.ofSkill(sk),
                             chain: sk.chain, homing: sk.homing, kind: sk.elem === 'light' ? 'spark' : 'bolt',
                             packetFn: function () { return spellPacket(sk, lv, sk.base, sk.elem); }, o: { slow: sk.slow, stun: sk.stun } });
         sound(sk.elem === 'fire' ? 'tac_fire' : 'magic', me);
@@ -1071,7 +1072,7 @@
       for (var s = 0; s < steps && alive; s++) {
         var px0 = p.x, py0 = p.y;
         p.x += p.vx * dt / steps; p.y += p.vy * dt / steps;
-        if (L.segBlocked(px0, py0, p.x, p.y)) { if (p.explode) explodeAt(p); alive = false; break; }
+        if (S.Terrain && p.terr ? S.Terrain.blocked(L, p, px0, py0, p.x, p.y) : L.segBlocked(px0, py0, p.x, p.y)) { if (p.explode) explodeAt(p); alive = false; break; }
         for (var i = 0; i < L.ents.length; i++) {
           var e = L.ents[i];
           if (e.dead || e.side === p.side || e.kind === 'trap' || p.hitSet.indexOf(e) >= 0) continue;

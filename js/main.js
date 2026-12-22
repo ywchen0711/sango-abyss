@@ -658,6 +658,7 @@
     if (sk.type === 'heal') out.push('回復 ' + (sk.pct + sk.per * (lv - 1)) + '% 最大生命' + (sk.party ? '（含身邊的召喚物）' : '') + (sk.cleanse ? '，解除毒、冰凍、擊暈、詛咒' : ''));
     if (sk.cd) out.push('冷卻 ' + sk.cd + ' 秒');
     if (sk.mp) out.push('消耗法力 ' + Math.round(sk.mp + Math.floor(lv / 4)));
+    var tr = S.Terrain && S.Terrain.ofSkill(sk); if (tr) out.push('<span style="color:#c8b880">地形・' + S.Terrain.DESC[tr] + '</span>');
     return out;
   };
   function stylePanel(h) {

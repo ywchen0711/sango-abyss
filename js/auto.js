@@ -283,6 +283,7 @@
     var foe = null, fd = 9;
     L.ents.forEach(function (e) { if (e.dead || e.side === 0 || e.kind === 'trap' || e.autoNoReach > A.clock) return; var dd = dist(me, e); if (dd < fd) { fd = dd; foe = e; } });
     if (foe && !L.los(me.x, me.y, foe.x, foe.y)) foe = null;
+    if (foe && S.Terrain && S.Terrain.heroBlocked(me, foe)) { foe.autoNoReach = A.clock + 3; foe = null; }   // 直射打不上高台：先換別隻
     // 打不到又走不過去 (峭壁上下) 的怪：先忽略幾秒
     if (foe && dist(me, foe) > (G.st.ranged ? 6.5 : 1.4)) {
       var pth = S.findPath(L, me.x, me.y, foe.x, foe.y, 4000);

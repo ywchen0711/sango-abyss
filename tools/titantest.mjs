@@ -19,6 +19,8 @@ await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage['removeIte
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200);
 await page.click('[data-cls="guardian"]'); await wait(500);
+// 主角不會死 (絕學的增益會重算生命上限，所以不能只靠把上限設很高)
+await page.evaluate(() => { const G = Sango.G; G.onHeroDeath = () => { G.me.dead = false; G.me.hp = G.me.maxHp; }; setInterval(() => { if (G.me) G.me.hp = G.me.maxHp; }, 50); });
 const m = await page.evaluate(() => { const S = Sango; const ks = ['mammoth', 'crystal', 'hydra', 'scorpion', 'centipede', 'raptor', 'wraith', 'mantis', 'jelly', 'urchin', 'flame', 'hornbug'];
   return { n: Object.keys(S.MONSTERS).filter(k => S.MONSTERS[k].beast).length, sprites: ks.filter(k => S.SPRITE_DATA['b_' + k] && S.SPRITE_DATA['b_' + k].length === 2).length,
            inThemes: ks.every(k => S.THEMES.some(t => t.mobs.some(id => id.indexOf(k) === 0))) }; });
