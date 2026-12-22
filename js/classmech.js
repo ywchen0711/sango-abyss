@@ -342,7 +342,30 @@
     if (d < 0.13 && G.me.busy <= 0) { c.beatHit = now() + 0.45; if (Math.random() < 0.5) S.text(G.me, '合拍', '#f0a0c0'); }
   }
   var baseUpdate = G.update;
-  G.update = function (dt) { baseUpdate.apply(this, arguments); try { CM.tick(dt); } catch (e) { console.error(e); } };
+  G.update = function (dt) { followBlink(); baseUpdate.apply(this, arguments); followBlink(); try { CM.tick(dt); } catch (e) { console.error(e); } };
+  // 閃現、瞬移、換位：主角在同一張地圖裡一下子跳很遠，召喚物也照原本的隊形一起過去
+  var lastL = null, lx = 0, ly = 0;
+  function followBlink() {
+    var me = G.me, L = G.L; if (!me || !L) return;
+    if (L === lastL && !me.dead) {
+      var dx = me.x - lx, dy = me.y - ly;
+      if (dx * dx + dy * dy > 1.5 * 1.5) CM.bringMinions(L, me, dx, dy);
+    }
+    lastL = L; lx = me.x; ly = me.y;
+  }
+  CM.bringMinions = function (L, me, dx, dy) {
+    L.ents.forEach(function (m, i) {
+      if (m.kind !== 'minion' || m.dead) return;
+      var x = m.x + dx, y = m.y + dy;
+      if (L.solid(x, y) || Math.hypot(x - me.x, y - me.y) > 4) {          // 原本的位置過去會卡牆：改站到主角身邊
+        x = me.x; y = me.y;
+        for (var k = 0; k < 8; k++) { var a = i * 2.4 + k * 0.8, r = 0.8 + (k % 3) * 0.4, nx = me.x + Math.cos(a) * r, ny = me.y + Math.sin(a) * r; if (!L.solid(nx, ny)) { x = nx; y = ny; break; } }
+      }
+      if (S.CS) S.fx({ kind: 'ring', x: m.x, y: m.y, r: 0.45, color: '#7a6a9a', dur: 0.25 });
+      m.x = x; m.y = y; m.path = null;
+      S.fx({ kind: 'ring', x: x, y: y, r: 0.45, color: '#7a6a9a', dur: 0.25 });
+    });
+  };
 
   // ======================= 畫面 =======================
   if (S.CS) {
