@@ -576,7 +576,7 @@
       case 'blink':
         for (var t = 0; t < 20; t++) {
           var nx = me.x + (Math.random() - 0.5) * 8, ny = me.y + (Math.random() - 0.5) * 8;
-          if (!L.solid(nx, ny) && L.los(me.x, me.y, nx, ny)) { S.fx({ kind: 'ring', x: me.x, y: me.y, r: 0.8, color: '#a080ff', dur: 0.3 }); me.x = nx; me.y = ny; me.path = null; break; }
+          if (!L.solid(nx, ny) && (L.los(me.x, me.y, nx, ny) || S.blinkLand(L, me, nx, ny))) { S.fx({ kind: 'ring', x: me.x, y: me.y, r: 0.8, color: '#a080ff', dur: 0.3 }); me.x = nx; me.y = ny; me.path = null; break; }
         }
         break;
       case 'gold': S.dropGold(L, at.x, at.y, Math.max(1, Math.round(ilvl * (2 + Math.random() * 6)))); break;

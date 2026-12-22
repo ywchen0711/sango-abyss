@@ -55,14 +55,14 @@
     }
     if (T.move === 'drift' && moved && (me.ghostT = (me.ghostT || 0) - dt) <= 0) { me.ghostT = 0.18; CS.ghost(me, '#7a9a80', 0.3); }
     if (T.move === 'glide' && moved && (me.ghostT = (me.ghostT || 0) - dt) <= 0) { me.ghostT = 0.12; S.fx({ kind: 'dust', x: me.x, y: me.y + 0.35, dur: 0.35, color: '#6a8ab0' }); }
-    // 閃現 / 瞬移：沿著路徑跳過去 (中間要看得到)
+    // 閃現 / 瞬移：跳到路徑上直線距離內最遠的點 (可以飛越牆壁和高低差，抄掉繞路)
     var hop = T.move === 'blink' ? 3.2 : T.move === 'teleport' ? 5.5 : 0, pt = S.Para ? S.Para.trait() : 0;
     if (hop && me.path && me.path.length && me.busy <= 0 && me.hopCd <= 0 && !me.has('stun')) {
       var last = me.path[me.path.length - 1];
       if (dist(me, last) > (T.move === 'blink' ? 1.6 : 4)) {
         var k = -1;
-        for (var i = 0; i < me.path.length; i++) { var n = me.path[i]; if (dist(me, n) > hop) break; if (L.los(me.x, me.y, n.x, n.y)) k = i; }
-        if (k >= 0) {
+        for (var i = 0; i < me.path.length; i++) { var n = me.path[i]; if (dist(me, n) <= hop) k = i; }
+        if (k >= 0 && dist(me, me.path[k]) > 0.9) {
           var to = me.path[k];
           CS.ghost(me, T.move === 'blink' ? '#6a4a7a' : '#5a7ab0', 0.55);
           if (T.move === 'teleport') S.fx({ kind: 'ring', x: me.x, y: me.y, r: 0.7, color: '#6a8ad0', dur: 0.3 });

@@ -546,7 +546,19 @@
                      color: o.color, t: 0, once: !o.dur, fire: o.fire, warn: o.warn });
   }
   S.areaAt = areaAt;
-  S.moveToward = moveToward; S.tryMove = tryMove; S.baseMonAI = monsterAI;   // 怪物行為模式 (monai.js) 用
+  S.moveToward = moveToward;
+  // 閃現的落點：要是空地，而且從那裡走得回原本的地方 (不會被困在封閉的高台或牆裡的空洞)；不行就沿著來的方向往回找
+  S.blinkLand = function (L, me, x, y, ang) {
+    var a = ang != null ? ang : Math.atan2(y - me.y, x - me.x), d = Math.hypot(x - me.x, y - me.y);
+    for (var back = 0; back <= d; back += 0.35) {
+      var nx = x - Math.cos(a) * back, ny = y - Math.sin(a) * back;
+      if (L.solid(nx, ny)) continue;
+      if (Math.hypot(nx - me.x, ny - me.y) < 1.2) return { x: nx, y: ny };
+      var p = S.findPath(L, nx, ny, me.x, me.y, 6000);
+      if (p && p.length) return { x: nx, y: ny };
+    }
+    return null;
+  }; S.tryMove = tryMove; S.baseMonAI = monsterAI;   // 怪物行為模式 (monai.js) 用
   function nova(src, r, pkFn, o, color) {
     S.fx({ kind: 'ring', x: src.x, y: src.y, r: r, color: color, dur: 0.35 });
     enemiesOf(src.side).forEach(function (e) { if (dist(e, src) <= r && G.L.los(src.x, src.y, e.x, e.y) && (!S.Terrain || S.Terrain.sameLevel(src, e))) S.hit(src, e, pkFn(), o); });   // 地波：不上下峭壁
@@ -700,6 +712,11 @@
         }
         if (sk.blink && G.L.solid(tx, ty) && G.L.solid(ex, ey)) { me.mp += mp; return false; }
         if (sk.blink && !G.L.solid(tx, ty) && d0 <= range) { ex = tx; ey = ty; }
+        if (sk.blink) {                         // 閃現：飛越牆壁和高低差，但不會落在走不出去的地方
+          var land = S.blinkLand(G.L, me, ex, ey, ang);
+          if (!land) { me.mp += mp; return false; }
+          ex = land.x; ey = land.y;
+        }
         S.fx({ kind: 'line', x: me.x, y: me.y, x2: ex, y2: ey, color: sk.blink ? '#a0c0ff' : '#f0e0a0', dur: 0.25 });
         me.x = ex; me.y = ey; me.path = null;
         me.busy = sk.blink ? st.castTime : 0.3;
