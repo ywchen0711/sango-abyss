@@ -22,8 +22,9 @@ await page.evaluate(() => { const G = Sango.G; G.me.x = 31.5; G.me.y = 13.5; G.r
 await wait(2500);
 const out = await page.evaluate(() => { const L = Sango.G.L; return { relief: !!L.relief, region: L.region, name: L.areaName }; });
 ok(out.relief && out.region === 0, 'walk out of camp east gate -> ' + JSON.stringify(out));
-// 六個地區：生成、連通 (西入口 → 東出口)、地標高度
-for (let ri = 0; ri < 12; ri++) {
+const Sango_N = await page.evaluate(() => Sango.Relief.WORLD.length);
+// 地區：生成、連通 (西入口 → 東出口)、地標高度
+for (let ri = +(process.argv[3] || 0); ri < (process.argv[4] ? +process.argv[4] : Sango_N); ri++) {
   const r = await page.evaluate((ri) => { const S = Sango, G = S.G; G.me.hp = G.me.maxHp = 1e9;
     const t0 = performance.now(); S.Relief.go(ri, 0, 'wp'); const gen = performance.now() - t0; const L = G.L;
     const d = L.dist(L.westIn.x, L.westIn.y), e = L.eastIn, roads = L.objs.filter(o => o.kind === 'road');

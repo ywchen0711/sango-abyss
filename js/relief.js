@@ -1,5 +1,5 @@
 /*
- * 天下行：走出營地東門就到大地圖。六個相連的平面地區 (往東一直走就到下一區)，
+ * 天下行：走出營地東門就到大地圖。一串相連的地區 (往東一直走就到下一區)：前六區之後是世界奇景，
  * 地圖裡有真正的高低差：每格有高度 L.z (每層 = 半格)，萬里長城、階梯金字塔、石像島、巨石陣、
  * 四十層高的螺旋雪峰、火山。畫的時候一排一排由北往南畫，人物跟著排序，被高的地形擋住。
  * 高度差超過 1 層的相鄰格會變成峭壁 (tile 2：擋路不擋視線)，只能走坡道、石階上下。
@@ -12,8 +12,9 @@
 
   // ======================= 地面材質 =======================
   var M = { grass: 0, dirt: 1, sand: 2, rock: 3, brick: 4, sandstone: 5, water: 6, snow: 7, lava: 8, slab: 9, ash: 10, step: 11, ice: 12, moor: 13, gold: 14,
-            redrock: 15, sinter: 16, algaeY: 17, algaeO: 18, spring: 19, marble: 20, karst: 21, desert: 22, granite: 23, board: 24, hedge: 25 };
-  function wet(m) { return m === M.water || m === M.lava || m === M.spring; }
+            redrock: 15, sinter: 16, algaeY: 17, algaeO: 18, spring: 19, marble: 20, karst: 21, desert: 22, granite: 23, board: 24, hedge: 25,
+            terrace: 26, travertine: 27, redstone: 28, savanna: 29, falls: 30 };
+  function wet(m) { return m === M.water || m === M.lava || m === M.spring || m === M.falls; }
   R.M = M;
   // top: [底色, 雜色, 亮點]   face: [底色, 暗, 亮]
   var MAT = [
@@ -42,7 +43,12 @@
     { top: ['#cdb48a', '#c2a87e', '#dac29a'], face: ['#b09060', '#86683e', '#c4a474'], pat: 'soil' },        // 沙漠土
     { top: ['#c0a47c', '#b49870', '#d0b48c'], face: ['#a88a62', '#7a6244', '#bc9e76'], pat: 'rock' },        // 花崗岩
     { top: ['#8a6a44', '#7a5c3a', '#a07e54'], face: ['#5a4028', '#3a2818', '#6e4e30'], pat: 'plank' },       // 木棧道
-    { top: ['#3a6a2a', '#325e24', '#4e8238'], face: ['#2e5420', '#1e3a14', '#3e6a2c'], pat: 'hedge' }        // 樹籬
+    { top: ['#3a6a2a', '#325e24', '#4e8238'], face: ['#2e5420', '#1e3a14', '#3e6a2c'], pat: 'hedge' },       // 樹籬
+    { top: ['#5e8a3e', '#557e38', '#6e9a4a'], face: ['#7a766c', '#4e4a44', '#948f84'], pat: 'terrace' },     // 梯田 (石砌邊)
+    { top: ['#c8b898', '#bcac8c', '#d8caac'], face: ['#b4a282', '#6a5c46', '#cab898'], pat: 'arcade' },      // 石灰華 (競技場的拱廊)
+    { top: ['#a85a40', '#9c5238', '#b8694c'], face: ['#8a4632', '#5e2e20', '#a45840'], pat: 'block' },       // 紅砂岩
+    { top: ['#b0a058', '#a49450', '#c0b06a'], face: ['#8a6a44', '#5e462c', '#9e7c52'], pat: 'soil' },        // 乾草原
+    { top: ['#4a7a9a', '#3e6e8e', '#6a96b0'], face: ['#7a98ac', '#5a7a90', '#9ab4c4'], pat: 'curtain' }      // 瀑布頂的水 (側面是水簾)
   ];
   function h2(x, y, k) { var h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
   var tcache = {};
@@ -84,6 +90,22 @@
       for (y = 0; y < 8; y++) for (x = 0; x < 16; x++) { var rk = h2(x, y + (lv & 1) * 8, m + 60); if (rk < 0.14) { g.fillStyle = P.face[1]; g.fillRect(x, y, 1, 1); } else if (rk > 0.92) { g.fillStyle = P.face[2]; g.fillRect(x, y, 1, 1); } }
       if (P.pat === 'karst') { g.fillStyle = P.face[1]; for (x = 1 + (lv & 1) * 2; x < 16; x += 4) g.fillRect(x, 0, 1, 6 + (x & 1) * 2); if (h2(lv, 3, m) < 0.4) { g.fillStyle = '#4e7a3a'; g.fillRect((lv * 7) % 12, 0, 3, 2); } }
       if (P.pat === 'plank') { g.fillStyle = P.face[1]; g.fillRect(0, 3, 16, 1); g.fillRect(0, 7, 16, 1); }
+      return (tcache[k] = c);
+    }
+    if (P.pat === 'terrace') {                     // 梯田：亂石砌的牆
+      for (y = 0; y < 8; y += 4) for (x = ((y >> 2) + lv) & 1 ? -3 : 0; x < 16; x += 6) { g.fillStyle = P.face[2]; g.fillRect(x + 1, y, 4, 1); g.fillStyle = P.face[1]; g.fillRect(x, y + 3, 6, 1); g.fillRect(x, y, 1, 4); }
+      return (tcache[k] = c);
+    }
+    if (P.pat === 'arcade') {                      // 一層拱、一層柱：疊起來像競技場的拱廊
+      g.fillStyle = P.face[2]; g.fillRect(0, 0, 16, 1);
+      g.fillStyle = P.face[1];
+      if (lv & 1) { g.fillRect(4, 3, 8, 5); g.fillRect(5, 2, 6, 1); g.fillRect(6, 1, 4, 1); }
+      else { g.fillRect(4, 0, 8, 6); g.fillStyle = P.face[2]; g.fillRect(0, 7, 16, 1); }
+      return (tcache[k] = c);
+    }
+    if (P.pat === 'curtain') {                     // 水簾：一條一條往下的水
+      for (x = 0; x < 16; x++) { var cv = h2(x, lv & 1, 91); g.fillStyle = cv < 0.3 ? P.face[1] : cv > 0.8 ? P.face[2] : P.face[0]; g.fillRect(x, 0, 1, 8); }
+      g.fillStyle = 'rgba(200,214,222,0.3)'; g.fillRect((lv * 5) % 14, 0, 1, 8); g.fillRect((lv * 11 + 7) % 14, 2, 1, 6);
       return (tcache[k] = c);
     }
     if (P.pat === 'brick') { g.fillStyle = P.face[1]; g.fillRect(0, 3, 16, 1); g.fillRect(0, 7, 16, 1); for (x = (lv & 1) * 4; x < 16; x += 8) { g.fillRect(x, 0, 1, 3); g.fillRect(x + 4, 4, 1, 3); } g.fillStyle = P.face[2]; g.fillRect(0, 0, 16, 1); }
@@ -268,6 +290,95 @@
       r(19, 4, 1, 16, '#5a3a20');
     } }
   };
+  // ---- 第二批世界奇景的地標 ----
+  function R2(g) { return function (x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }; }
+  function E2(g) { return function (x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.283); g.fill(); }; }
+  function lotus(r, cx, by, hgt, wid, C) {            // 吳哥的蓮花苞塔：一層一層往上收，頂端是尖苞
+    var n = Math.floor(hgt / 6);
+    for (var i = 0; i < n; i++) {
+      var w = Math.round(wid * (1 - i / (n + 1.5))), y = by - (i + 1) * 6;
+      r(cx - (w >> 1), y, w, 6, C[0]); r(cx - (w >> 1), y, w, 1, C[2]); r(cx + (w >> 1) - 2, y, 2, 6, C[1]); r(cx - (w >> 1) + 2, y + 3, w - 4, 1, C[1]);
+    }
+    var tw = Math.max(3, Math.round(wid * 0.25)); r(cx - (tw >> 1), by - n * 6 - 7, tw, 7, C[0]); r(cx - 1, by - n * 6 - 10, 2, 3, C[2]);
+  }
+  LM.angkor = { w: 7, ih: 5.6, foot: 2, draw: function (g) {          // 吳哥窟：五座蓮花塔、迴廊
+    var r = R2(g), C = ['#8e8472', '#5e574a', '#aaa08a'], D = '#3a342c';
+    r(4, 64, 104, 26, C[0]); r(4, 64, 104, 2, C[2]); r(102, 64, 6, 26, C[1]);
+    for (var x = 8; x < 104; x += 8) { r(x, 72, 4, 14, D); r(x, 71, 4, 1, C[1]); }        // 迴廊的柱間
+    r(46, 70, 20, 20, D); r(48, 68, 16, 2, D);
+    lotus(r, 20, 64, 30, 18, C); lotus(r, 92, 64, 30, 18, C); lotus(r, 38, 62, 38, 20, C); lotus(r, 74, 62, 38, 20, C); lotus(r, 56, 64, 54, 26, C);
+    r(52, 30, 8, 6, D); r(54, 28, 4, 2, D);
+    r(0, 88, 112, 2, '#4a443a');
+  } };
+  LM.facetower = { w: 2.4, ih: 4, foot: 1, draw: function (g, v) {   // 巴戎寺的佛面塔
+    var r = R2(g), C = ['#8a806c', '#5a5446', '#a69c86'];
+    r(6, 40, 26, 24, C[0]); r(6, 40, 26, 1, C[2]); r(28, 40, 4, 24, C[1]); r(15, 50, 8, 14, '#3a342c');
+    r(9, 18, 20, 22, C[0]); r(9, 18, 3, 22, C[2]); r(26, 18, 3, 22, C[1]);
+    r(12, 24, 5, 2, C[1]); r(21, 24, 5, 2, C[1]); r(13, 27, 3, 1, '#3a342c'); r(22, 27, 3, 1, '#3a342c');   // 半閉的眼
+    r(18, 26, 2, 6, C[1]); r(15, 34, 8, 2, C[1]); r(16, 34, 6, 1, '#6e4a3a');                                   // 鼻、微笑
+    r(11, 12, 16, 6, C[0]); r(14, 7, 10, 5, C[0]); r(17, 3, 4, 4, C[2]);
+    if (v % 2) { r(6, 30, 4, 10, '#4e6e36'); r(28, 20, 3, 8, '#4e6e36'); }                                     // 爬滿的樹根和苔
+  } };
+  LM.pagoda = { w: 2.6, ih: 5, foot: 1, draw: function (g) {          // 五重塔
+    var r = R2(g), RED = '#9a3428', RL = '#b04a36', ROOF = '#3a3e46', RF = '#545a64';
+    r(10, 70, 22, 8, '#7a7468'); r(10, 70, 22, 1, '#9a9488');
+    for (var i = 0; i < 5; i++) {
+      var y = 60 - i * 12, w = 22 - i * 2, x = 21 - (w >> 1);
+      r(x, y, w, 10, RED); r(x, y, 2, 10, RL); r(x + w - 3, y, 3, 10, '#6e2018'); r(x + 4, y + 3, w - 8, 4, '#3a1a14');
+      var rw = w + 12, rx = 21 - (rw >> 1); r(rx, y - 3, rw, 3, ROOF); r(rx, y - 3, rw, 1, RF); r(rx - 2, y - 5, 3, 2, ROOF); r(rx + rw - 1, y - 5, 3, 2, ROOF);
+    }
+    r(20, 0, 2, 10, '#8a7a4a'); for (var k = 0; k < 4; k++) r(18, 2 + k * 2, 6, 1, '#8a7a4a');
+  } };
+  LM.torii = { w: 2.6, ih: 3, foot: 1, draw: function (g) {           // 鳥居
+    var r = R2(g), RED = '#9e3a2a', RL = '#b8523e', DK = '#2a2420';
+    r(8, 12, 4, 36, RED); r(8, 12, 1, 36, RL); r(30, 12, 4, 36, RED); r(30, 12, 1, 36, RL);
+    r(2, 4, 38, 4, DK); r(0, 2, 4, 3, DK); r(38, 2, 4, 3, DK); r(4, 8, 34, 3, RED); r(6, 15, 30, 3, RED); r(19, 11, 4, 5, RED);
+    r(7, 46, 6, 2, DK); r(29, 46, 6, 2, DK);
+  } };
+  LM.stonehut = { w: 2.4, ih: 2.2, foot: 1, draw: function (g, v) {   // 馬丘比丘的石屋 (沒有屋頂的石牆，梯形門窗)
+    var r = R2(g), S0 = '#8e8a7e', S1 = '#6a665c', S2 = '#a8a498', K = '#2e2c28';
+    r(3, 12, 32, 22, S0); r(3, 12, 32, 1, S2); r(31, 12, 4, 22, S1);
+    for (var y = 15; y < 34; y += 4) for (var x = 3 + ((y >> 2) & 1) * 3; x < 33; x += 6) { r(x, y, 5, 1, S1); r(x, y - 3, 1, 3, S1); }
+    g.fillStyle = K; g.beginPath(); g.moveTo(14, 34); g.lineTo(16, 20); g.lineTo(22, 20); g.lineTo(24, 34); g.fill();
+    g.beginPath(); g.moveTo(6, 24); g.lineTo(7, 17); g.lineTo(11, 17); g.lineTo(12, 24); g.fill();
+    if (v % 2) { r(3, 4, 6, 8, S0); r(3, 4, 6, 1, S2); r(29, 6, 6, 6, S0); }
+    else { r(12, 6, 14, 6, S0); r(12, 6, 14, 1, S2); }
+  } };
+  LM.arch = { w: 3.8, ih: 3.8, foot: 1, draw: function (g) {          // 凱旋門 (三個拱)
+    var r = R2(g), S0 = '#c4b494', S1 = '#8e7e62', S2 = '#d8caac', K = '#3e362a';
+    r(2, 14, 58, 46, S0); r(2, 14, 58, 1, S2); r(56, 14, 4, 46, S1); r(0, 8, 62, 7, S0); r(0, 8, 62, 1, S2); r(0, 14, 62, 1, S1);
+    function arc(cx, by, w, h) { g.fillStyle = K; g.beginPath(); g.moveTo(cx - w / 2, by); g.lineTo(cx - w / 2, by - h + w / 2); g.arc(cx, by - h + w / 2, w / 2, 3.1416, 0); g.lineTo(cx + w / 2, by); g.fill(); }
+    arc(31, 60, 16, 30); arc(12, 60, 8, 18); arc(50, 60, 8, 18);
+    [6, 20, 40, 54].forEach(function (x) { r(x, 18, 3, 42, S2); r(x + 2, 18, 1, 42, S1); });
+    r(10, 2, 42, 6, S0); r(10, 2, 42, 1, S2); r(20, 4, 22, 2, S1);
+  } };
+  LM.taj = { w: 7, ih: 6.6, foot: 2, draw: function (g) {             // 泰姬瑪哈陵：洋蔥頂、兩座小亭、四根宣禮塔
+    var r = R2(g), e = E2(g), W0 = '#d2cec2', W1 = '#a8a294', W2 = '#e0dcd0', K = '#4a463e', IN = '#8a6a4a';
+    r(4, 96, 104, 10, W1); r(4, 96, 104, 1, W2);
+    [[8, 30], [104, 30], [22, 40], [90, 40]].forEach(function (m) {
+      var x = m[0], top = m[1]; r(x - 3, top, 6, 96 - top, W0); r(x - 3, top, 2, 96 - top, W2); r(x + 2, top, 1, 96 - top, W1);
+      for (var y = top + 14; y < 96; y += 18) r(x - 4, y, 8, 2, W1);
+      r(x - 5, top - 2, 10, 3, W1); e(x, top - 5, 4, 4, W0); r(x, top - 12, 1, 4, '#9a8a5a');
+    });
+    r(30, 50, 52, 46, W0); r(30, 50, 52, 1, W2); r(78, 50, 4, 46, W1);
+    g.fillStyle = K; g.beginPath(); g.moveTo(48, 96); g.lineTo(48, 66); g.quadraticCurveTo(56, 54, 64, 66); g.lineTo(64, 96); g.fill();
+    r(50, 70, 12, 2, IN); r(36, 62, 6, 10, K); r(70, 62, 6, 10, K); r(36, 80, 6, 10, K); r(70, 80, 6, 10, K);
+    r(44, 56, 24, 1, IN); r(44, 56, 1, 40, IN); r(67, 56, 1, 40, IN);
+    r(42, 42, 28, 8, W0); r(42, 42, 28, 1, W2);
+    e(56, 30, 16, 16, W0); e(52, 26, 9, 10, W2); e(62, 34, 6, 8, W1);
+    g.fillStyle = W0; g.beginPath(); g.moveTo(48, 18); g.lineTo(56, 6); g.lineTo(64, 18); g.fill();
+    r(55, 0, 2, 8, '#9a8a5a'); r(53, 3, 6, 1, '#9a8a5a');
+    [[36, 46], [76, 46]].forEach(function (c) { r(c[0] - 5, c[1], 10, 6, W0); e(c[0], c[1] - 2, 5, 5, W0); e(c[0] - 1, c[1] - 3, 3, 3, W2); });
+  } };
+  LM.tajgate = { w: 4, ih: 3.6, foot: 1, draw: function (g) {         // 紅砂岩大門
+    var r = R2(g), e = E2(g), R0 = '#a65a40', R1 = '#7a3e2a', R3 = '#c07258', W0 = '#d2cec2', K = '#3a2820';
+    r(2, 16, 60, 42, R0); r(2, 16, 60, 1, R3); r(58, 16, 4, 42, R1);
+    g.fillStyle = K; g.beginPath(); g.moveTo(24, 58); g.lineTo(24, 34); g.quadraticCurveTo(32, 24, 40, 34); g.lineTo(40, 58); g.fill();
+    r(20, 26, 24, 1, W0); r(20, 26, 1, 32, W0); r(43, 26, 1, 32, W0);
+    [8, 50].forEach(function (x) { r(x, 30, 6, 8, K); r(x, 44, 6, 8, K); });
+    for (var x = 6; x < 60; x += 6) { e(x + 2, 13, 3, 3, W0); r(x, 13, 5, 3, R0); }
+    [[4, 8], [60, 8]].forEach(function (c) { r(c[0] - 3, c[1], 6, 8, R0); e(c[0], c[1], 4, 4, W0); });
+  } };
   R.LM = LM;
   // ---- 世界奇景用的景物 (32×40，底部中心 (16, 37))：第一次建地圖時接到 S.propImg 上 ----
   var NEWP = {
@@ -300,6 +411,24 @@
         for (var y = p[1] + 5; y < 36; y += 7) r(p[0] - 1, y, 5, 1, '#3a6a28');
         r(p[0] + 3, p[1] + 4, 5, 2, '#4e8a36'); r(p[0] - 5, p[1] + 10, 5, 2, '#4e8a36'); r(p[0] + 3, p[1] + 16, 4, 2, '#3a6a28');
       });
+    },
+    sakura: function (r, e, v) {                     // 櫻花 (淡粉，不刺眼)
+      r(14, 18, 4, 19, '#4a3428'); r(14, 18, 1, 19, '#6a4c3a'); r(10, 20, 6, 2, '#4a3428'); r(18, 16, 6, 2, '#4a3428');
+      e(16, 13, 13, 9, '#8a5e6a'); e(15, 11, 11, 7, '#a87e8a'); e(11, 9, 5, 4, '#b8909a'); e(21, 14, 5, 3, '#9a6e7a');
+      for (var k = 0; k < 5; k++) r(6 + ((k * 7 + v * 3) % 20), 24 + (k % 3) * 4, 2, 1, '#a87e8a');
+    },
+    cypress: function (r, e, v) {                    // 絲柏
+      r(15, 32, 2, 5, '#4a3a26');
+      e(16, 20, 5, 14, '#24401e'); e(15, 18, 4, 12, '#365a2a'); e(14, 14, 2, 6, '#4a6e36');
+    },
+    baobab: function (r, e, v) {                     // 猴麵包樹：粗胖的樹幹，頂上短短的枝
+      r(10, 14, 12, 23, '#8a7058'); r(10, 14, 3, 23, '#a48a70'); r(19, 14, 3, 23, '#6a5442');
+      r(6, 10, 3, 6, '#7a624c'); r(12, 7, 2, 8, '#7a624c'); r(18, 8, 2, 7, '#7a624c'); r(23, 10, 3, 6, '#7a624c');
+      e(7, 9, 4, 2, '#5a7a3a'); e(13, 6, 4, 2, '#4a6a30'); e(19, 7, 4, 2, '#5a7a3a'); e(25, 9, 4, 2, '#4a6a30');
+    },
+    acacia: function (r, e, v) {                     // 金合歡：平頂的傘狀樹冠
+      r(15, 16, 2, 21, '#5a4632'); r(11, 14, 6, 2, '#5a4632'); r(16, 12, 7, 2, '#5a4632');
+      e(16, 10, 14, 4, '#3e5a2a'); e(16, 9, 12, 3, '#5a7a3a');
     },
     ruincol: function (r, e, v) {                    // 斷掉的大理石柱
       var hgt = [24, 14, 30, 18][v % 4];
@@ -356,7 +485,25 @@
       mobs: ['apeGreen', 'spiderGreen', 'batGreen', 'treantPurple', 'ogreGreen', 'snake', 'beetleGreen', 'mushroomRed'] },
     { name: '桂林山水', key: 'gl', lvl: 68, theme: 0, mark: '象鼻山', base: 'grass', amp: 2, road: 'dirt', props: ['bamboo', 'oak'], dens: 0.012,
       desc: '漓江兩岸一座座圓圓的石灰岩山，江上漂著竹筏，象鼻山把鼻子伸進江裡喝水。',
-      mobs: ['toadBlue', 'slimeGreen', 'treantBlue', 'apeBlue', 'batBlue', 'ogreBlue', 'fireTiger', 'demonArcher'] }
+      mobs: ['toadBlue', 'slimeGreen', 'treantBlue', 'apeBlue', 'batBlue', 'ogreBlue', 'fireTiger', 'demonArcher'] },
+    { name: '吳哥窟', key: 'angkor', lvl: 74, theme: 1, mark: '吳哥窟', base: 'grass', amp: 2, road: 'dirt', props: ['palm', 'oak'], dens: 0.02,
+      desc: '叢林裡的石砌神殿：護城河圍著三層台基和五座蓮花塔，北邊叢林裡是刻著微笑佛面的巴戎寺。',
+      mobs: ['apeGreen', 'hydraGreen', 'centipedeGreen', 'snake', 'spiderPurple', 'wraithGreen', 'raptorGreen', 'mantisGreen'] },
+    { name: '富士山', key: 'fuji', lvl: 80, theme: 4, mark: '富士山頂', base: 'grass', amp: 2, road: 'dirt', props: ['sakura', 'pine'], dens: 0.012,
+      desc: '山頂積雪的圓錐火山，登山道一圈圈繞到火山口的鳥居；山腳是河口湖和五重塔，櫻花開滿山坡。',
+      mobs: ['snowWolf', 'iceWitch', 'raptorBlue', 'crystalBlue', 'wraithBlue', 'mantisBlue', 'jellyBlue', 'iceBear'] },
+    { name: '馬丘比丘', key: 'machu', lvl: 86, theme: 1, mark: '天空之城', base: 'moor', amp: 3, road: 'dirt', props: ['pine', 'boulder'], dens: 0.01,
+      desc: '山脊上的石城：一層層石砌梯田爬上山，山頂是沒有屋頂的石屋群，背後聳立著華納比丘峰。',
+      mobs: ['raptorRed', 'apeRed', 'golemGreen', 'urchinGreen', 'batRed', 'centipedeRed', 'mantisRed', 'ogreGreen'] },
+    { name: '羅馬競技場', key: 'colos', lvl: 92, theme: 2, mark: '競技場', base: 'grass', amp: 1, road: 'slab', props: ['cypress', 'oak'], dens: 0.008,
+      desc: '拱廊外牆圍成的橢圓大競技場，看台一圈圈往上；旁邊的古羅馬廣場只剩斷柱，遠處立著凱旋門。',
+      mobs: ['ironRider', 'ogreRed', 'mammothRed', 'tombGuard', 'demonRider', 'skelBow', 'ghost', 'scorpionRed'] },
+    { name: '維多利亞瀑布', key: 'vic', lvl: 98, theme: 0, mark: '維多利亞瀑布', base: 'savanna', amp: 2, road: 'board', props: ['acacia', 'baobab'], dens: 0.01,
+      desc: '尚比西河在草原高原上一整排掉進橫切的深谷，水簾綿延；峽谷上架著大橋，四周是猴麵包樹。',
+      mobs: ['mammothGreen', 'hydraBlue', 'toadBlue', 'jellyBlue', 'raptorGreen', 'fireTiger', 'beetleBlue', 'urchinBlue'] },
+    { name: '泰姬瑪哈陵', key: 'taj', lvl: 104, theme: 3, mark: '泰姬瑪哈陵', base: 'desert', amp: 1, road: 'redstone', props: ['cypress', 'palm'], dens: 0.006,
+      desc: '白色大理石陵墓立在高台上，前面是長長的倒影水池和四分花園，北邊是亞穆納河。',
+      mobs: ['demonMage', 'flamePurple', 'wraithPurple', 'crystalPurple', 'jellyPurple', 'mammothPurple', 'hornbugPurple', 'golemPurple'] }
   ];
 
   function RNG(seed) { var s = seed >>> 0 || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return (s >>> 0) / 4294967296; }; }
@@ -739,6 +886,147 @@
         lord = { x: Math.floor(W * 0.52), y: ryF(Math.floor(W * 0.52)) + 6 };
         chestsAt.push({ x: Math.floor(W * 0.15), y: ryF(Math.floor(W * 0.15)) + 5 }, { x: Math.floor(W * 0.85), y: ryF(Math.floor(W * 0.85)) - 6 });
         lmPts.push(eh);
+      } else if (Wd.key === 'angkor') {
+        // ---- 吳哥窟：方形護城河、西邊的參道、三層台基上的五座蓮花塔；北邊叢林裡是巴戎寺的佛面塔 ----
+        var ak = { x: Math.floor(W * 0.56), y: Math.floor(H * 0.38) }, mrx = 30, mry = 22;
+        road = [[2, gyW], [Math.floor(W * 0.3), Math.floor(H * 0.8)], [Math.floor(W * 0.75), Math.floor(H * 0.82)], [W - 3, gyE]];
+        flat(ak.x, ak.y, mrx + 2, mrx + 8, 2);
+        for (y = ak.y - mry; y <= ak.y + mry; y++) for (x = ak.x - mrx; x <= ak.x + mrx; x++) {
+          if (!inb(x, y)) continue; var iak = I(x, y), exa = Math.abs(x - ak.x), eya = Math.abs(y - ak.y);
+          if (exa > mrx - 4 || eya > mry - 4) {
+            if (eya <= 1 && x < ak.x) { MT[iak] = M.sandstone; Z[iak] = 2; LMK[iak] = 1; }          // 西邊的參道
+            else { MT[iak] = M.water; Z[iak] = 1; L.tiles[iak] = 2; }                              // 護城河
+          } else { MT[iak] = M.grass; Z[iak] = 2; }
+        }
+        for (x = ak.x - mrx; x <= ak.x - 9; x++) for (var oak = -1; oak <= 1; oak++) { setZ(x, ak.y + oak, 2, M.sandstone, 1); LMK[I(x, ak.y + oak)] = 1; L.tiles[I(x, ak.y + oak)] = 0; }
+        [[16, 11], [12, 8], [8, 5]].forEach(function (T, n) {                                       // 三層台基 (每層 3 高)
+          for (var y = ak.y - T[1]; y <= ak.y + T[1]; y++) for (var x = ak.x - T[0]; x <= ak.x + T[0]; x++) { setZ(x, y, 2 + (n + 1) * 3, M.sandstone); LMK[I(x, y)] = 1; }
+        });
+        for (var sak = 0; sak <= 9; sak++) for (oak = -1; oak <= 1; oak++) setZ(ak.x - 17 + sak, ak.y + oak, Math.min(11, 2 + sak), M.step, 1);   // 西面的石階
+        landmark('angkor', ak.x + 1, ak.y - 1);
+        mark('吳哥窟', ak.x, ak.y + 7); mark('護城河', ak.x, ak.y + mry + 1);
+        L.trails = [[[Math.floor(W * 0.3), Math.floor(H * 0.8)], [ak.x - mrx - 4, ak.y + 10], [ak.x - mrx - 4, ak.y], [ak.x - mrx, ak.y]]];
+        var byk = Math.floor(H * 0.18);
+        for (var ftk = 0; ftk < 5; ftk++) { var fxk = Math.floor(W * (0.08 + ftk * 0.05)), fyk = byk + (ftk % 2) * 6; flat(fxk, fyk, 2, 4, Z[I(fxk, fyk)]); landmark('facetower', fxk, fyk, ftk); }
+        mark('巴戎寺・微笑佛面', Math.floor(W * 0.18), byk + 9);
+        for (var rck = 0; rck < 7; rck++) { var qxk = Math.floor(W * (0.08 + rnd() * 0.25)), qyk = Math.floor(H * (0.32 + rnd() * 0.22)); if (inb(qxk, qyk) && L.tiles[I(qxk, qyk)] === 0) { L.props.push({ kind: 'ruincol', x: qxk, y: qyk, v: rck }); L.tiles[I(qxk, qyk)] = 3; } }
+        lord = { x: ak.x - 6, y: ak.y + 2 };
+        chestsAt.push({ x: ak.x + 6, y: ak.y + 3 }, { x: Math.floor(W * 0.14), y: byk + 4 });
+        lmPts.push(ak);
+      } else if (Wd.key === 'fuji') {
+        // ---- 富士山：螺旋登山道繞到積雪的山頂火山口；山腳河口湖、五重塔 ----
+        var fj = { x: Math.floor(W * 0.6), y: Math.floor(H * 0.4) }, FR = 34, FZ = 44;
+        flat(fj.x, fj.y, FR + 1, FR + 6, 1);
+        spiral(fj.x, fj.y, FR, 8.5, FZ, M.snow, M.rock);
+        for (y = fj.y - FR; y <= fj.y + FR; y++) for (x = fj.x - FR; x <= fj.x + FR; x++) {
+          if (!inb(x, y)) continue; var ifj = I(x, y); if (!LMK[ifj]) continue;
+          MT[ifj] = Z[ifj] > FZ * 0.62 ? M.snow : Z[ifj] > FZ * 0.3 ? M.ash : M.rock;
+        }
+        landmark('torii', fj.x, fj.y - 1);
+        mark('富士山頂', fj.x, fj.y + 2); mark('登山口', fj.x + FR - 2, fj.y - 2);
+        var lkf = { x: Math.floor(W * 0.17), y: Math.floor(H * 0.3) };
+        water(lkf.x, lkf.y, 13, 7); mark('河口湖', lkf.x, lkf.y + 8);
+        var pgf = { x: Math.floor(W * 0.2), y: Math.floor(H * 0.86) };
+        for (y = pgf.y - 5; y <= pgf.y + 3; y++) for (x = pgf.x - 6; x <= pgf.x + 6; x++) if (inb(x, y)) { var ipf = I(x, y), dpf = Math.hypot(x - pgf.x, (y - pgf.y) * 1.4); if (dpf < 6) { Z[ipf] = Math.max(Z[ipf], Math.round(5 - dpf * 0.7)); LMK[ipf] = 1; } }
+        landmark('pagoda', pgf.x, pgf.y); mark('新倉山・五重塔', pgf.x, pgf.y + 2);
+        road = [[2, gyW], [Math.floor(W * 0.3), fj.y + FR + 3], [fj.x + FR + 4, fj.y + FR + 2], [fj.x + FR + 4, fj.y + 2], [W - 3, gyE]];
+        L.trails = [[[Math.floor(W * 0.3), fj.y + FR + 3], [pgf.x + 4, pgf.y + 2]]];
+        lord = { x: fj.x + 1, y: fj.y + 2 };
+        chestsAt.push({ x: fj.x - 1, y: fj.y + 2 }, { x: pgf.x - 3, y: pgf.y + 1 });
+        lmPts.push(fj, pgf);
+      } else if (Wd.key === 'machu') {
+        // ---- 馬丘比丘：一層層梯田爬上山脊，山頂廣場上的石屋群；南面一道長石階；北邊的華納比丘峰 ----
+        var mc = { x: Math.floor(W * 0.5), y: Math.floor(H * 0.46) }, TX = 30, TY = 16, NT = 9;
+        flat(mc.x, mc.y, TX + 3, TX + 9, 2);
+        for (y = mc.y - TY; y <= mc.y + TY; y++) for (x = mc.x - TX; x <= mc.x + TX; x++) {
+          if (!inb(x, y)) continue; var tqm = Math.max(Math.abs(x - mc.x) / TX, Math.abs(y - mc.y) / TY);
+          if (tqm > 1) continue; var tnm = Math.min(NT - 1, Math.floor((1 - tqm) * NT * 1.5)), itm = I(x, y);
+          Z[itm] = 2 + (tnm + 1) * 2; MT[itm] = tnm === NT - 1 ? M.grass : M.terrace; LMK[itm] = 1;
+        }
+        for (var stm = 1; stm <= 18; stm++) for (var om = -1; om <= 1; om++) setZ(mc.x + om, mc.y + 6 + stm, Math.max(2, 20 - stm), M.step, 1);
+        [[-9, -4, 0], [-5, -4, 1], [-1, -5, 0], [4, -4, 1], [8, -4, 0], [-8, 1, 1], [7, 1, 0], [10, -1, 1]].forEach(function (hq) { landmark('stonehut', mc.x + hq[0], mc.y + hq[1], hq[2]); });
+        mark('天空之城・馬丘比丘', mc.x, mc.y + 4);
+        var hpm = { x: mc.x + 22, y: Math.floor(H * 0.13) };
+        dome(hpm.x, hpm.y, 11, 34, M.karst, true); mark('華納比丘峰', hpm.x, hpm.y + 12);
+        road = [[2, gyW], [Math.floor(W * 0.3), mc.y + 28], [mc.x, mc.y + 27], [Math.floor(W * 0.75), mc.y + 27], [W - 3, gyE]];
+        L.trails = [[[mc.x, mc.y + 27], [mc.x, mc.y + 25]]];
+        lord = { x: mc.x, y: mc.y + 2 };
+        chestsAt.push({ x: mc.x - 11, y: mc.y }, { x: mc.x + 11, y: mc.y + 3 });
+        lmPts.push(mc, hpm);
+      } else if (Wd.key === 'colos') {
+        // ---- 羅馬競技場：橢圓形拱廊外牆、一圈圈的看台 (南北有石階)，路從東西兩個大門穿過競技場 ----
+        var co = { x: Math.floor(W * 0.5), y: Math.floor(H * 0.44) }, CX = 24, CY = 17, AX = 11, AY = 7;
+        var tierZ = function (x, y) {
+          var eo = Math.hypot((x - co.x) / CX, (y - co.y) / CY), ei = Math.hypot((x - co.x) / AX, (y - co.y) / AY);
+          if (eo > 1) return -1; if (ei <= 1) return 1; if (eo > 0.93) return 14;
+          return 2 + 2 * Math.max(0, Math.min(5, Math.floor(Math.min(1, (eo - 0.44) / 0.5) * 6)));
+        };
+        flat(co.x, co.y, CX + 2, CX + 6, 1);
+        for (y = co.y - CY - 1; y <= co.y + CY + 1; y++) for (x = co.x - CX - 1; x <= co.x + CX + 1; x++) {
+          if (!inb(x, y)) continue; var zc2 = tierZ(x, y), ico = I(x, y); if (zc2 < 0) continue;
+          Z[ico] = zc2; MT[ico] = zc2 === 1 ? M.sand : zc2 === 14 ? M.travertine : M.slab; LMK[ico] = 1;
+        }
+        for (x = co.x - CX - 1; x <= co.x + CX + 1; x++) for (var oco = -1; oco <= 1; oco++) { var igo = I(x, co.y + oco); if (Z[igo] > 1) { Z[igo] = 1; MT[igo] = M.slab; } }   // 東西大門的通道
+        [-1, 1].forEach(function (sd) {                                                                // 南北的石階：從場邊往外一路爬上看台
+          var prev = 1;
+          for (var k = 0; k < CY; k++) { var yy = co.y + sd * (AY + 1 + k), tz = tierZ(co.x, yy); if (tz < 0 || tz === 14) break; prev = Math.min(prev + 1, Math.max(tz, prev)); for (var o = 0; o <= 1; o++) setZ(co.x + o, yy, prev, M.step, 1); }
+        });
+        mark('羅馬競技場', co.x, co.y + 2);
+        var fo = { x: Math.floor(W * 0.18), y: Math.floor(H * 0.2) };
+        flat(fo.x, fo.y, 10, 14, 1);
+        for (y = fo.y - 6; y <= fo.y + 6; y++) for (x = fo.x - 11; x <= fo.x + 11; x++) if (inb(x, y)) { MT[I(x, y)] = M.slab; LMK[I(x, y)] = 1; }
+        [[-9, -4], [-5, -4], [-1, -4], [3, -4], [7, -4], [-9, 3], [-4, 3], [6, 3], [9, 2]].forEach(function (c, n) { var qx = fo.x + c[0], qy = fo.y + c[1]; L.props.push({ kind: 'ruincol', x: qx, y: qy, v: n }); L.tiles[I(qx, qy)] = 3; });
+        mark('古羅馬廣場', fo.x, fo.y + 7);
+        var acr = { x: Math.floor(W * 0.8), y: Math.floor(H * 0.74) };
+        flat(acr.x, acr.y, 3, 6, 1); landmark('arch', acr.x, acr.y); mark('凱旋門', acr.x, acr.y + 2);
+        road = [[2, gyW], [co.x - CX - 6, co.y], [co.x + CX + 6, co.y], [W - 3, gyE]];
+        L.trails = [[[co.x - CX - 6, co.y], [fo.x + 4, fo.y + 7]], [[co.x + CX + 6, co.y], [acr.x, acr.y + 3]]];
+        lord = { x: co.x, y: co.y + 2 };
+        chestsAt.push({ x: co.x - 5, y: co.y - 2 }, { x: fo.x, y: fo.y }, { x: co.x + 1, y: co.y - AY - 4 });
+        lmPts.push(co, fo, acr);
+      } else if (Wd.key === 'vic') {
+        // ---- 維多利亞瀑布：高原上的尚比西河整排掉進橫切的深谷 (水簾)；路從大橋過谷、從上游的橋過河 ----
+        var PZ = 14, gyv = function (x) { return Math.round(H * 0.5 + 3 * Math.sin(x / 19 + k0)); };
+        var rv = function (y) { return Math.round(W * 0.55 + 6 * Math.sin(y / 14 + k0)); };
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) Z[I(x, y)] = PZ + Math.floor(fbm(x, y, 20, k0) * 2);
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {                      // 河：上游窄，越接近谷口越寬
+          var hw = 5 + Math.max(0, y - 22) * 0.9; if (y >= gyv(x) - 3 || Math.abs(x - rv(y)) > hw) continue;
+          var irv = I(x, y); MT[irv] = M.water; Z[irv] = PZ - 1; L.tiles[irv] = 2;
+        }
+        for (x = 0; x < W; x++) {
+          for (var ogv = -2; ogv <= 2; ogv++) { var ygv = gyv(x) + ogv; if (!inb(x, ygv)) continue; var igv = I(x, ygv); MT[igv] = M.water; Z[igv] = 0; L.tiles[igv] = 2; }
+          var yt = gyv(x) - 3; if (inb(x, yt) && inb(x, yt - 1) && MT[I(x, yt - 1)] === M.water) { var itv = I(x, yt); MT[itv] = M.falls; Z[itv] = PZ - 1; L.tiles[itv] = 2; }   // 河水到谷緣：瀑布頂
+        }
+        var bxv = Math.floor(W * 0.22), rx0 = rv(gyv(rv(40)) - 4);
+        mark('維多利亞瀑布', rx0, gyv(rx0) + 4); mark('尚比西河', rv(14) + 9, 14); mark('維多利亞瀑布大橋', bxv + 3, gyv(bxv) + 4);
+        mark('魔鬼池', rx0 + 14, gyv(rx0 + 14) - 5);
+        road = [[2, gyW], [bxv - 6, gyv(bxv) + 12], [bxv, gyv(bxv) + 6], [bxv, gyv(bxv) - 6], [bxv + 10, 18], [Math.floor(W * 0.88), 18], [W - 3, gyE]];
+        lord = { x: Math.floor(W * 0.8), y: gyv(Math.floor(W * 0.8)) + 10 };
+        chestsAt.push({ x: Math.floor(W * 0.12), y: Math.floor(H * 0.2) }, { x: Math.floor(W * 0.85), y: Math.floor(H * 0.85) });
+        lmPts.push({ x: rx0, y: gyv(rx0) });
+      } else if (Wd.key === 'taj') {
+        // ---- 泰姬瑪哈陵：南邊紅砂岩大門 → 倒影水池與四分花園 → 北邊大理石高台上的陵墓，後面是亞穆納河 ----
+        var tj = { x: Math.floor(W * 0.55), y: Math.floor(H * 0.2) }, GW = 22, gTop = tj.y + 8, gBot = Math.floor(H * 0.72);
+        for (x = 0; x < W; x++) for (y = 0; y < Math.round(H * 0.06 + 2 * Math.sin(x / 15 + k0)); y++) { var iyt = I(x, y); MT[iyt] = M.water; Z[iyt] = 0; L.tiles[iyt] = 2; }
+        flat(tj.x, (gTop + gBot) / 2, GW + 2, GW + 8, 1);
+        for (y = gTop; y <= gBot; y++) for (x = tj.x - GW; x <= tj.x + GW; x++) { if (!inb(x, y)) continue; var itj = I(x, y); Z[itj] = 1; MT[itj] = M.grass; LMK[itj] = 1; }
+        for (y = gTop; y <= gBot; y++) for (var owt = -2; owt <= 2; owt++) setZ(tj.x + owt, y, 1, M.marble);
+        var midY = Math.round((gTop + gBot) / 2);
+        for (x = tj.x - GW; x <= tj.x + GW; x++) for (owt = -1; owt <= 1; owt++) setZ(x, midY + owt, 1, M.marble);
+        for (y = gTop + 5; y <= gBot - 3; y++) if (Math.abs(y - midY) > 3) { var ipw = I(tj.x, y); MT[ipw] = M.water; L.tiles[ipw] = 2; }     // 倒影水池
+        for (y = midY - 2; y <= midY + 2; y++) for (x = tj.x - 2; x <= tj.x + 2; x++) if (Math.abs(x - tj.x) + Math.abs(y - midY) <= 2) setZ(x, y, 2, M.marble);
+        for (y = gTop + 2; y < gBot - 1; y += 3) [-4, 4].forEach(function (dx) { var cx = tj.x + dx; if (Math.abs(y - midY) > 2 && inb(cx, y)) { L.props.push({ kind: 'cypress', x: cx, y: y, v: y }); L.tiles[I(cx, y)] = 3; } });
+        for (y = tj.y - 5; y <= tj.y + 5; y++) for (x = tj.x - 10; x <= tj.x + 10; x++) { setZ(x, y, 5, M.marble); if (inb(x, y)) { LMK[I(x, y)] = 1; L.tiles[I(x, y)] = 0; } }
+        for (var tst = 0; tst < 4; tst++) for (owt = -2; owt <= 2; owt++) setZ(tj.x + owt, tj.y + 6 + tst, 4 - tst, M.step, 1);
+        landmark('taj', tj.x, tj.y);
+        for (y = gBot + 1; y <= gBot + 2; y++) for (x = tj.x - GW - 1; x <= tj.x + GW + 1; x++) setZ(x, y, 1, M.redstone);
+        landmark('tajgate', tj.x, gBot + 2); for (owt = -1; owt <= 1; owt++) for (y = gBot + 1; y <= gBot + 3; y++) L.tiles[I(tj.x + owt, y)] = 0;
+        mark('泰姬瑪哈陵', tj.x, tj.y + 10); mark('倒影水池', tj.x + 4, midY + 6); mark('亞穆納河', Math.floor(W * 0.2), 8);
+        road = [[2, gyW], [Math.floor(W * 0.3), gBot + 9], [Math.floor(W * 0.8), gBot + 9], [W - 3, gyE]];
+        L.trails = [[[tj.x, gBot + 9], [tj.x, gBot + 4]]];
+        lord = { x: tj.x - 4, y: tj.y + 3 };
+        chestsAt.push({ x: tj.x + 7, y: tj.y + 3 }, { x: tj.x - GW + 2, y: gTop + 2 });
+        lmPts.push(tj);
       }
     }
 
@@ -912,7 +1200,7 @@
       g.drawImage(topTex(m, v), X, Y, tw, th);
       var zs = r + 1 < L.h ? Zz[i + W] : 0;
       if (z > zs) {
-        var fm = m === M.grass || m === M.moor || m === M.dirt ? (z - zs > 2 ? M.rock : m) : m === M.snow ? M.snow : m === M.gold ? M.sandstone : m === M.water ? M.rock : m === M.spring || m === M.algaeY || m === M.algaeO ? M.sinter : m === M.desert && z - zs > 2 ? M.granite : m;
+        var fm = m === M.grass || m === M.moor || m === M.dirt ? (z - zs > 2 ? M.rock : m) : m === M.snow ? M.snow : m === M.gold ? M.sandstone : m === M.water ? M.rock : m === M.falls ? M.falls : m === M.savanna && z - zs > 2 ? M.granite : m === M.spring || m === M.algaeY || m === M.algaeO ? M.sinter : m === M.desert && z - zs > 2 ? M.granite : m;
         var fh = Math.round(ET);
         for (var k = 0; k < z - zs; k++) g.drawImage(faceTex(fm, z - 1 - k), X, Y + th + k * fh, tw, fh + 1);
         g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(X, Y + th - 1, tw, Math.max(1, T / 16));
