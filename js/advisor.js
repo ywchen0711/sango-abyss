@@ -128,9 +128,13 @@
   function slotsFor(it) { return it.slot === 'ring1' ? ['ring1', 'ring2'] : [it.slot]; }
   A.bestGear = function (h, mode, opt) {
     var c = clone(h), pool = [];
+    // keepKind：武器只挑職業本來的類型 (近戰 / 遠程 / 法杖)
+    var wcat = function (it) { var W = S.WEAPONS[it.kind] || {}; return W.ranged ? 'r' : W.caster ? 'c' : 'm'; };
+    var want = opt && opt.keepKind && S.CLASSES[h.cls] ? wcat({ kind: S.CLASSES[h.cls].weapon }) : null;
+    var ok = function (it) { return usable(it, c) && (!want || it.slot !== 'weapon' || wcat(it) === want); };
     S.SLOT_KEYS.forEach(function (s) { if (h.equip[s]) pool.push({ it: h.equip[s], src: 'equip' }); });
-    h.inv.forEach(function (it) { if (usable(it, c)) pool.push({ it: it, src: 'inv' }); });
-    (opt && opt.noStash ? [] : h.stash || []).forEach(function (it) { if (usable(it, c)) pool.push({ it: it, src: 'stash' }); });
+    h.inv.forEach(function (it) { if (ok(it)) pool.push({ it: it, src: 'inv' }); });
+    (opt && opt.noStash ? [] : h.stash || []).forEach(function (it) { if (ok(it)) pool.push({ it: it, src: 'stash' }); });
     var base = evalHero(c, mode).score;
     // 先單件替換比一比，每個部位只留前 10 名
     var cand = {};
@@ -144,22 +148,33 @@
     });
     Object.keys(scored).forEach(function (s) { scored[s].sort(function (a, b) { return b.v - a.v; }); cand[s] = cand[s].concat(scored[s].slice(0, 10).map(function (x) { return x.p; })); });
     // 逐部位輪流換，直到沒有進步 (套裝、符文之語、流派的加成都會一起算進去)
-    var cur = clone(h), best = base;
-    for (var pass = 0; pass < 4; pass++) {
-      var improved = false;
-      S.SLOT_KEYS.forEach(function (s) {
-        cand[s].forEach(function (p) {
-          var it = p ? p.it : null;
-          if (it === cur.equip[s]) return;
-          if (it && S.SLOT_KEYS.some(function (o) { return o !== s && cur.equip[o] === it; })) return;
-          if (!it && !cur.equip[s]) return;
-          var t = clone(cur); t.equip[s] = it;
-          var v = evalHero(t, mode).score;
-          if (v > best * 1.0005) { best = v; cur = t; improved = true; }
+    // 從兩個起點各爬一次 (身上這套、每部位單換最好的那件拼成的一套)，取分數高的，比較不會卡在局部最好
+    function climb(cur) {
+      var best = evalHero(cur, mode).score;
+      for (var pass = 0; pass < 5; pass++) {
+        var improved = false;
+        S.SLOT_KEYS.forEach(function (s) {
+          cand[s].forEach(function (p) {
+            var it = p ? p.it : null;
+            if (it === cur.equip[s]) return;
+            if (it && S.SLOT_KEYS.some(function (o) { return o !== s && cur.equip[o] === it; })) return;
+            if (!it && !cur.equip[s]) return;
+            var t = clone(cur); t.equip[s] = it;
+            var v = evalHero(t, mode).score;
+            if (v > best * 1.0005) { best = v; cur = t; improved = true; }
+          });
         });
-      });
-      if (!improved) break;
+        if (!improved) break;
+      }
+      return { cur: cur, best: best };
     }
+    var seed = clone(h);
+    S.SLOT_KEYS.forEach(function (s) {
+      var top = (scored[s] || []).filter(function (x) { return !S.SLOT_KEYS.some(function (o) { return o !== s && seed.equip[o] === x.p.it; }); })[0];
+      if (top) seed.equip[s] = top.p.it;
+    });
+    var r1 = climb(clone(h)), r2 = climb(seed), R = r2.best > r1.best * 1.0005 ? r2 : r1;
+    var cur = R.cur, best = R.best;
     var srcOf = function (it) { return pool.filter(function (p) { return p.it === it; })[0] || { src: 'equip' }; };
     var changes = S.SLOT_KEYS.filter(function (s) { return cur.equip[s] !== h.equip[s]; }).map(function (s) {
       return { slot: s, from: h.equip[s] || null, to: cur.equip[s] || null, src: cur.equip[s] ? srcOf(cur.equip[s]).src : null };

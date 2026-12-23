@@ -16,6 +16,7 @@
     potHp: 10, potMp: 5,
     points: true,      // 自動配技能點、能力點
     equip: true,       // 自動換上更好的裝備
+    gmode: 'bal',      // 自動換裝的評估目標 (S.Advisor.MODES：bal / off / def / mf)
     clear: true,       // 清完整層才離開 (false：看到出口就走)
     plan: ''           // 照筆記本裡哪一則配裝建議走 (筆記 id；空的 = 內建判斷)
   };
@@ -106,38 +107,33 @@
   };
 
   // ---- 自動換裝 ----
-  function itemScore(it) {
-    if (!it) return -1;
-    var lg = it.lg ? (it.lg.fx.length * 0.25 + it.lg.rules.length * 0.2 + it.lg.cond.length * 0.1) * S.itemValue(it) : 0;
-    return S.itemValue(it) + lg + (it.dmg ? (it.dmg[0] + it.dmg[1]) * 15 : 0) + (it.def || 0) * 3;
-  }
-  A.equipBetter = function () {
-    var h = G.hero, changed = false, PN = S.Advisor && S.Advisor.planNote(h);
-    if (PN) {                    // 照計畫的模式 (輸出/防禦/尋寶/平衡) 用顧問的公式算最好的組合
-      var sig = h.inv.length + ':' + (h.inv[h.inv.length - 1] || {}).id + ':' + h.lvl + ':' + !!G.L.town;
-      if (sig === A.gearSig) return false;
-      A.gearSig = sig;
-      var plan = S.Advisor.bestGear(h, PN.plan.mode, { noStash: !G.L.town });
-      if (!plan.changes.length || plan.gain < 0.01) return false;
-      var n = S.Advisor.applyGear(plan);
-      if (n) G.msg('自動換裝（照筆記配裝，' + S.Advisor.MODES[PN.plan.mode].name + '）：' + plan.changes.map(function (c) { return c.to ? S.itemName(c.to) : '卸下' + S.SLOTS[c.slot]; }).join('、') + '　+' + (plan.gain * 100).toFixed(1) + '%', '#80e080');
-      return n > 0;
+  // 一律交給配裝模型 (S.Advisor.bestGear)：把每件候選裝備真的穿到模擬角色身上，
+  // 用遊戲本身的公式算技能每秒傷害、等效生命、抗性、套裝 / 符文之語 / 流派加成，選分數最高的整套。
+  // 武器只在職業本來的類型 (近戰 / 遠程 / 法杖) 裡挑，不會讓弓手拿劍、法師拿斧。
+  A.equipBetter = function (force) {
+    var h = G.hero, Adv = S.Advisor; if (!Adv) return false;
+    var PN = Adv.planNote(h), mode = PN ? PN.plan.mode : (Adv.MODES[A.cfg().gmode] ? A.cfg().gmode : 'bal');
+    var sig = h.inv.length + ':' + (h.inv[h.inv.length - 1] || {}).id + ':' + h.lvl + ':' + !!G.L.town + ':' + mode + ':' +
+      S.SLOT_KEYS.map(function (s) { return (h.equip[s] || {}).id || ''; }).join(',');
+    if (!force && sig === A.gearSig) return false;
+    A.gearSig = sig;
+    // 換完一輪後候選會變 (套裝湊齊、抗性補滿)，再算到沒有進步為止
+    var n = 0, names = [], b = null, f = null, gain = 1;
+    for (var round = 0; round < 3; round++) {
+      var plan = Adv.bestGear(h, mode, { noStash: !G.L.town, keepKind: true });
+      if (!plan.changes.length || plan.gain < 0.01) break;
+      var m = Adv.applyGear(plan); if (!m) break;
+      n += m; gain *= 1 + plan.gain; b = b || plan.before; f = plan.after;
+      plan.changes.forEach(function (c) { var t = c.to ? S.itemName(c.to) : '卸下' + S.SLOTS[c.slot]; if (names.indexOf(t) < 0) names.push(t); });
     }
-    for (var i = h.inv.length - 1; i >= 0; i--) {
-      var it = h.inv[i];
-      if (it.potion || h.lvl < it.req || !it.slot || it.pending) continue;
-      var slot = it.slot;
-      if (slot === 'ring1') slot = !h.equip.ring1 ? 'ring1' : !h.equip.ring2 ? 'ring2' : itemScore(h.equip.ring1) < itemScore(h.equip.ring2) ? 'ring1' : 'ring2';
-      var old = h.equip[slot];
-      // 換武器時不換掉遠近種類 (弓不換成劍)
-      if (old && slot === 'weapon' && S.WEAPONS[old.kind] && S.WEAPONS[it.kind] && !!S.WEAPONS[old.kind].ranged !== !!S.WEAPONS[it.kind].ranged) continue;
-      if (itemScore(it) > itemScore(old) * 1.05) {
-        h.equip[slot] = it; h.inv.splice(i, 1); if (old) h.inv.push(old);
-        G.msg('自動換上：' + S.itemName(it), S.itemColor(it)); changed = true;
-      }
+    if (n) {
+      G.msg('自動換裝（' + (PN ? '照筆記・' : '模型評估・') + Adv.MODES[mode].name + '）：' + names.join('、') +
+        '　評分 +' + ((gain - 1) * 100).toFixed(1) + '%（輸出 ' + pct(f.dmg / b.dmg) + '、生存 ' + pct(f.def.ehp / b.def.ehp) + '）', '#80e080');
+      A.gearSig = null;
     }
-    return changed;
+    return n > 0;
   };
+  function pct(r) { r = (r - 1) * 100; return (r >= 0 ? '+' : '') + r.toFixed(0) + '%'; }
 
   // ---- 營地：賣東西、補藥水、存倉庫 ----
   A.townService = function () {
@@ -485,6 +481,8 @@
       '</div>' +
       '<div class="auto-grid"><span>配裝依據</span>' + sel('plan', [['', '內建（自動判斷）']].concat((h.notes || []).filter(function (n) { return n.plan; }).map(function (n) { return [n.id, '筆記：' + n.title]; }))) + '</div>' +
       (S.Advisor && S.Advisor.planNote(h) ? '<p class="hint">自動練功會照這則筆記：依計畫順序點技能、照比例點屬性、用「' + S.Advisor.MODES[S.Advisor.planNote(h).plan.mode].name + '」模式的公式換裝、開計畫裡的光環。計畫用完會自動重算。</p>' : '<p class="hint">在配裝顧問按「存到筆記本」，就能在這裡指定自動練功照那則筆記的配裝走。</p>') +
+      (S.Advisor && !S.Advisor.planNote(h) ? '<div class="auto-grid"><span>換裝目標</span>' + sel('gmode', Object.keys(S.Advisor.MODES).map(function (k) { return [k, S.Advisor.MODES[k].name]; })) + '</div>' +
+        '<p class="hint">自動換裝由配裝模型決定：把背包裡每件裝備實際穿到角色身上，用遊戲公式算技能輸出、等效生命、抗性和套裝 / 符文之語加成，挑整套分數最高的；武器只在職業本來的類型裡挑。</p>' : '') +
       chk('clear', '清完整層才離開（不勾：看到出口就走）') + chk('points', '自動配技能點和能力點') + chk('equip', '自動換上更好的裝備') +
       '<div class="sellrow"><button data-autogo>' + (A.on ? '停止自動練功（A）' : '開始自動練功（A）') + '</button></div>';
   };
