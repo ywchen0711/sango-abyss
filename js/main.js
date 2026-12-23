@@ -10,11 +10,19 @@
 
   // ======================= 存檔 =======================
   function key(slot) { return 'abyss-slot-' + slot; }
-  S.loadSlot = function (slot) { try { return JSON.parse(localStorage.getItem(key(slot))); } catch (e) { return null; } };
+  // 裝備需求等級最高 99 (舊存檔裡超過的，讀檔時壓回 99)
+  function capReq(o) {
+    if (!o || typeof o !== 'object') return o;
+    if (Array.isArray(o)) { o.forEach(capReq); return o; }
+    if (typeof o.req === 'number' && o.req > S.REQ_MAX && 'q' in o) o.req = S.REQ_MAX;
+    for (var k in o) if (o[k] && typeof o[k] === 'object') capReq(o[k]);
+    return o;
+  }
+  S.loadSlot = function (slot) { try { return capReq(JSON.parse(localStorage.getItem(key(slot)))); } catch (e) { return null; } };
   // 共用寶箱：所有存檔共用，存在 localStorage 'abyss-shared'
   var SHARED_KEY = 'abyss-shared', SHARED_MAX = 1000;
   function sharedBox() {
-    if (!G.shared) { try { G.shared = compact(JSON.parse(localStorage.getItem(SHARED_KEY)) || []); } catch (e) { G.shared = []; } }
+    if (!G.shared) { try { G.shared = compact(capReq(JSON.parse(localStorage.getItem(SHARED_KEY)) || [])); } catch (e) { G.shared = []; } }
     return G.shared;
   }
   function SB() { return G.stashMode === 'shared' ? sharedBox() : G.hero.stash; }

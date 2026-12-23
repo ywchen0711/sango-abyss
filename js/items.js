@@ -249,7 +249,7 @@
     }
     if (it.q === 'normal' && !opts.plain && S.maybeSockets) S.maybeSockets(it);
     if (it.q === 'rare') it.rname = pick(['血', '魂', '影', '龍', '虎', '鳳', '鬼', '雷', '霜', '炎']) + pick(['之牙', '之刃', '之握', '之心', '之眼', '之魄', '之怒', '之誓']);
-    it.req = Math.max(1, Math.floor(ilvl * 0.9));                    // 需求等級只看掉落區域的難度 (物品等級)
+    it.req = Math.min(S.REQ_MAX, Math.max(1, Math.floor(ilvl * 0.9)));                    // 需求等級只看掉落區域的難度 (物品等級)
     it.aff.forEach(function (a) { if (a.lk > it.lk) it.lk = a.lk; });
     if (it.godBase) it.lk = 1;
     if (it.lk < 0.02) delete it.lk;
@@ -337,6 +337,7 @@
     if (it.gen && S.Legend) h += S.Legend.tooltip(it);
     if (it.sockets && S.socketTooltip) h += S.socketTooltip(it);
     if (it.q === 'set' && S.setTooltip) h += S.setTooltip(it, hero);
+    it.req = Math.min(S.REQ_MAX, it.req || 1);
     var low = hero && hero.lvl < it.req;
     h += '<div class="' + (low ? 'tt-bad' : 'tt-sub') + '">需求等級 ' + it.req + '</div>';
     h += '<div class="tt-sub">價值 ' + S.itemValue(it) + ' 金</div>';

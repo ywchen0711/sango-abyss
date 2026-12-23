@@ -19,6 +19,7 @@
 window.Abyss = window.Sango = window.Sango || {};
 (function (S) {
   'use strict';
+  S.REQ_MAX = 99;   // 裝備需求等級上限 (等級上限也是 99)
 
   S.ELEMS = { phys: '物理', fire: '火焰', cold: '冰冷', light: '閃電', poison: '毒素', magic: '魔法' };
   S.ELEM_COLOR = { phys: '#f0f0f0', fire: '#ff7020', cold: '#80d8ff', light: '#fff060', poison: '#80e040', magic: '#d080ff' };

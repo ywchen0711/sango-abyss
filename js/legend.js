@@ -240,7 +240,7 @@
   Lg.create = function (ilvl, opts) {
     opts = opts || {};
     var it = S.makeItem(ilvl, 'normal', { slot: opts.slot, kind: opts.kind, cls: opts.cls, plain: 1 });
-    it.q = 'unique'; it.gen = 1; it.aff = []; it.req = Math.max(1, Math.floor(ilvl * 0.85));
+    it.q = 'unique'; it.gen = 1; it.aff = []; it.req = Math.min(S.REQ_MAX, Math.max(1, Math.floor(ilvl * 0.85)));
     if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.25), Math.round(it.dmg[1] * 1.25)];
     if (it.def) it.def = Math.round(it.def * 1.25);
     it.ctx = opts.ctx || Lg.context(opts.src);

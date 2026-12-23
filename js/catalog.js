@@ -136,7 +136,7 @@
     if (!pool.length) return null;
     var U = pick(pool);
     var it = S.makeItem(ilvl, 'normal', { slot: U.slot, kind: U.kind, plain: 1 });
-    it.q = 'unique'; it.gen = 1; it.fixed = U.id; it.aff = []; it.req = Math.max(1, Math.floor(ilvl * 0.85));
+    it.q = 'unique'; it.gen = 1; it.fixed = U.id; it.aff = []; it.req = Math.min(S.REQ_MAX, Math.max(1, Math.floor(ilvl * 0.85)));
     if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.3), Math.round(it.dmg[1] * 1.3)];
     if (it.def) it.def = Math.round(it.def * 1.3);
     it.ctx = S.Legend.context(opts.src);
@@ -227,7 +227,7 @@
     var c = opts.piece != null ? [opts.set, opts.piece] : pick(cand), P = S.SETS[c[0]].pieces[c[1]];
     var it = S.makeItem(ilvl, 'normal', { slot: P.slot, kind: P.kind, plain: 1 });
     it.q = 'set'; it.set = c[0]; it.piece = c[1]; it.sname = P.name;
-    it.req = Math.max(1, Math.floor(ilvl * 0.8));
+    it.req = Math.min(S.REQ_MAX, Math.max(1, Math.floor(ilvl * 0.8)));
     if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.2), Math.round(it.dmg[1] * 1.2)];
     if (it.def) it.def = Math.round(it.def * 1.2);
     it.aff = statAff(P.stats, ilvl, 'set');

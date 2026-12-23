@@ -35,7 +35,7 @@
     it.sockets = Math.max(1, Math.min(mx, r < 0.3 ? 1 : r < 0.6 ? 2 : r < 0.82 ? 3 : r < 0.95 ? 4 : 5));
     it.runes = [];
   };
-  S.makeRune = function (i) { return { id: S.newId(), rune: i, q: 'normal', aff: [], req: S.RUNES[i].lvl }; };
+  S.makeRune = function (i) { return { id: S.newId(), rune: i, q: 'normal', aff: [], req: Math.min(S.REQ_MAX, S.RUNES[i].lvl) }; };
   // 掉落哪一種符石：越高級越稀有，而且不會掉超過怪物等級太多的
   S.rollRune = function (mlvl) {
     var top = 0; S.RUNES.forEach(function (r, i) { if (r.lvl <= mlvl + 4) top = i; });
@@ -162,7 +162,7 @@
     it.runes = it.runes || [];
     it.runes.push(runeItem.rune);
     it.aff.push(runeAff(it, runeItem.rune));
-    it.req = Math.max(it.req || 1, S.RUNES[runeItem.rune].lvl);
+    it.req = Math.min(S.REQ_MAX, Math.max(it.req || 1, S.RUNES[runeItem.rune].lvl));
     var W = S.runewordFor(it);
     if (W) {
       var ilvl = Math.max(W.lvl, it.ilvl || 1), cap = S.Legend.cap;
@@ -171,7 +171,7 @@
       var raw = { name: W.name, stats: [], effects: W.fx.map(function (f) { var o = JSON.parse(JSON.stringify(f)); if (o.val === 999) o.val = cap(o.stat, ilvl) * 0.7; return o; }), rules: W.rules };
       var out = S.Legend.sanitize(raw, { ilvl: ilvl, slot: it.slot, kind: it.kind, base: it.base, ctx: {} });
       it.lg = { fx: out.fx, rules: out.rules, cond: out.cond, lore: '', by: 'rw' };
-      it.req = Math.max(it.req, W.lvl);
+      it.req = Math.min(S.REQ_MAX, Math.max(it.req, W.lvl));
       // 跟傳奇一樣：整件威力等級 + 每條大範圍隨機 + 可能多一個特殊能力；極低機率「滅天」
       var lv0 = it.ilvl; it.ilvl = ilvl; it.lk0 = it.lk;
       S.Legend.luckify(it, S.Legend.power(ilvl, { p: 0.015 * (it.ap || 1) }), ['rw']);
@@ -184,7 +184,7 @@
     if (!it.sockets || !(it.runes || []).length) return false;
     it.aff = it.aff.filter(function (a) { return a.g !== 'rune' && a.g !== 'rw'; });
     it.runes = []; if (it.q === 'runeword') { it.q = 'normal'; delete it.rw; delete it.lg; delete it.plv; delete it.pwDone; if (it.mie) { delete it.mie; S.liftBase && S.liftBase(it, it.bl0 || it.bl); } delete it.bl0; delete it.lk; if (it.lk0) it.lk = it.lk0; delete it.lk0; }
-    it.req = Math.max(1, Math.floor((it.ilvl || 1) * 0.6));
+    it.req = Math.min(S.REQ_MAX, Math.max(1, Math.floor((it.ilvl || 1) * 0.6)));
     if (it.lk === 1 && !it.godBase && !it.mie && !it.aff.some(function (a) { return a.god || a.lk === 1; })) delete it.lk;   // 逆天符石碎掉了
     return true;
   };
