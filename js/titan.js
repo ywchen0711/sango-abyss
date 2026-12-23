@@ -16,30 +16,30 @@
   // ======================= 定義 =======================
   // acts: [動作, 距離, 權重, 冷卻秒]
   T.DEFS = {
-    turtle: { name: '玄甲巨龜', area: '龜眠深湖', act: 1, body: [8.5, 4.6], bodyAct: 'rockfall', bodyCd: 7,
-      desc: '背甲大得像一座島，睡在地底湖裡幾千年。龜首會咬、會吐寒氣，兩隻前足一踩地就震裂地面；甲殼一動，洞頂的落石就砸下來。',
+    turtle: { name: '玄甲巨龜', area: '龜眠深湖', act: 1, body: [8.5, 4.6], acts: ['rockfall', 'shellCharge', 'quakeRings'], bodyCd: 6.5, move: { spd: 0.7, heavy: 1, stride: 1.2 },
+      desc: '背甲大得像一座島，睡在地底湖裡幾千年。牠會一步一震地朝你走來；龜首會咬、會吐寒氣，前足一踩就震裂地面。大招：縮進甲殼整座衝撞過來 (地上會先畫出路線)、一腳踏出一圈圈有缺口的震波、甲殼一震洞頂落石。',
       parts: [
         { k: 'head', name: '龜首', draw: 'turtleHead', at: [0, 5.6], neck: [0, 3.2], hp: 16, dmg: 1.5, scale: 2.4, elem: 'cold', acts: [['bite', 3.6, 3, 2.4], ['breath', 9, 2, 4]] },
         { k: 'legL', name: '左前足', draw: 'turtleLeg', at: [-7.6, 3.4], hp: 10, dmg: 1.4, scale: 2.2, acts: [['stomp', 4.6, 1, 3.2]] },
         { k: 'legR', name: '右前足', draw: 'turtleLeg', at: [7.6, 3.4], hp: 10, dmg: 1.4, scale: 2.2, acts: [['stomp', 4.6, 1, 3.2]] }
       ] },
-    bones: { name: '萬骨巨像', area: '萬骨坑', act: 2, body: [8, 3.8], bodyAct: 'bonespikes', bodyCd: 8,
-      desc: '古戰場上萬具屍骨堆成的巨人，半截身子埋在土裡。巨顱會放魂彈、叫骷髏出來；兩隻骨手會往前拍、往旁邊掃；地上還會冒出一排排骨刺。',
+    bones: { name: '萬骨巨像', area: '萬骨坑', act: 2, body: [8, 3.8], acts: ['bonespikes', 'boneCage', 'crawlLunge'], bodyCd: 7, move: { spd: 0.9, lurch: 1, stride: 1.4 },
+      desc: '古戰場上萬具屍骨堆成的巨人，半截身子埋在土裡，用兩隻骨手拖著身體爬過來。巨顱會放魂彈、叫骷髏出來；骨手會拍、會掃。大招：撐起雙手整個撲過來、在你身邊圍出一圈只有一個缺口的骨牢、地上冒出一排排骨刺。',
       parts: [
         { k: 'skull', name: '巨顱', draw: 'skull', at: [0, 4.8], hp: 16, dmg: 1.4, scale: 2.5, elem: 'magic', acts: [['bolts', 9, 3, 2.6], ['summon', 12, 1, 9]] },
         { k: 'handL', name: '左骨手', draw: 'boneHand', at: [-7.2, 3.4], shoulder: [-3.6, -0.6], hp: 10, dmg: 1.6, scale: 2.2, acts: [['slam', 7, 2, 3.4], ['sweep', 3.8, 2, 3]] },
         { k: 'handR', name: '右骨手', draw: 'boneHand', at: [7.2, 3.4], shoulder: [3.6, -0.6], hp: 10, dmg: 1.6, scale: 2.2, acts: [['slam', 7, 2, 3.4], ['sweep', 3.8, 2, 3]] }
       ] },
-    worm: { name: '沙海巨蠕', area: '鳴沙巨坑', act: 3, body: [8.5, 3.5], bodyAct: 'sandspikes', bodyCd: 7,
+    worm: { name: '沙海巨蠕', area: '鳴沙巨坑', act: 3, body: [8.5, 3.5], acts: ['sandspikes', 'dive', 'quicksand'], bodyCd: 6.5, move: {},
       holes: [[-11.6, 1.8], [11.6, 1.8], [-5.5, 6.5], [5.5, 6.5], [0, 8.8]],
-      desc: '整座沙丘其實是牠盤起來的身體。蠕首和尾刺會鑽進沙裡，從別的洞冒出來 (冒出來前地上會先畫出範圍)；鑽進去的時候打不到。',
+      desc: '整座沙丘其實是牠盤起來的身體。蠕首和尾刺會鑽進沙裡，從別的洞冒出來；鑽進去的時候打不到。大招：整座沙丘沉進地底，沙脊追著你跑，再從你腳下爆出來；流沙漩渦把你往牠身邊吸；滿地沙刺。',
       parts: [
         { k: 'maw', name: '蠕首', draw: 'wormHead', hole: 1, burrow: 1, hp: 18, dmg: 1.5, scale: 2.4, elem: 'poison', acts: [['bite', 3.6, 3, 2.4], ['spit', 9, 2, 4]] },
         { k: 'tail', name: '尾刺', draw: 'wormTail', hole: 1, burrow: 1, hp: 12, dmg: 1.6, scale: 2.2, acts: [['sweep', 4, 2, 3], ['slam', 7, 2, 3.4]] }
       ] },
-    kraken: { name: '冰淵巨蛸', area: '碎冰淵', act: 4, body: [9, 4.5], bodyAct: 'iceshards', bodyCd: 7,
+    kraken: { name: '冰淵巨蛸', area: '碎冰淵', act: 4, body: [9, 4.5], acts: ['iceshards', 'iceCrack', 'whirl'], bodyCd: 6.5, move: { spd: 1.1, stride: 0.6 },
       holes: [[-11.8, 1.2], [11.8, 1.2], [-6.5, 6], [6.5, 6], [-2.5, 9], [2.5, 9]],
-      desc: '結冰的湖面下藏著一隻巨蛸。先打掉從冰洞伸出來的 4 隻觸手 (會換洞)，巨蛸之首才會破冰而出，牠會吐寒流、射冰錐。',
+      desc: '結冰的湖面下藏著一隻巨蛸，整片冰丘會在湖面上滑動。先打掉從冰洞伸出來的 4 隻觸手 (會換洞)，巨蛸之首才會破冰而出，牠會吐寒流、射冰錐。大招：冰面放射狀裂開、捲起漩渦把你吸過去、冰錐雨。',
       parts: [
         { k: 't1', name: '觸手', draw: 'tentacle', hole: 1, burrow: 1, hp: 7, dmg: 1.4, scale: 2.0, acts: [['slam', 7, 2, 3.2], ['sweep', 3.6, 2, 3]] },
         { k: 't2', name: '觸手', draw: 'tentacle', hole: 1, burrow: 1, hp: 7, dmg: 1.4, scale: 2.0, acts: [['slam', 7, 2, 3.2], ['sweep', 3.6, 2, 3]] },
@@ -47,8 +47,8 @@
         { k: 't4', name: '觸手', draw: 'tentacle', hole: 1, burrow: 1, hp: 7, dmg: 1.4, scale: 2.0, acts: [['slam', 7, 2, 3.2], ['sweep', 3.6, 2, 3]] },
         { k: 'mantle', name: '巨蛸之首', draw: 'mantle', phase: 1, at: [0, 5.6], hp: 20, dmg: 1.6, scale: 2.8, elem: 'cold', acts: [['breath', 9, 2, 3.6], ['bolts', 10, 2, 2.6], ['bite', 3.8, 2, 2.4]] }
       ] },
-    dragon: { name: '焚天三首龍', area: '龍骸熔湖', act: 5, body: [8, 4], bodyAct: 'firerain', bodyCd: 8,
-      desc: '盤在熔岩湖上的三首龍，三條長頸各自攻擊：炎首噴火、雷首招雷、毒首吐毒池。砍掉一顆頭，剩下的會更兇。',
+    dragon: { name: '焚天三首龍', area: '龍骸熔湖', act: 5, body: [8, 4], acts: ['firerain', 'flight', 'lavaRing'], bodyCd: 7, move: { spd: 0.8, heavy: 1, stride: 1.1 },
+      desc: '盤在熔岩湖上的三首龍，三條長頸各自攻擊：炎首噴火、雷首招雷、毒首吐毒池。砍掉一顆頭，剩下的會更兇。大招：展翅起飛越過你頭頂一路噴火再重重落地、拍擊熔岩捲起一圈圈火浪、振翅降下火雨。',
       parts: [
         { k: 'fire', name: '炎首', draw: 'dragonHead', crest: '#a8442a', at: [-5.2, 5.2], neck: [-2.5, -1.4], hp: 14, dmg: 1.5, scale: 2.3, elem: 'fire', acts: [['breath', 9, 3, 3.4], ['bite', 3.6, 2, 2.4]] },
         { k: 'light', name: '雷首', draw: 'dragonHead', crest: '#9a8a48', at: [0, 6.2], neck: [0, -2], hp: 14, dmg: 1.5, scale: 2.3, elem: 'light', acts: [['storm', 11, 3, 3.6], ['bite', 3.6, 2, 2.4]] },
@@ -71,8 +71,8 @@
     var s0 = wpo ? { x: wpo.x, y: wpo.y } : { x: L.start.x - 0.5, y: L.start.y + 0.5 };
     L.objs.push({ kind: 'up', x: s0.x, y: s0.y, to: A.from, side: id });
     // 競技場：以最遠點為中心挖一個大橢圓
-    var C = { x: Math.max(17, Math.min(L.w - 18, far.x)), y: Math.max(14, Math.min(L.h - 14, far.y)) };
-    var RX = 15.5, RY = 11.5, i, x, y;
+    var C = { x: Math.max(23, Math.min(L.w - 24, far.x)), y: Math.max(16, Math.min(L.h - 17, far.y)) };
+    var RX = 21, RY = 14.5, i, x, y;
     for (y = 0; y < L.h; y++) for (x = 0; x < L.w; x++) {
       if (Math.pow((x + 0.5 - C.x - 0.5) / RX, 2) + Math.pow((y + 0.5 - C.y - 0.5) / RY, 2) <= 1) { L.tiles[y * L.w + x] = 0; if (L.hgt) L.hgt[y * L.w + x] = 0; }
     }
@@ -82,19 +82,20 @@
       var px = Math.round(C.x + (far.x - C.x) * i / Math.max(1, n)), py = Math.round(C.y + (far.y - C.y) * i / Math.max(1, n));
       for (var yy = -1; yy <= 1; yy++) for (var xx = -1; xx <= 1; xx++) { var j = (py + yy) * L.w + px + xx; if (px + xx > 0 && py + yy > 0 && px + xx < L.w - 1 && py + yy < L.h - 1) { L.tiles[j] = 0; if (L.hgt) L.hgt[j] = 0; } }
     }
-    // 身體：擋路但不擋視線、不擋投射物 (tile 6)
-    var B = { x: C.x + 0.5, y: C.y + 0.5 - 4.5 };
-    for (y = 0; y < L.h; y++) for (x = 0; x < L.w; x++) {
-      if (Math.pow((x + 0.5 - B.x) / D.body[0], 2) + Math.pow((y + 0.5 - B.y) / D.body[1], 2) <= 1) L.tiles[y * L.w + x] = 6;
-    }
+    // 身體：擋路但不擋視線、不擋投射物 (tile 6)；會移動，所以格子由 bodyCells 每次重新蓋
+    var B = { x: C.x + 0.5, y: C.y + 0.5 - 5 };
     function inArena(o, m) { return Math.pow((o.x - C.x) / (RX + m), 2) + Math.pow((o.y - C.y) / (RY + m), 2) <= 1; }
     L.objs = L.objs.filter(function (o) { return o.kind === 'up' || !inArena(o, 2); });
     L.spawns = L.spawns.filter(function (s) { return !inArena(s, 4); });
     if (L.props) L.props = L.props.filter(function (p) { return !inArena(p, 1); });
-    L.dmap = L.dist(Math.floor(L.start.x), Math.floor(L.start.y));
     L.bake = null;
-    var holes = (D.holes || []).map(function (h) { return { x: B.x + h[0], y: B.y + h[1], used: null }; });
-    L.titan = { k: A.titan, def: D, bx: B.x, by: B.y, cx: C.x + 0.5, cy: C.y + 0.5, parts: [], hidden: [], phase: 0, t: 0, cd: 5, awake: false, dead: false, holes: holes, summons: 0 };
+    var holes = (D.holes || []).map(function (h) { return { ox: h[0], oy: h[1], x: B.x + h[0], y: B.y + h[1], used: null }; });
+    var Ti = L.titan = { k: A.titan, def: D, bx: B.x, by: B.y, cx: C.x + 0.5, cy: C.y + 0.5, parts: [], hidden: [], phase: 0, t: 0, cd: 5, awake: false, dead: false, holes: holes, summons: 0,
+      ar: { cx: C.x + 0.5, cy: C.y + 0.5, rx: RX, ry: RY }, cells: [], valid: [], dust: [], stepPh: 0, alt: 0, sink: 0, ghost: 0, mv: null,
+      dustC: { turtle: '#6a6050', bones: '#7a7464', worm: '#a08454', kraken: '#8a9aa6', dragon: '#4e3e34' }[A.titan] };
+    for (y = C.y - RY; y <= C.y + RY; y += 0.5) for (x = C.x - RX; x <= C.x + RX; x += 0.5) if (canBody(Ti, x + 0.5, y + 0.5)) Ti.valid.push({ x: x + 0.5, y: y + 0.5 });
+    bodyCells(L, Ti);
+    L.dmap = L.dist(Math.floor(L.start.x), Math.floor(L.start.y));
     L.sideBossAt = { x: C.x, y: C.y + 3 };
     return L;
   };
@@ -127,29 +128,59 @@
 
   T.update = function (L, dt) {
     var Ti = L.titan, me = G.me;
-    if (!Ti || Ti.dead || !me) return;
+    if (!Ti || !me) return;
     Ti.t += dt;
-    if (!Ti.awake) { if (!me.dead && Math.hypot(me.x - Ti.cx, me.y - Ti.cy) < 16) wake(L, Ti); return; }
-    // 鑽地的部位：時間到從別的洞冒出來 (先畫出範圍)
+    Ti.dust = Ti.dust.filter(function (d) { d.t -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.94; d.vy *= 0.94; d.z = Math.max(0, d.z + d.vz * dt); d.vz -= 2.5 * dt; return d.t > 0; });
+    if (Ti.dust.length > 260) Ti.dust.splice(0, Ti.dust.length - 260);
+    Ti.stomp = Math.max(0, (Ti.stomp || 0) - dt);
+    if (Ti.dead) return;
+    if (!Ti.awake) { if (!me.dead && Math.hypot(me.x - Ti.cx, me.y - Ti.cy) < 20) wake(L, Ti); return; }
+    // 收起來 / 鑽地的部位：時間到再冒出來 (鑽地的先在地上畫出範圍)
     Ti.hidden = Ti.hidden.filter(function (e) {
+      if (Ti.mv && ((e.tuck && Ti.mv.kind !== 'hold') || Ti.mv.kind === 'dive' || Ti.mv.kind === 'fly')) return true;
       e.hideT -= dt;
       if (e.hideT > 0) return true;
+      if (!e.part.hole) {
+        e.x = Ti.bx + e.part.at[0]; e.y = Ti.by + e.part.at[1]; e.tuck = 0; e.emerge = 0.4; e.cd = rnd(0.8, 1.6);
+        L.ents.push(e); return false;
+      }
       if (!e.next) {
         var h = freeHole(Ti, me); h.used = e; e.next = h;
         zone(e, h.x, h.y, 2.0, 0.9, 1.3, 'phys', TC.phys);
         e.hideT = 0.9; return true;
       }
-      e.x = e.next.x; e.y = e.next.y; e.hole = e.next; e.next = null; e.emerge = 0.6; e.cd = rnd(0.8, 1.6); e.burrowT = rnd(9, 13);
+      e.x = e.next.x; e.y = e.next.y; e.hole = e.next; e.next = null; e.tuck = 0; e.emerge = 0.6; e.cd = rnd(0.8, 1.6); e.burrowT = rnd(9, 13);
       L.ents.push(e); if (S.Wild) S.Wild.shakeT = 0.25;
       return false;
     });
     var live = alive(Ti);
     Ti.rage = 1 + 0.25 * (Ti.parts.length - live.length);
-    // 身體的大招
+    // 漩渦：把主角和召喚物往身體吸，邊緣一直冒出尖刺
+    if (Ti.pull) {
+      var Pp = Ti.pull, src = srcOf(Ti), D = Ti.def;
+      Pp.t -= dt; Pp.tick -= dt;
+      L.ents.forEach(function (u) {
+        if (u.dead || u.side === 1 || u.kind === 'npc' || u.kind === 'trap' || u.titan) return;
+        var dx = Ti.bx - u.x, dy = Ti.by - u.y, d = Math.hypot(dx, dy) || 1;
+        if (Math.hypot(dx / (D.body[0] + 1.2), dy / (D.body[1] + 1.2)) > 1) S.tryMove(L, u, dx / d * Pp.str * dt, dy / d * Pp.str * dt);
+      });
+      if (Pp.tick <= 0) {
+        Pp.tick = 0.7;
+        for (var q = 0; q < 4; q++) { var a = rnd(0, 6.283); zone(src, Ti.bx + Math.cos(a) * (D.body[0] + rnd(1, 3.5)), Ti.by + Math.sin(a) * (D.body[1] + rnd(1, 3)), 1.1, 0.7, 0.9, Pp.elem, TC[Pp.elem]); }
+      }
+      if (Math.random() < 0.6) { var a2 = rnd(0, 6.283), rr = rnd(1.5, 6); dust(Ti, Ti.bx + Math.cos(a2) * (D.body[0] + rr), Ti.by + Math.sin(a2) * (D.body[1] + rr * 0.8), 1, 0.6, Ti.dustC); }
+      if (Pp.t <= 0) Ti.pull = null;
+    }
+    // 移動：正在放大招就照大招的路線走，不然慢慢逼近主角
+    if (Ti.mv) MV[Ti.mv.kind](L, Ti, me, dt, Ti.mv);
+    else if (!me.dead) walk(L, Ti, me, dt);
+    // 身體的大招 (輪流放，不連續放同一招)
     Ti.cd -= dt;
-    if (Ti.cd <= 0 && !me.dead && Math.hypot(me.x - Ti.cx, me.y - Ti.cy) < 18 && live.length) {
+    if (!Ti.mv && Ti.cd <= 0 && !me.dead && Math.hypot(me.x - Ti.bx, me.y - Ti.by) < 24 && live.length) {
       Ti.cd = Ti.def.bodyCd * rnd(0.85, 1.2) / Math.sqrt(Ti.rage);
-      BODY[Ti.def.bodyAct](L, Ti, live, me);
+      var acts = Ti.def.acts.filter(function (a) { return a !== Ti.lastAct; }), A = pick(acts);
+      if (BODY[A](L, Ti, live, me) === false) { A = Ti.def.acts[0]; BODY[A](L, Ti, live, me); }
+      Ti.lastAct = A;
     }
     // 這一階段的部位全倒：下一階段或討伐成功
     if (!live.length && !Ti.hidden.length) {
@@ -163,10 +194,17 @@
 
   function defeat(L, Ti) {
     Ti.dead = true; L.sideClear = 1;
-    var x = Ti.cx, y = Ti.cy + 1, lv = Math.max(1, L.mlvl + 3), h = G.hero, src = { name: Ti.def.name, type: 'titanPart', boss: 1, lvl: lv };
+    Ti.mv = null; Ti.pull = null; Ti.tele = null; Ti.ridge = null; Ti.alt = 0; Ti.sink = 0; Ti.moving = 0; Ti.windup = 0;
+    if (Ti.ghost) { Ti.ghost = 0; moveBody(L, Ti, Ti.bx, Ti.by, 0); }
+    var spot = { x: Ti.cx, y: Ti.cy + 1 };
+    for (var rr = 0, fnd = 0; rr < 8 && !fnd; rr += 0.5) for (var aa = 0; aa < 6.283 && !fnd; aa += 0.5) {
+      var qx = Ti.bx + Math.cos(aa + 1.571) * rr, qy = Ti.by + Ti.def.body[1] + 1.6 + Math.sin(aa + 1.571) * rr * 0.6;
+      if (freeAt(L, qx, qy) && freeAt(L, qx + 2, qy + 0.5)) { spot = { x: qx, y: qy }; fnd = 1; }
+    }
+    var x = spot.x, y = spot.y, lv = Math.max(1, L.mlvl + 3), h = G.hero, src = { name: Ti.def.name, type: 'titanPart', boss: 1, lvl: lv };
     G.msg('討伐了 ' + Ti.def.name + '！巨獸倒下，留下一大堆寶物。', '#ffd070'); S.sound('win');
     if (S.Wild) S.Wild.shakeT = 1;
-    S.fx({ kind: 'ring', x: Ti.bx, y: Ti.by, r: 8, color: '#a08060', dur: 1.2 });
+    S.fx({ kind: 'ring', x: Ti.bx, y: Ti.by, r: 8, color: '#a08060', dur: 1.2 }); dust(Ti, Ti.bx, Ti.by + 2, 50, 4, Ti.dustC);
     var bonus = 3.5 + S.DIFFS[L.diff || 0].loot;
     S.dropItem(L, x, y, S.makeItem(lv, 'unique', { cls: h.cls, src: src }));
     S.dropItem(L, x, y, S.makeItem(lv, Math.random() < 0.5 ? 'unique' : 'set', { cls: h.cls, src: src }));
@@ -179,6 +217,220 @@
     L.objs.push({ kind: 'chest', x: x + 2, y: y + 0.5, rare: true, big: 1 });
     h.titans = h.titans || {}; h.titans[Ti.k] = (h.titans[Ti.k] || 0) + 1;
     G.save();
+  }
+
+  // ======================= 移動 =======================
+  // 身體是一塊會動的「擋路格」(tile 6)：每次移動就把舊的格子清掉、在新位置重新蓋上，
+  // 站在新格子上的單位被推到身體外面 (衝撞時還會受傷)。
+  function inAr(Ti, x, y) { var A = Ti.ar; return Math.pow((x - A.cx) / A.rx, 2) + Math.pow((y - A.cy) / A.ry, 2) <= 1; }
+  function canBody(Ti, x, y) {
+    var D = Ti.def, a, i;
+    for (a = 0; a < 16; a++) { var an = a / 16 * 6.283; if (!inAr(Ti, x + Math.cos(an) * (D.body[0] + 2.2), y + Math.sin(an) * (D.body[1] + 2.2))) return false; }
+    for (i = 0; i < Ti.holes.length; i++) { var h = Ti.holes[i]; if (!inAr(Ti, x + h.ox + Math.sign(h.ox) * 1.3, y + h.oy + 1.3)) return false; }
+    for (i = 0; i < D.parts.length; i++) { var P = D.parts[i]; if (P.at && !inAr(Ti, x + P.at[0] + Math.sign(P.at[0]) * 1.2, y + P.at[1] + 1.2)) return false; }
+    return true;
+  }
+  function nearestValid(Ti, x, y) {
+    var best = null, bd = 1e9;
+    Ti.valid.forEach(function (p) { var d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y); if (d < bd) { bd = d; best = p; } });
+    return best || { x: Ti.bx, y: Ti.by };
+  }
+  function bodyCells(L, Ti) {
+    var D = Ti.def, i, x, y;
+    for (i = 0; i < Ti.cells.length; i++) if (L.tiles[Ti.cells[i]] === 6) L.tiles[Ti.cells[i]] = 0;
+    Ti.cells = [];
+    if (Ti.ghost) return;
+    for (y = Math.floor(Ti.by - D.body[1] - 1); y <= Math.ceil(Ti.by + D.body[1] + 1); y++) for (x = Math.floor(Ti.bx - D.body[0] - 1); x <= Math.ceil(Ti.bx + D.body[0] + 1); x++) {
+      if (x < 1 || y < 1 || x >= L.w - 1 || y >= L.h - 1) continue;
+      var j = y * L.w + x;
+      if (L.tiles[j] !== 0) continue;
+      if (Math.pow((x + 0.5 - Ti.bx) / D.body[0], 2) + Math.pow((y + 0.5 - Ti.by) / D.body[1], 2) <= 1) { L.tiles[j] = 6; Ti.cells.push(j); }
+    }
+  }
+  function srcOf(Ti) { for (var i = 0; i < Ti.parts.length; i++) if (!Ti.parts[i].dead) return Ti.parts[i]; return Ti.parts[0]; }
+  function freeAt(L, x, y) { return !L.solid(x - 0.3, y - 0.3) && !L.solid(x + 0.3, y - 0.3) && !L.solid(x - 0.3, y + 0.3) && !L.solid(x + 0.3, y + 0.3); }
+  // 把壓在身體底下的單位推出去；crush = 傷害倍率 (衝撞、落地)
+  function pushOut(L, Ti, crush) {
+    var D = Ti.def, src = srcOf(Ti), mv = Ti.mv;
+    L.ents.forEach(function (u) {
+      if (u.titan || u.dead || u.kind === 'npc' || u.kind === 'trap') return;
+      var under = L.tiles[Math.floor(u.y) * L.w + Math.floor(u.x)] === 6;
+      var near = Math.pow((u.x - Ti.bx) / (D.body[0] + 0.7), 2) + Math.pow((u.y - Ti.by) / (D.body[1] + 0.7), 2) <= 1;
+      if (!under && !(crush && near)) return;
+      if (crush && src && u.side !== src.side && Ti.hitSet && Ti.hitSet.indexOf(u) < 0) {
+        Ti.hitSet.push(u); S.hit(src, u, pk(src, crush, 'phys'), {});
+        S.text && S.text(u, '輾壓', '#d08060', true); if (S.Wild) S.Wild.shakeT = 0.35;
+      }
+      if (!under) return;
+      // 衝撞時往兩旁推開，其他時候沿著身體往外推
+      var dx = (u.x - Ti.bx) / D.body[0], dy = (u.y - Ti.by) / D.body[1];
+      if (mv && mv.dx != null) { var s = (u.x - Ti.bx) * -mv.dy + (u.y - Ti.by) * mv.dx >= 0 ? 1 : -1; dx = -mv.dy * s + mv.dx * 0.3; dy = mv.dx * s + mv.dy * 0.3; }
+      var n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+      for (var k = 0; k < 16; k++) {
+        var a = Math.atan2(dy, dx) + (k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4 : 0);
+        for (var st = 0.3; st < 16; st += 0.3) {
+          var nx = u.x + Math.cos(a) * st, ny = u.y + Math.sin(a) * st;
+          if (L.solid(nx, ny) && L.tiles[Math.floor(ny) * L.w + Math.floor(nx)] !== 6) break;
+          if (freeAt(L, nx, ny)) { u.x = nx; u.y = ny; if (u === G.me) u.path = null; return; }
+        }
+      }
+    });
+  }
+  function moveBody(L, Ti, x, y, crush) {
+    Ti.bx = x; Ti.by = y;
+    Ti.holes.forEach(function (h) { h.x = x + h.ox; h.y = y + h.oy; });
+    bodyCells(L, Ti);
+    Ti.parts.forEach(function (e) {
+      if (e.dead) return;
+      if (e.part.hole) { if (e.hole && !e.next) { e.x = e.hole.x; e.y = e.hole.y; } }
+      else { e.x = x + e.part.at[0]; e.y = y + e.part.at[1]; }
+    });
+    if (!Ti.ghost) pushOut(L, Ti, crush);
+  }
+  // 收起部位 (縮進殼裡 / 鑽進沙裡 / 被帶上天)：打不到
+  function tuck(L, Ti, carry) {
+    Ti.parts.forEach(function (e) {
+      if (e.dead || L.ents.indexOf(e) < 0) return;
+      L.ents.splice(L.ents.indexOf(e), 1);
+      if (e.hole) e.hole.used = null;
+      e.tuck = 1; e.carry = carry ? 1 : 0; e.next = null; e.hideT = 0.5; Ti.hidden.push(e);
+    });
+  }
+  function endMv(L, Ti) {
+    Ti.mv = null; Ti.tele = null; Ti.hitSet = null; Ti.windup = 0;
+    Ti.hidden.forEach(function (e) { e.carry = 0; e.tuck = 0; e.hideT = Math.min(e.hideT, rnd(0.4, 0.8)); });
+  }
+  function dust(Ti, x, y, n, sp, col) {
+    for (var i = 0; i < n; i++) { var a = rnd(0, 6.283), v = rnd(0.3, 1) * (sp || 1.5); Ti.dust.push({ x: x + rnd(-0.6, 0.6), y: y + rnd(-0.3, 0.3), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, z: 0, vz: rnd(0.5, 2), t: rnd(0.5, 1), t0: 1, c: col }); }
+  }
+  // 平常：慢慢朝主角走過去 (蟲不走路，牠用鑽地移動)
+  function walk(L, Ti, me, dt) {
+    var D = Ti.def, M = D.move || {};
+    Ti.moving = 0;
+    if (!M.spd) return;
+    var dx = me.x - Ti.bx, dy = me.y - Ti.by;
+    if (Math.hypot(dx / (D.body[0] + 3), dy / (D.body[1] + 3)) < 1.3) return;      // 夠近了
+    var spd = M.spd * Math.sqrt(Ti.rage || 1);
+    if (M.lurch) spd *= Math.max(0, Math.sin(Ti.t * 2.2)) * 2.4;                     // 骨巨人：雙手一撐一拖
+    if (spd < 0.02) return;
+    var n = Math.hypot(dx, dy) || 1, nx = Ti.bx + dx / n * spd * dt, ny = Ti.by + dy / n * spd * dt;
+    if (!canBody(Ti, nx, ny)) { if (canBody(Ti, nx, Ti.by)) ny = Ti.by; else if (canBody(Ti, Ti.bx, ny)) nx = Ti.bx; else return; }
+    var ph0 = Ti.stepPh;
+    moveBody(L, Ti, nx, ny, 0);
+    Ti.moving = 1; Ti.stepPh += spd * dt * (M.stride || 1);
+    if (Math.floor(ph0) !== Math.floor(Ti.stepPh)) {                                  // 一步踩下去：地面一震、揚起塵土
+      if (M.heavy && S.Wild) S.Wild.shakeT = Math.max(S.Wild.shakeT || 0, 0.12);
+      var side = Math.floor(Ti.stepPh) % 2 ? 1 : -1;
+      dust(Ti, Ti.bx + side * D.body[0] * 0.6, Ti.by + D.body[1] * 0.8, 6, 1.6, Ti.dustC);
+      if (M.heavy) S.sound('hit', me);
+    }
+  }
+  // 移動中的狀態機
+  var MV = {
+    hold: function (L, Ti, me, dt, m) { m.t -= dt; if (m.t <= 0) endMv(L, Ti); },
+    // 衝撞：先蓄力 (地上畫出整條路線)，再沿直線衝過去
+    charge: function (L, Ti, me, dt, m) {
+      m.t += dt;
+      if (Ti.tele) Ti.tele.t = Math.min(1, (m.t + m.wind) / m.wind);
+      if (m.t < 0) { Ti.windup = 1; if (Math.random() < 0.3) dust(Ti, Ti.bx + rnd(-Ti.def.body[0], Ti.def.body[0]), Ti.by + Ti.def.body[1] * 0.8, 1, 1, Ti.dustC); return; }
+      Ti.windup = 0; Ti.tele = null;
+      var step = m.spd * dt, nx = Ti.bx + m.dx * step, ny = Ti.by + m.dy * step;
+      if (m.go >= m.len || !canBody(Ti, nx, ny)) {
+        if (S.Wild) S.Wild.shakeT = 0.7; S.sound('boom', me);
+        if (m.end) m.end(L, Ti, me);
+        endMv(L, Ti); return;
+      }
+      m.go += step; moveBody(L, Ti, nx, ny, m.mul); Ti.spin = (Ti.spin || 0) + dt * 14;
+      if (Math.random() < 0.7) dust(Ti, Ti.bx - m.dx * Ti.def.body[0] * 0.8 + rnd(-1, 1), Ti.by + Ti.def.body[1] * 0.7, 2, 2, Ti.dustC);
+    },
+    // 鑽地：整座沙丘沉下去，沙脊在地底追著主角跑，最後從腳下爆出來
+    dive: function (L, Ti, me, dt, m) {
+      if (m.st === 'sink') {
+        Ti.sink = Math.min(1, Ti.sink + dt / 1.0);
+        if (Math.random() < 0.8) dust(Ti, Ti.bx + rnd(-Ti.def.body[0], Ti.def.body[0]), Ti.by + rnd(0, Ti.def.body[1]), 2, 2, Ti.dustC);
+        if (Ti.sink >= 1) { Ti.ghost = 1; bodyCells(L, Ti); m.st = 'go'; Ti.ridge = { x: Ti.bx, y: Ti.by }; m.go = 0; }
+        return;
+      }
+      if (m.st === 'go') {
+        m.go += dt;
+        var tg = nearestValid(Ti, me.x, me.y - Ti.def.body[1] * 0.2), R = Ti.ridge, dx = tg.x - R.x, dy = tg.y - R.y, d = Math.hypot(dx, dy), sp = 8 * dt;
+        if (d > sp && m.go < 3.5) { R.x += dx / d * sp; R.y += dy / d * sp; if (Math.random() < 0.9) dust(Ti, R.x + rnd(-1.5, 1.5), R.y + rnd(-0.5, 0.5), 2, 1.4, Ti.dustC); if (S.Wild) S.Wild.shakeT = Math.max(S.Wild.shakeT || 0, 0.05); return; }
+        m.tx = tg.x; m.ty = tg.y; m.st = 'warn'; m.w = 1.15;
+        var src = srcOf(Ti), D = Ti.def;
+        for (var k = -2; k <= 2; k++) zone(src, tg.x + k * D.body[0] * 0.38, tg.y + (k % 2 ? 0.6 : 0), D.body[1] + 0.9 - Math.abs(k) * 0.5, 1.15, 1.7, 'phys', TC.phys, { any: 1 });
+        G.msg(D.name + '要從地底衝出來了！', '#c0a080');
+        return;
+      }
+      if (m.st === 'warn') {
+        m.w -= dt; Ti.ridge.x += (m.tx - Ti.ridge.x) * 0.2; Ti.ridge.y += (m.ty - Ti.ridge.y) * 0.2;
+        if (Math.random() < 0.9) dust(Ti, m.tx + rnd(-4, 4), m.ty + rnd(-1, 1.5), 2, 1.8, Ti.dustC);
+        if (m.w > 0) return;
+        Ti.ghost = 0; Ti.ridge = null; moveBody(L, Ti, m.tx, m.ty, 0); m.st = 'rise';
+        if (S.Wild) S.Wild.shakeT = 0.8; S.sound('boom', me);
+        dust(Ti, m.tx, m.ty + 1, 40, 4, Ti.dustC);
+        S.fx({ kind: 'ring', x: m.tx, y: m.ty, r: Ti.def.body[0] + 1, color: TC.phys, dur: 0.6 });
+        return;
+      }
+      Ti.sink = Math.max(0, Ti.sink - dt / 0.45);
+      if (!Ti.sink) endMv(L, Ti);
+    },
+    // 飛行：起飛 (腳下的格子空出來)，越過主角頭頂一路往下噴火，落地時砸出震波
+    fly: function (L, Ti, me, dt, m) {
+      var D = Ti.def, src = srcOf(Ti);
+      if (m.st === 'up') {
+        Ti.alt = Math.min(1, Ti.alt + dt / 0.8); Ti.flap = 1;
+        if (Math.random() < 0.8) dust(Ti, Ti.bx + rnd(-D.body[0], D.body[0]), Ti.by + D.body[1] * 0.8, 2, 3, Ti.dustC);
+        if (Ti.alt >= 1) { m.st = 'go'; var a = Math.atan2(me.y - Ti.by, me.x - Ti.bx), tg = nearestValid(Ti, me.x + Math.cos(a) * 7, me.y + Math.sin(a) * 5); m.tx = tg.x; m.ty = tg.y; m.drop = 0; m.go = 0; }
+        return;
+      }
+      if (m.st === 'go') {
+        var dx = m.tx - Ti.bx, dy = m.ty - Ti.by, d = Math.hypot(dx, dy), sp = 9 * dt;
+        m.go += dt; m.drop -= dt;
+        if (m.drop <= 0) { m.drop = 0.09; zone(src, Ti.bx + rnd(-1, 1), Ti.by + D.body[1] * 0.6 + rnd(-0.5, 0.5), 1.35, 0.35, 0.28, 'fire', TC.fire, { dur: 3 }); }
+        if (d > sp && m.go < 4) { moveBody(L, Ti, Ti.bx + dx / d * sp, Ti.by + dy / d * sp, 0); return; }
+        m.st = 'down'; zone(src, m.tx, m.ty + 0.5, D.body[0] * 0.75, 0.75, 1.6, 'phys', TC.fire, { any: 1 });
+        return;
+      }
+      Ti.alt = Math.max(0, Ti.alt - dt / 0.75);
+      if (!Ti.alt) {
+        Ti.ghost = 0; moveBody(L, Ti, Ti.bx, Ti.by, 0); Ti.flap = 0;
+        if (S.Wild) S.Wild.shakeT = 0.8; S.sound('boom', me);
+        dust(Ti, Ti.bx, Ti.by + D.body[1] * 0.8, 36, 4, Ti.dustC);
+        S.fx({ kind: 'ring', x: Ti.bx, y: Ti.by, r: D.body[0] + 2, color: TC.fire, dur: 0.6 });
+        endMv(L, Ti);
+      }
+    }
+  };
+  // 一圈一圈往外擴散的震波，每圈留一個缺口 (缺口的位置每圈都不一樣)
+  function rings(Ti, src, elem, radii, d0) {
+    var D = Ti.def, gap = rnd(0, 6.283);
+    radii.forEach(function (R, k) {
+      var rx = D.body[0] + R, ry = D.body[1] + R * 0.8, n = Math.round(6.283 * Math.sqrt((rx * rx + ry * ry) / 2) / 1.55);
+      for (var i = 0; i < n; i++) {
+        var a = i / n * 6.283, da = Math.abs(((a - gap) % 6.283 + 9.425) % 6.283 - 3.1416);
+        if (da < 0.5) continue;
+        zone(src, Ti.bx + Math.cos(a) * rx, Ti.by + Math.sin(a) * ry, 1.0, d0 + k * 0.6, 1.3, elem, TC[elem]);
+      }
+      G.later(d0 + k * 0.6, function () { if (S.Wild) S.Wild.shakeT = Math.max(S.Wild.shakeT || 0, 0.25); });
+      gap += rnd(1.6, 3.2) * (Math.random() < 0.5 ? 1 : -1);
+    });
+  }
+  function edgeR(D, a) { return 1 / Math.sqrt(Math.pow(Math.cos(a) / D.body[0], 2) + Math.pow(Math.sin(a) / D.body[1], 2)); }
+  function startCharge(L, Ti, me, o) {
+    var D = Ti.def, dx = me.x - Ti.bx, dy = me.y - Ti.by, n = Math.hypot(dx, dy) || 1;
+    dx /= n; dy /= n;
+    var len = 0;
+    while (len < o.max && canBody(Ti, Ti.bx + dx * (len + 0.5), Ti.by + dy * (len + 0.5))) len += 0.5;
+    if (len < 4) return false;
+    if (o.tuck) tuck(L, Ti, 0);
+    Ti.hitSet = [];
+    Ti.mv = { kind: 'charge', t: -o.wind, wind: o.wind, dx: dx, dy: dy, len: len, go: 0, spd: o.spd, mul: o.mul, end: o.end };
+    Ti.tele = { x0: Ti.bx, y0: Ti.by, x1: Ti.bx + dx * len, y1: Ti.by + dy * len, t: 0 };
+    return true;
+  }
+  function startPull(L, Ti, elem, dur, str) {
+    Ti.pull = { t: dur, str: str, elem: elem, tick: 0.3 };
+    Ti.mv = { kind: 'hold', t: dur };
   }
 
   // ======================= 攻擊 =======================
@@ -254,6 +506,66 @@
     },
     iceshards: function (L, Ti, live, me) {
       for (var i = 0; i < 6; i++) zone(live[0], me.x + (i ? rnd(-3, 3) : 0), me.y + (i ? rnd(-3, 3) : 0), 1.1, 1.1 + i * 0.08, 1.1, 'cold', TC.cold, { fall: 1 });
+    },
+    // ---- 特殊攻擊 (會移動的大招) ----
+    shellCharge: function (L, Ti, live, me) {
+      var ok = startCharge(L, Ti, me, { max: 26, wind: 1.2, spd: 10, mul: 2.0, tuck: 1, end: function (L, Ti, me) {
+        var s = srcOf(Ti); for (var i = 0; i < 5; i++) zone(s, me.x + (i ? rnd(-3, 3) : 0), me.y + (i ? rnd(-3, 3) : 0), 1.2, 0.8 + i * 0.1, 1.1, 'phys', TC.phys, { fall: 1 });
+      } });
+      if (!ok) return false;
+      G.msg(Ti.def.name + '縮進甲殼，整座龜殼要衝撞過來了！', '#c0a080');
+    },
+    quakeRings: function (L, Ti, live, me) {
+      Ti.mv = { kind: 'hold', t: 1.3 }; Ti.stomp = 1.0;
+      rings(Ti, live[0], 'phys', [1.5, 4.5, 7.5, 10.5], 1.0);
+      G.msg(Ti.def.name + '用力一踏，震波一圈圈擴散！(找缺口)', '#c0a080');
+    },
+    boneCage: function (L, Ti, live, me) {
+      var n = 16, gap = rnd(0, 6.283), cx = me.x, cy = me.y;
+      for (var i = 0; i < n; i++) {
+        var a = i / n * 6.283, da = Math.abs(((a - gap) % 6.283 + 9.425) % 6.283 - 3.1416);
+        if (da < 0.45) continue;
+        zone(live[0], cx + Math.cos(a) * 3.3, cy + Math.sin(a) * 3.3, 0.9, 1.4, 1.2, 'magic', TC.magic);
+      }
+      zone(live[0], cx, cy, 2.5, 2.1, 1.8, 'magic', TC.magic);
+      G.msg('地上冒出一圈骨牢，從缺口逃出去！', '#b0a0c8');
+    },
+    crawlLunge: function (L, Ti, live, me) {
+      if (!startCharge(L, Ti, me, { max: 9, wind: 0.8, spd: 7, mul: 1.4 })) return false;
+      var m = Ti.mv, t = m.wind + m.len / m.spd, s = live[0];
+      [-1, 1].forEach(function (sd) { zone(s, Ti.tele.x1 + sd * 7.2 + m.dx * 2, Ti.tele.y1 + 3.6 + m.dy * 2, 2.5, t + 0.1, 1.8, 'phys', TC.phys, { any: 1 }); });
+      G.msg(Ti.def.name + '撐起雙手，整個身體撲過來！', '#c0b8a0');
+    },
+    dive: function (L, Ti, live, me) {
+      tuck(L, Ti, 0); Ti.mv = { kind: 'dive', st: 'sink' };
+      G.msg(Ti.def.name + '整座沙丘沉了下去……地底有東西在移動！', '#c0a080');
+    },
+    quicksand: function (L, Ti, live, me) {
+      startPull(L, Ti, 'phys', 4, 2.1);
+      G.msg('流沙漩渦！' + Ti.def.name + '把四周的沙往身邊吸！', '#c0a080');
+    },
+    iceCrack: function (L, Ti, live, me) {
+      var D = Ti.def, a0 = Math.atan2(me.y - Ti.by, me.x - Ti.bx);
+      for (var k = 0; k < 7; k++) {
+        var a = a0 + (k - 3) * 0.5, r0 = edgeR(D, a) + 0.8;
+        for (var i = 0; i < 10; i++) zone(live[0], Ti.bx + Math.cos(a) * (r0 + i * 1.3), Ti.by + Math.sin(a) * (r0 + i * 1.3), 0.95, 0.8 + i * 0.08 + Math.abs(k - 3) * 0.12, 1.1, 'cold', TC.cold);
+      }
+      Ti.mv = { kind: 'hold', t: 1.0 }; Ti.stomp = 0.8;
+      G.msg('冰面一道道裂開！', '#a0c0d8');
+    },
+    whirl: function (L, Ti, live, me) {
+      startPull(L, Ti, 'cold', 3.6, 1.9);
+      G.msg('冰下的巨蛸捲起漩渦！', '#a0c0d8');
+    },
+    flight: function (L, Ti, live, me) {
+      Ti.ghost = 1; bodyCells(L, Ti); tuck(L, Ti, 1);
+      Ti.mv = { kind: 'fly', st: 'up' };
+      G.msg(Ti.def.name + '展翅起飛，一路噴火掠過！', '#e08050');
+    },
+    lavaRing: function (L, Ti, live, me) {
+      Ti.mv = { kind: 'hold', t: 1.3 }; Ti.stomp = 1.0;
+      rings(Ti, live[0], 'fire', [1.5, 4.5, 7.5, 10.5], 1.1);
+      G.msg(Ti.def.name + '拍擊熔岩，火浪一圈圈湧出！(找缺口)', '#e08050');
     },
     firerain: function (L, Ti, live, me) {
       for (var i = 0; i < 8; i++) zone(live[0], me.x + (i ? rnd(-4, 4) : 0), me.y + (i ? rnd(-4, 4) : 0), 1.2, 1.2 + i * 0.1, 1.2, 'fire', TC.fire, { fall: 1 });
@@ -359,7 +671,15 @@
           var x = s[0], y = s[1], r = s[2], pts = [];
           for (var k = 0; k < 6; k++) { var an = k / 6 * 6.283 + 0.52; pts.push(x + Math.cos(an) * r, y + Math.sin(an) * r * 0.62); }
           Pl(g, pts, '#2a3222'); var p2 = pts.map(function (v, i) { return i % 2 ? y + (v - y) * 0.8 - 2 : x + (v - x) * 0.82; }); Pl(g, p2, y < 80 ? '#5a6c44' : '#4c5c3a');
+          [0.62, 0.42].forEach(function (f, n) {                                               // 年輪
+            g.strokeStyle = n ? '#465636' : '#41502f'; g.lineWidth = 1.6; g.beginPath();
+            for (var q = 0; q < 6; q++) { var X1 = x + (p2[q * 2] - x) * f, Y1 = y - 2 + (p2[q * 2 + 1] - y + 2) * f; g[q ? 'lineTo' : 'moveTo'](X1, Y1); }
+            g.closePath(); g.stroke();
+          });
+          Pl(g, [x - r * 0.2, y - r * 0.24, x + r * 0.2, y - r * 0.24, x + r * 0.12, y - r * 0.1, x - r * 0.12, y - r * 0.1], y < 80 ? '#64784c' : '#566842');   // 甲片中央的亮面
+          Ln(g, [x + r * 0.3, y - r * 0.05, x + r * 0.55, y + r * 0.2], 1.2, '#2e3826');                                     // 刮痕
         });
+        for (var sc = 0; sc < 28; sc++) { var ax2 = 30 + (sc * 53) % 280, ay2 = 50 + (sc * 37) % 90; if (Math.pow((ax2 - 170) / 136, 2) + Math.pow((ay2 - 98) / 80, 2) < 0.9) R(g, ax2, ay2, 2, 1, '#3a4630'); }   // 細小的斑點
         [[120, 40, 14, 6], [220, 36, 18, 7], [70, 84, 12, 5], [262, 90, 14, 6], [150, 128, 16, 5]].forEach(function (m) { E(g, m[0], m[1], m[2], m[3], '#5a7234'); E(g, m[0] - 2, m[1] - 1, m[2] * 0.6, m[3] * 0.5, '#6a843e'); });   // 青苔
         [[112, 30, 12, 34], [206, 18, 10, 30], [246, 50, 9, 24], [150, 22, 7, 18]].forEach(function (s) {        // 背上長出的石筍
           Pl(g, [s[0] - s[2], s[1] + 6, s[0], s[1] - s[3] + 6, s[0] + s[2], s[1] + 6], '#5e5850'); Pl(g, [s[0], s[1] - s[3] + 6, s[0] + s[2], s[1] + 6, s[0] + 2, s[1] + 6], '#46423a');
@@ -404,14 +724,14 @@
     },
     kraken: function () {
       return { ax: 170, ay: 112, img: mk('b_kraken', 340, 190, function (g) {
-        E(g, 170, 118, 166, 74, '#c8d6e0'); E(g, 170, 112, 158, 68, '#8ea8b8'); E(g, 170, 108, 148, 62, '#9cb6c4');
+        E(g, 170, 118, 166, 74, '#a9b9c4'); E(g, 170, 112, 158, 68, '#7f97a6'); E(g, 170, 108, 148, 62, '#8ba3b2');
         g.globalAlpha = 0.36;                                                                  // 冰下的巨大身影
         E(g, 170, 100, 92, 46, '#283848');
         for (var k = 0; k < 6; k++) { var a = 0.4 + k * 0.45; Ln(g, [170 + Math.cos(a) * 70, 104 + Math.sin(a) * 24, 170 + Math.cos(a) * 130, 110 + Math.sin(a) * 50, 170 + Math.cos(a + 0.3) * 150, 104 + Math.sin(a + 0.3) * 56], 12, '#2c3c4c'); }
         E(g, 140, 96, 9, 5, '#7a7a5a'); E(g, 200, 96, 9, 5, '#7a7a5a');
         g.globalAlpha = 1;
         [[170, 108, 60, 40, 150, 70], [170, 108, 250, 60, 300, 90], [170, 108, 90, 150, 60, 160], [170, 108, 240, 150, 270, 165], [170, 108, 170, 40, 190, 50]].forEach(function (c) { Ln(g, c, 2, '#5a7888'); });   // 裂痕
-        [[30, 120, 18, 10], [312, 112, 16, 9], [100, 170, 20, 8], [250, 172, 18, 8], [60, 70, 14, 8], [290, 62, 12, 7]].forEach(function (s) { E(g, s[0], s[1], s[2], s[3], '#dce6ee'); E(g, s[0], s[1] + 3, s[2], s[3] * 0.5, '#b0c4d0'); });   // 雪堆、碎冰
+        [[30, 120, 18, 10], [312, 112, 16, 9], [100, 170, 20, 8], [250, 172, 18, 8], [60, 70, 14, 8], [290, 62, 12, 7]].forEach(function (s) { E(g, s[0], s[1], s[2], s[3], '#b9c6cf'); E(g, s[0], s[1] + 3, s[2], s[3] * 0.5, '#97abb8'); });   // 雪堆、碎冰
       }) };
     },
     dragon: function () {
@@ -485,6 +805,19 @@
         if (open) { Pl(g, [50, 78, 58, 90, 66, 78], '#1a1410'); }
       });
     },
+    dragonWing: function () {
+      return mk('p_dw', 196, 156, function (g) {
+        var S0 = [8, 134], W = [84, 26], T = [[190, 10], [182, 66], [156, 116], [108, 146], [46, 152]];
+        Pl(g, [S0[0], S0[1], W[0], W[1], T[0][0], T[0][1], T[1][0], T[1][1], T[2][0], T[2][1], T[3][0], T[3][1], T[4][0], T[4][1]], '#2e1614');
+        g.globalCompositeOperation = 'destination-out';                                       // 翼膜邊緣的弧形缺口
+        for (var i = 0; i < 4; i++) { var a = T[i], b = T[i + 1]; E(g, (a[0] + b[0]) / 2 + (a[0] > b[0] ? 10 : 0) + 6, (a[1] + b[1]) / 2 + 8, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.36, 12, '#000', Math.atan2(b[1] - a[1], b[0] - a[0])); }
+        g.globalCompositeOperation = 'source-over';
+        for (i = 0; i < 4; i++) Pl(g, [W[0], W[1], T[i][0] - 6, T[i][1] + 6, T[i + 1][0] - 10, T[i + 1][1] - 4], i % 2 ? '#3a1c18' : '#44221c');   // 翼膜的明暗
+        T.slice(0, 4).forEach(function (t) { Ln(g, [W[0], W[1], (W[0] + t[0]) / 2, (W[1] + t[1]) / 2 - 6, t[0], t[1]], 5, '#3e1c16'); Ln(g, [W[0], W[1] - 1, (W[0] + t[0]) / 2, (W[1] + t[1]) / 2 - 7, t[0], t[1] - 1], 2, '#6a3426'); });
+        Ln(g, [S0[0], S0[1], 40, 70, W[0], W[1]], 10, '#3e1c16'); Ln(g, [S0[0], S0[1] - 2, 40, 68, W[0], W[1] - 2], 5, '#5e2e22');   // 翼臂
+        Pl(g, [W[0] - 6, W[1], W[0] - 2, W[1] - 16, W[0] + 4, W[1] - 2], '#8a8070');          // 翼爪
+      });
+    },
     dragonHead: function (open, crest) {
       return mk('p_dh' + open + crest, 76, 66, function (g) {
         Ln(g, [22, 22, 8, 4, 2, 10], 6, '#7a7060'); Ln(g, [54, 22, 68, 4, 74, 10], 6, '#7a7060');   // 角
@@ -502,15 +835,48 @@
   T.partArt = PARTART;
 
   // ======================= 繪圖 =======================
-  // 地面：鑽洞、冰洞、身體的影子 (在單位之前畫)
+  // 地面：衝撞路線、地底的沙脊、漩渦、鑽洞、冰洞、身體的影子 (在單位之前畫)
   T.drawFloor = function (g, L, sx, sy, Tz, px) {
     var Ti = L.titan; if (!Ti) return;
-    var k = Tz / 16;
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(sx(Ti.bx), sy(Ti.by + Ti.def.body[1] * 0.7), (Ti.def.body[0] + 1) * Tz, Ti.def.body[1] * 0.5 * Tz, 0, 0, 6.283); g.fill();
+    var k = Tz / 16, D = Ti.def, sunk = Ti.k === 'worm' && (Ti.ghost || Ti.sink > 0.5);
+    if (!sunk) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(sx(Ti.bx), sy(Ti.by + D.body[1] * 0.7), (D.body[0] + 1) * Tz * (1 - (Ti.alt || 0) * 0.25), D.body[1] * 0.5 * Tz * (1 - (Ti.alt || 0) * 0.25), 0, 0, 6.283); g.fill(); }
+    if (Ti.tele) {                                                  // 衝撞路線：整條路都會被輾過
+      var tl = Ti.tele, a = Math.atan2(tl.y1 - tl.y0, tl.x1 - tl.x0), rp = edgeR(D, a + Math.PI / 2) + 0.6, rf = edgeR(D, a) + 0.6;
+      var ca = Math.cos(a), sa = Math.sin(a), qx = -sa * rp, qy = ca * rp;
+      var pts = [[tl.x0 + qx, tl.y0 + qy], [tl.x1 + qx + ca * rf * 0.5, tl.y1 + qy + sa * rf * 0.5], [tl.x1 - qx + ca * rf * 0.5, tl.y1 - qy + sa * rf * 0.5], [tl.x0 - qx, tl.y0 - qy]];
+      g.fillStyle = 'rgba(130,60,42,' + (0.08 + 0.12 * tl.t) + ')';
+      g.beginPath(); pts.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](sx(p[0]), sy(p[1])); }); g.closePath(); g.fill();
+      g.beginPath(); g.ellipse(sx(tl.x1 + ca * rf * 0.5), sy(tl.y1 + sa * rf * 0.5), rf * Tz * Math.abs(ca) + rp * Tz * Math.abs(sa), rp * Tz * Math.abs(ca) + rf * Tz * Math.abs(sa), 0, 0, 6.283); g.fill();
+      g.strokeStyle = 'rgba(150,70,48,0.7)'; g.lineWidth = Math.max(1, k * 2); g.setLineDash([Tz * 0.5, Tz * 0.3]);
+      [[pts[0], pts[1]], [pts[3], pts[2]]].forEach(function (s) { g.beginPath(); g.moveTo(sx(s[0][0]), sy(s[0][1])); g.lineTo(sx(s[1][0]), sy(s[1][1])); g.stroke(); });
+      g.setLineDash([]);
+      for (var ar = 0; ar < 4; ar++) {                               // 路線上的箭頭，跟著蓄力往前推
+        var f = ((ar / 4 + Ti.t * 0.8) % 1), ax = tl.x0 + (tl.x1 - tl.x0) * f, ay = tl.y0 + (tl.y1 - tl.y0) * f, s2 = Tz * 0.9;
+        g.fillStyle = 'rgba(160,80,54,' + (0.25 + 0.3 * tl.t) + ')'; g.beginPath();
+        g.moveTo(sx(ax) + ca * s2, sy(ay) + sa * s2); g.lineTo(sx(ax) - sa * s2 - ca * s2 * 0.4, sy(ay) + ca * s2 - sa * s2 * 0.4); g.lineTo(sx(ax) + sa * s2 - ca * s2 * 0.4, sy(ay) - ca * s2 - sa * s2 * 0.4); g.fill();
+      }
+    }
+    if (Ti.pull) {                                                  // 漩渦：繞著身體轉的弧線
+      g.lineWidth = Math.max(1, k * 2);
+      for (var i = 0; i < 7; i++) {
+        var a0 = -Ti.t * (1.6 + i * 0.12) + i * 1.3, rx = (D.body[0] + 1.4 + i * 1.1) * Tz, ry = (D.body[1] + 1.2 + i * 0.9) * Tz;
+        g.strokeStyle = Ti.pull.elem === 'cold' ? 'rgba(110,150,180,0.4)' : 'rgba(130,100,60,0.45)';
+        g.beginPath(); g.ellipse(sx(Ti.bx), sy(Ti.by), rx, ry, 0, a0, a0 + 1.4); g.stroke();
+      }
+    }
+    if (Ti.ridge) {                                                 // 地底移動的沙脊
+      var RX0 = sx(Ti.ridge.x), RY0 = sy(Ti.ridge.y), w = Math.sin(Ti.t * 9) * k;
+      g.fillStyle = '#6e5430'; g.beginPath(); g.ellipse(RX0, RY0 + k * 3, Tz * 3.2, Tz * 1.2, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#a08050'; g.beginPath(); g.ellipse(RX0, RY0 - k + w, Tz * 2.8, Tz * 0.95, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#b89a62'; g.beginPath(); g.ellipse(RX0 - Tz * 0.4, RY0 - k * 4 + w, Tz * 1.8, Tz * 0.5, 0, 0, 6.283); g.fill();
+      g.strokeStyle = '#5a4428'; g.lineWidth = Math.max(1, k * 1.5);
+      for (var c = 0; c < 5; c++) { var cxk = RX0 + (c - 2) * Tz * 0.9; g.beginPath(); g.moveTo(cxk, RY0 - k * 2); g.lineTo(cxk + k * 3, RY0 + k * 4); g.stroke(); }
+    }
+    if (sunk) return;
     Ti.holes.forEach(function (h) {
       var X = sx(h.x), Y = sy(h.y);
       if (Ti.k === 'kraken') {
-        g.fillStyle = '#c8d8e4'; g.beginPath(); g.ellipse(X, Y, Tz * 1.25, Tz * 0.7, 0, 0, 6.283); g.fill();
+        g.fillStyle = '#a9b9c4'; g.beginPath(); g.ellipse(X, Y, Tz * 1.25, Tz * 0.7, 0, 0, 6.283); g.fill();
         g.fillStyle = '#1c2c3a'; g.beginPath(); g.ellipse(X, Y, Tz * 1.0, Tz * 0.52, 0, 0, 6.283); g.fill();
         g.fillStyle = '#2a4050'; g.fillRect(X - Tz * 0.5, Y - k * 2, Tz * 0.4, k * 2);
       } else {
@@ -520,18 +886,61 @@
     });
   };
   // 身體 (跟單位一起依 y 排序)
-  T.drawBody = function (g, L, sx, sy, Tz) {
+  T.drawBody = function (g, L, sx, sy, Tz, px) {
     var Ti = L.titan; if (!Ti) return;
-    var art = Ti.art || (Ti.art = BODYART[Ti.k]()), k = Tz / 16, bob = Ti.dead ? 0 : Math.round(Math.sin(Ti.t * 1.4) * 1.2) * k;
-    var cx0 = sx(Ti.bx), cy0 = sy(Ti.by), W0 = art.img.width * k, H0 = art.img.height * k;
-    // 地上的大影子
-    g.fillStyle = 'rgba(0,0,0,0.32)'; g.beginPath(); g.ellipse(cx0, cy0 - art.ay * k + H0 * 0.9, W0 * 0.42, H0 * 0.1, 0, 0, 6.283); g.fill();
+    var art = Ti.art || (Ti.art = BODYART[Ti.k]()), k = Tz / 16, D = Ti.def, alive0 = !Ti.dead;
+    var bob = alive0 ? Math.round(Math.sin(Ti.t * 1.4) * 1.2) * k : 0;
+    if (Ti.moving) bob -= Math.abs(Math.sin(Ti.stepPh * Math.PI)) * k * 3;            // 走路：每一步身體起伏
+    if (Ti.stomp > 0) bob -= Math.sin(Math.min(1, Ti.stomp) * Math.PI) * Tz * 0.9;   // 踏地：先抬起再砸下
+    var altPx = (Ti.alt || 0) * Tz * 3.2; Ti.altPx = altPx;
+    var charging = Ti.mv && Ti.mv.kind === 'charge' && Ti.mv.t > 0;
+    var jx = Ti.windup ? Math.round(Math.sin(Ti.t * 40) * 1.5) * k : 0;              // 蓄力：全身發抖
+    var cx0 = sx(Ti.bx) + jx, gy = sy(Ti.by), cy0 = gy - altPx + bob, W0 = art.img.width * k, H0 = art.img.height * k;
+    if (Ti.k === 'worm' && Ti.ghost && !Ti.sink) { drawDust(g, Ti, sx, sy, Tz); return; }
+    // 地上的大影子 (飛起來就變小變淡)
+    var sh = 1 - (Ti.alt || 0) * 0.35;
+    g.fillStyle = 'rgba(0,0,0,' + (0.32 - (Ti.alt || 0) * 0.12) + ')'; g.beginPath(); g.ellipse(sx(Ti.bx), gy - art.ay * k + H0 * 0.9, W0 * 0.42 * sh, H0 * 0.1 * sh, 0, 0, 6.283); g.fill();
+    // 龍：飛起來時張開的雙翼 (在身體後面)
+    if (Ti.k === 'dragon' && Ti.alt > 0) {
+      var wing = PARTART.dragonWing(), fl = 0.5 + 0.5 * Math.sin(Ti.t * 8), sp = 0.4 + 0.6 * Ti.alt;
+      [-1, 1].forEach(function (s) {
+        g.save(); g.translate(cx0 + s * 46 * k, cy0 - 60 * k); g.scale(s * k * 1.15 * sp, k * (0.35 + 0.8 * fl) * sp);
+        g.drawImage(wing, -6, -wing.height + 22); g.restore();
+      });
+    }
+    // 龜：後腳 (在甲殼後面，走路時左右交替抬起)
+    if (Ti.k === 'turtle' && !(Ti.mv && Ti.mv.kind === 'charge')) {
+      [-1, 1].forEach(function (s) {
+        var lift = Ti.moving ? Math.max(0, Math.sin(Ti.stepPh * Math.PI + (s > 0 ? Math.PI : 0))) * Tz * 0.5 : 0;
+        blit(g, PARTART.turtleLeg(), cx0 + s * Tz * 5.2, gy + Tz * 4.1 - lift, k * 0.62, 32, 66, false);
+      });
+    }
+    var clip = Ti.sink > 0;
+    if (clip) { g.save(); g.beginPath(); g.rect(cx0 - W0, gy - art.ay * k - H0 * 2, W0 * 2, H0 * 2 + H0 * 0.78); g.clip(); cy0 += Ti.sink * H0 * 0.9; }
     if (Ti.dead) g.globalAlpha = 0.75;
-    var br = Ti.dead ? 0 : Math.sin(Ti.t * 1.4) * 0.012;      // 呼吸：身體微微脹縮
-    g.drawImage(art.img, Math.round(cx0 - art.ax * k * (1 + br)), Math.round(cy0 - art.ay * k * (1 + br) + bob), W0 * (1 + br), H0 * (1 + br * 1.5));
+    var br = alive0 ? Math.sin(Ti.t * 1.4) * 0.012 : 0;      // 呼吸：身體微微脹縮
+    function body(ox, oy, rot) {
+      if (rot) { g.save(); g.translate(cx0 + ox, cy0 + oy); g.rotate(rot); g.drawImage(art.img, -art.ax * k, -art.ay * k, W0, H0); g.restore(); }
+      else g.drawImage(art.img, Math.round(cx0 + ox - art.ax * k * (1 + br)), Math.round(cy0 + oy - art.ay * k * (1 + br)), W0 * (1 + br), H0 * (1 + br * 1.5));
+    }
+    if (charging) {                                           // 衝撞：殘影 + 左右搖晃
+      for (var i = 3; i >= 1; i--) { g.globalAlpha = 0.16 / i * 2; body(-Ti.mv.dx * Tz * 0.9 * i, -Ti.mv.dy * Tz * 0.6 * i, 0); }
+      g.globalAlpha = 1; body(0, 0, Math.sin(Ti.spin || 0) * 0.06);
+    } else body(0, 0, 0);
     g.globalAlpha = 1;
+    if (clip) {
+      g.restore();
+      var sl = gy - art.ay * k + H0 * 0.78;                    // 沙面：沉下去的地方翻起沙浪
+      for (var ri = 0; ri < 5; ri++) {                         // 翻滾的沙浪：一圈圈轉動的弧
+        var rw = W0 * (0.46 - ri * 0.07), rh = Tz * (1.1 - ri * 0.16), a1 = Ti.t * (2 + ri * 0.6) * (ri % 2 ? -1 : 1);
+        g.strokeStyle = ri % 2 ? '#7e6238' : '#a8885a'; g.lineWidth = Math.max(1, k * 3);
+        g.beginPath(); g.ellipse(cx0, sl, rw, rh, 0, a1, a1 + 2.2); g.stroke(); g.beginPath(); g.ellipse(cx0, sl, rw, rh, 0, a1 + 3.1, a1 + 5.0); g.stroke();
+      }
+    }
+    // 被帶上天的部位 (龍頭) 跟著身體畫
+    Ti.hidden.forEach(function (e) { if (e.carry && !e.dead) { var X = sx(Ti.bx + e.part.at[0]), Y = sy(Ti.by + e.part.at[1]) - altPx + bob; T.drawPart(g, e, X, Y, Tz, px || k, sx, sy); } });
     // 身邊飄的東西：龍是火星、巨蛸是氣泡、骨巨人是骨灰、其他是塵土
-    if (!Ti.dead) {
+    if (alive0) {
       var PC = { dragon: ['#c85a20', '#e08a3a'], kraken: ['#5a8aa8', '#8ab0c8'], bones: ['#8a8474', '#a8a290'], turtle: ['#6a7a50', '#8a9a68'], worm: ['#7a6448', '#9a8060'] }[Ti.k] || ['#7a6a50', '#9a8a70'];
       for (var q = 0; q < 14; q++) {
         var ph = (Ti.t * 0.25 + q * 0.071) % 1, px0 = cx0 + (((q * 37) % 100) / 100 - 0.5) * W0 * 0.8 + Math.sin(Ti.t + q) * k * 3, py0 = cy0 - art.ay * k + H0 * (0.9 - ph * 0.9);
@@ -539,8 +948,19 @@
       }
       g.globalAlpha = 1;
     }
+    drawDust(g, Ti, sx, sy, Tz);
   };
-  T.sortY = function (L) { return L.titan.by + L.titan.def.body[1] * 0.4; };
+  // 腳步、衝撞、鑽地揚起的塵土 (小方塊，會往上飄再落下)
+  function drawDust(g, Ti, sx, sy, Tz) {
+    var k = Tz / 16;
+    Ti.dust.forEach(function (d) {
+      var a = Math.min(1, d.t * 2) * 0.75, s = Math.max(1, Math.round(k * (d.t > 0.5 ? 3 : 2)));
+      g.globalAlpha = a; g.fillStyle = d.c || '#7a6a50';
+      g.fillRect(Math.round(sx(d.x)), Math.round(sy(d.y) - d.z * Tz * 0.6), s, s);
+    });
+    g.globalAlpha = 1;
+  }
+  T.sortY = function (L) { return L.titan.by + L.titan.def.body[1] * 0.4 + (L.titan.alt ? 3 : 0); };
   function blit(g, img, X, Y, k, ax, ay, flash) {
     g.drawImage(flash ? tint(img, img.__k || (img.__k = 't' + Math.random())) : img, Math.round(X - ax * k), Math.round(Y - ay * k), img.width * k, img.height * k);
   }
@@ -565,18 +985,21 @@
     var ly = e.lunge ? Math.sin(e.lunge.a) * Math.sin(Math.min(1, e.lunge.t) * Math.PI) * Tz * 0.4 : 0;
     var lift = (e.lift || 0) > 0 ? -Math.sin(Math.min(1, e.lift) * Math.PI) * Tz * 0.7 : 0;
     var em = e.emerge > 0 ? e.emerge / 0.6 : 0;           // 剛冒出來：從地底升上來
-    var HX, HY, img;
+    var HX, HY, img, AY = Ti.altPx || 0;
     switch (P.draw) {
       case 'turtleHead':
         HX = X + lx + Math.sin(t * 0.9) * Tz * 0.25; HY = Y - Tz * 0.6 + ly + Math.cos(t * 1.1) * k * 2;
-        var nb = [sx(Ti.bx + P.neck[0]), sy(Ti.by + P.neck[1])];
+        var nb = [sx(Ti.bx + P.neck[0]), sy(Ti.by + P.neck[1]) - AY];
         tube(g, bez(nb, [(nb[0] + HX) / 2, nb[1] + Tz * 0.4], [HX, HY - Tz * 0.3], 10), 0.75, 0.6, '#2e3424', '#4a5640', Tz);
         img = PARTART.turtleHead(open ? 1 : 0); blit(g, img, HX, HY, k * 0.7, 36, 30, fl); break;
       case 'turtleLeg':
+        if (Ti.moving) lift -= Math.max(0, Math.sin(Ti.stepPh * Math.PI + (P.at[0] < 0 ? 0 : Math.PI))) * Tz * 0.6;
         img = PARTART.turtleLeg(); blit(g, img, X, Y + Tz * 0.3 + lift, k * 0.7, 32, 66, fl); break;
       case 'skull':
         img = PARTART.skull(open ? 1 : 0); blit(g, img, X + lx, Y - Tz * 0.2 + ly + Math.sin(t) * k * 2 + lift * 0.4, k * 0.75, 42, 60, fl); break;
       case 'boneHand':
+        if (Ti.moving) lift -= Math.max(0, Math.sin(Ti.t * 2.2 + (P.shoulder[0] < 0 ? 0 : 1.2))) * Tz * 0.9;
+        if (Ti.windup) lift -= Tz * 0.8;
         var sh = [sx(Ti.bx + P.shoulder[0]), sy(Ti.by + P.shoulder[1])], hx = X + lx, hy = Y - Tz * 0.2 + ly + lift;
         var el = [(sh[0] + hx) / 2 + (P.shoulder[0] < 0 ? -1 : 1) * Tz * 1.2, Math.min(sh[1], hy) - Tz * 1.6];
         [[sh, el], [el, [hx, hy - Tz * 0.5]]].forEach(function (s) {
@@ -601,7 +1024,7 @@
       case 'dragonHead':
         var ix = Ti.def.parts.indexOf(P);
         HX = X + lx + Math.sin(t * 1.2 + ix * 2) * Tz * 0.5; HY = Y - Tz * 0.8 + ly + Math.cos(t * 0.9 + ix) * Tz * 0.25 + lift * 0.4;
-        var a0 = [sx(Ti.bx + P.neck[0]), sy(Ti.by + P.neck[1])], mid = [(a0[0] + HX) / 2 + Math.sin(t + ix) * Tz * 0.8, Math.min(a0[1], HY) - Tz * 1.8];
+        var a0 = [sx(Ti.bx + P.neck[0]), sy(Ti.by + P.neck[1]) - AY], mid = [(a0[0] + HX) / 2 + Math.sin(t + ix) * Tz * 0.8, Math.min(a0[1], HY) - Tz * 1.8];
         var np = bez(a0, mid, [HX, HY - Tz * 0.3], 16);
         tube(g, np, 0.62, 0.48, '#3e1c16', '#5a2a20', Tz);
         for (i = 1; i < np.length - 1; i += 2) { g.fillStyle = '#2a120e'; g.beginPath(); g.moveTo(np[i][0] - k * 3, np[i][1] - Tz * 0.35); g.lineTo(np[i][0], np[i][1] - Tz * 0.7); g.lineTo(np[i][0] + k * 3, np[i][1] - Tz * 0.35); g.fill(); }
@@ -627,7 +1050,7 @@
     g.fillStyle = '#6a1a10'; g.fillRect(bx, by, bw * (mx ? hp / mx : 0), 16 * dpr);
     g.font = 'bold ' + Math.round(12 * dpr) + 'px "Microsoft JhengHei", sans-serif'; g.textAlign = 'center';
     g.fillStyle = '#e8c070';
-    g.fillText(Ti.def.name + '　部位 ' + all.filter(function (e) { return !e.dead; }).length + '/' + all.length + (later ? '（還有本體）' : '') + (Ti.hidden.length ? '　鑽進地底：' + Ti.hidden.length : ''), W / 2, by + 12.5 * dpr);
+    g.fillText(Ti.def.name + '　部位 ' + all.filter(function (e) { return !e.dead; }).length + '/' + all.length + (later ? '（還有本體）' : '') + (Ti.hidden.length ? ((Ti.k === 'worm' || Ti.k === 'kraken') ? '　鑽進地底：' : Ti.k === 'dragon' ? '　飛在空中：' : '　縮進甲殼：') + Ti.hidden.length : ''), W / 2, by + 12.5 * dpr);
   };
   // 圖鑑用：整隻巨獸的預覽 (身體 + 部位放在原位)
   T.preview = function (k) {
