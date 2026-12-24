@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 自動換裝由配裝模型決定：每個職業塞一堆隨機裝備，檢查換完分數不會變差、武器類型對、跟舊的粗略分數比
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(500);
 await page.click('[data-new="0"]'); await wait(300);
 await page.click('[data-cls="guardian"]'); await wait(600);

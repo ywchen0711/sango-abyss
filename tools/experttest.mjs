@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 await page.goto('http://local.test/'); await wait(500);
 // 配裝專家：知識庫、檢索、角色實算、沒開 AI 的程式回答、假 AI 的提示詞、畫面
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage['removeItem']('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200);
 await page.click('[data-cls="berserker"]'); await wait(500);

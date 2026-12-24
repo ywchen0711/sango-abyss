@@ -14,7 +14,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage['removeItem']('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="sorceress"]').catch(() => page.click('[data-cls]')); await wait(500);
 // 存一則「輸出」模式的建議到筆記本

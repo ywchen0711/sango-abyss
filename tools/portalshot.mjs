@@ -16,7 +16,7 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 傳送門截圖：node tools/portalshot.mjs 資料夾
 const dir = process.argv[2];
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="monk"]'); await wait(400);
 await page.evaluate(() => { const S = Sango, G = S.G; G.goFloor(1); const L = G.L, me = G.me; L.objs.push({ kind: 'portal', town: 1, x: me.x + 1.5, y: me.y - 0.5 }); L.ents = L.ents.filter((e) => e === me); S.Render.zoom = 5; S.Render.resize && S.Render.resize(document.getElementById('view')); });
 await wait(900); await page.screenshot({ path: path.join(dir, 'portal_a.png'), clip: { x: 500, y: 250, width: 400, height: 330 } });

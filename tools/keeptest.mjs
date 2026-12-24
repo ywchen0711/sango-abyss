@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 批次賣 / 自動練功回城賣：保留有特殊數值的藍、黃裝
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(400);
 const fill = () => page.evaluate(() => { const S = Sango, G = S.G, h = G.hero;
   const mk = (q, lk, god) => { const it = S.makeItem(20, q, { area: null }); it.aff.forEach((a) => { delete a.god; }); delete it.godBase; if (lk) it.lk = lk; else delete it.lk; if (god) it.aff[0].god = 1; it.tag = q + ':' + (god ? 'god' : lk || 0); return it; };

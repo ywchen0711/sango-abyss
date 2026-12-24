@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 地形規則測試：峭壁上下射擊 (直射/拋射/穿牆)、穿牆、地波、居高臨下
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(400);
 const r = await page.evaluate(() => { const S = Sango, G = S.G, TR = S.Terrain, out = {};
   G.onHeroDeath = () => { G.me.dead = false; G.me.hp = G.me.maxHp; };

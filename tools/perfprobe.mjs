@@ -15,7 +15,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // node tools/perfprobe.mjs [秒數/場景] [職業]
 const SECS = +(process.argv[2] || 12), CLS = process.argv[3] || 'necro';
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200);
 await page.click('[data-cls="' + CLS + '"]'); await wait(600);
@@ -60,7 +60,7 @@ const sv = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero; con
   const mk = () => (S.rollItem ? S.rollItem(80, 1) : S.makeDrop ? S.makeDrop(80) : null);
   let made = 0; for (let i = 0; i < 2000; i++) { const it = S.makeItem(80, ['magic', 'rare', 'unique', 'set'][i % 4]); if (!it) break; h.stash.push(it); made++; }
   const t0 = performance.now(); G.save(); const t1 = performance.now();
-  return { made, ms: +(t1 - t0).toFixed(1), kb: Math.round((localStorage.getItem('abyss-slot-' + G.slot) || '').length / 1024), shared: Math.round((localStorage.getItem('abyss-shared') || '').length / 1024) }; });
+  return { made, ms: +(t1 - t0).toFixed(1), kb: Math.round((Sango.storeGet('abyss-slot-' + G.slot) || '').length / 1024), shared: Math.round((localStorage.getItem('abyss-shared') || '').length / 1024) }; });
 console.log('\n== 存檔 ==\n' + JSON.stringify(sv));
 // 長時間自動練功 + CPU 剖析：卡頓 (>50ms) 的那幾格，時間花在哪些函式
 {

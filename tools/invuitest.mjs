@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 背包 / 倉庫：篩選、排序、多選賣出、多選存取；符文鑲嵌台；死前判定低血補血
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(400);
 await page.evaluate(() => { const G = Sango.G; G.enter(G.town, 18, 14); });
 await page.evaluate(() => { const S = Sango, h = S.G.hero;

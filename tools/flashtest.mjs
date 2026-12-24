@@ -16,7 +16,7 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 閃現飛越牆壁 / 高低差；不會落在封閉的空洞；刺客走路閃現抄近路
 await page.goto('http://local.test/'); await wait(400);
 async function hero(cls) {
-  await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+  await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
   await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="' + cls + '"]'); await wait(400);
 }
 const bl = await page.evaluate(() => { const S = Sango; const id = Object.keys(S.SKILLS).find((k) => S.SKILLS[k].blink && S.SKILLS[k].type === 'dash'); return { id, cls: S.SKILLS[id].cls }; });

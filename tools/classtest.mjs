@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 await page.goto('http://local.test/'); await wait(500);
 // 職業特色：天性能力、技能樹不再什麼都有、移動方式、普攻方式、動畫
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage['removeItem']('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 const data = await page.evaluate(() => { const S = Sango, out = {};
   S.CLASS_KEYS.forEach(k => {
@@ -38,7 +38,7 @@ ok(D.elementalist.ranged && D.jianxian.ranged && D.qinshi.ranged && D.necro.rang
 // 舊存檔退點
 const mig = await page.evaluate(() => { const S = Sango, h = S.newHero('berserker'); delete h.treeV; h.lvl = 10; h.skillPts = 0;
   const id = 'berserker.' + S.TREE_REWORK.berserker[0] + '.0'; h.skills[id] = 5; h.skills['berserker.0.0'] = 3; h.bar[0] = id;
-  localStorage.setItem('abyss-slot-0', JSON.stringify(h)); return id; });
+  Sango.storeSet('abyss-slot-0', JSON.stringify(h)); return id; });
 await page.reload(); await wait(400);
 await page.click('[data-load="0"]'); await wait(600);
 const m2 = await page.evaluate(id => { const h = Sango.G.hero; return { gone: !h.skills[id], kept: h.skills['berserker.0.0'], pts: h.skillPts, bar: h.bar[0], v: h.treeV }; }, mig);
@@ -47,7 +47,7 @@ ok(m2.gone && m2.kept === 3 && m2.pts >= 5 && m2.bar === null && m2.v === 2, '�
 const res = {};
 for (let i = 0; i < 12; i++) {
   const k = Object.keys(D)[i];
-  await page.evaluate(() => { for (let s = 0; s < 12; s++) localStorage['removeItem']('abyss-slot-' + s); }); await page.reload(); await wait(400);
+  await page.evaluate(() => { for (let s = 0; s < 12; s++) Sango.storeDel('abyss-slot-' + s); }); await page.reload(); await wait(400);
   await page.click('[data-new="0"]'); await wait(200);
   await page.click('[data-cls="' + k + '"]'); await wait(500);
   res[k] = await page.evaluate(async () => { const S = Sango, G = S.G, me = G.me; G.goFloor(1, 0);

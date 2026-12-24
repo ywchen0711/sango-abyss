@@ -16,7 +16,7 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 符文之語、套裝加強：配方不變、數值變強、新能力 (省力/迅捷心法/雙發/護體罡氣) 能用、舊存檔升級
 const oldRunes = process.argv[3] ? fs.readFileSync(process.argv[3], 'utf8') : null;
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(500);
 await page.click('[data-new="0"]'); await wait(300);
 await page.click('[data-cls="berserker"]'); await wait(600);

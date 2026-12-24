@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 自動練功躲法術圈：每秒在主角腳下丟一個 1 秒後爆炸的圈 (怪物的預警圈 / 煉獄隕石 / 持續燃燒地面)
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="' + (process.argv[3] || 'berserker') + '"]'); await wait(400);
 const run = (auto, kind) => page.evaluate(async (auto, kind) => {
   const S = Sango, G = S.G; G.goFloor(1, 0); await new Promise((r) => setTimeout(r, 300));

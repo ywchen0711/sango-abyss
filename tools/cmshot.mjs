@@ -17,7 +17,7 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 const dir = process.argv[2], LIST = (process.argv[3] || 'jianxian,necro,ranger,monk').split(',');
 await page.goto('http://local.test/'); await wait(400);
 for (const cls of LIST) {
-  await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+  await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
   await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="' + cls + '"]'); await wait(400);
   await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero; while (h.lvl < 30) S.gainXp(S.xpNeed(h.lvl) - h.xp + 1); G.onHeroDeath = () => { G.me.dead = false; G.me.hp = G.me.maxHp; }; G.refresh(); G.goFloor(4); S.Auto.toggle(true);
     setInterval(() => { if (G.me.hp < G.me.maxHp * 0.3) G.me.hp = G.me.maxHp * 0.7; }, 200); });

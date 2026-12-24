@@ -14,13 +14,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage['removeItem']('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(500);
 await page.evaluate(() => Sango.G.save()); await page.reload(); await wait(500);
 const msgs = []; let answers = [];
 page.on('dialog', async d => { msgs.push(d.message()); await (answers.shift() ? d.accept() : d.dismiss()); });
-const has = () => page.evaluate(() => !!localStorage.getItem('abyss-slot-0'));
+const has = () => page.evaluate(() => !!Sango.storeGet('abyss-slot-0'));
 // 第一次就取消
 answers = [false]; await page.click('[data-del="0"]'); await wait(300);
 ok(await has() && msgs.length === 1, 'cancel at first ask keeps save');

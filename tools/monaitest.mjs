@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 怪物行為模式測試：每一種模式找一種怪，放兩隻在主角旁邊跑 12 秒，看有沒有做出自己的動作
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="guardian"]'); await wait(400);
 const res = await page.evaluate(() => { const S = Sango, G = S.G, MA = S.MonAI, out = {};
   G.onHeroDeath = () => { G.me.dead = false; G.me.hp = G.me.maxHp; };

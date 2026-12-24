@@ -19,11 +19,74 @@
     for (var k in o) if (o[k] && typeof o[k] === 'object') capReq(o[k]);
     return o;
   }
-  S.loadSlot = function (slot) { try { return capReq(JSON.parse(localStorage.getItem(key(slot)))); } catch (e) { return null; } };
+  // ---- 存檔放在 IndexedDB (空間比 localStorage 的 5MB 大很多；同一個網域的其他遊戲也不會互相擠)
+  // 讀：開頭一次全部讀進記憶體，之後同步取用；寫：先改記憶體，再排進 IndexedDB。
+  // IndexedDB 不能用 (舊瀏覽器、某些無痕模式) 時退回 localStorage。舊的 localStorage 存檔會自動搬過去並刪掉。
+  var ST = { cache: {}, db: null, ok: false };
+  var MINE = /^abyss-(slot-\d+|shared)$/;
+  S.storeGet = function (k) {
+    if (Object.prototype.hasOwnProperty.call(ST.cache, k)) return ST.cache[k];
+    try { return localStorage.getItem(k); } catch (e) { return null; }
+  };
+  function idbDo(mode, fn) {
+    return new Promise(function (res, rej) {
+      var tx = ST.db.transaction('kv', mode), r = fn(tx.objectStore('kv'));
+      tx.oncomplete = function () { res(r && r.result); }; tx.onerror = tx.onabort = function () { rej(tx.error); };
+    });
+  }
+  S.storeSet = function (k, v) {
+    if (!ST.ok) { localStorage.setItem(k, v); return; }          // 退回 localStorage：滿了會丟錯，交給呼叫的人
+    ST.cache[k] = v;
+    idbDo('readwrite', function (os) { return os.put(v, k); }).catch(function () { saveFail(); });
+  };
+  S.storeDel = function (k) {
+    delete ST.cache[k]; ST.cache[k] = null;
+    try { localStorage.removeItem(k); } catch (e) { /* */ }
+    if (ST.ok) idbDo('readwrite', function (os) { return os.delete(k); }).catch(function () {});
+  };
+  S.storeKeys = function () {
+    var out = Object.keys(ST.cache).filter(function (k) { return ST.cache[k] != null; });
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (MINE.test(k) && out.indexOf(k) < 0 && !(k in ST.cache)) out.push(k); } } catch (e) { /* */ }
+    return out;
+  };
+  // 每個存檔用了多少空間 (KB)
+  S.storeSize = function (k) { var v = S.storeGet(k); return v ? Math.round(v.length * 2 / 1024) : 0; };
+  S.storeInit = function () {
+    return new Promise(function (done) {
+      var finish = function () { done(); };
+      try {
+        if (!window.indexedDB) return finish();
+        var rq = indexedDB.open('abyss', 1);
+        rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+        rq.onerror = rq.onblocked = finish;
+        rq.onsuccess = function () {
+          ST.db = rq.result;
+          var keys, vals;
+          idbDo('readonly', function (os) { keys = os.getAllKeys(); vals = os.getAll(); return null; }).then(function () {
+            keys.result.forEach(function (k, i) { ST.cache[k] = vals.result[i]; });
+            ST.ok = true;
+            // 搬家：localStorage 裡的舊存檔 → IndexedDB，寫好了才刪
+            var move = [];
+            for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (MINE.test(k)) move.push(k); }
+            return Promise.all(move.map(function (k) {
+              var v = localStorage.getItem(k);
+              if (ST.cache[k] != null) { localStorage.removeItem(k); return null; }
+              ST.cache[k] = v;
+              return idbDo('readwrite', function (os) { return os.put(v, k); }).then(function () { localStorage.removeItem(k); });
+            }));
+          }).then(function () {
+            if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});   // 請瀏覽器不要自動清掉
+            finish();
+          }, function () { ST.ok = false; ST.cache = {}; finish(); });
+        };
+      } catch (e) { finish(); }
+    });
+  };
+  S.loadSlot = function (slot) { try { return capReq(JSON.parse(S.storeGet(key(slot)))); } catch (e) { return null; } };
   // 共用寶箱：所有存檔共用，存在 localStorage 'abyss-shared'
   var SHARED_KEY = 'abyss-shared', SHARED_MAX = 1000;
   function sharedBox() {
-    if (!G.shared) { try { G.shared = compact(capReq(JSON.parse(localStorage.getItem(SHARED_KEY)) || [])); } catch (e) { G.shared = []; } }
+    if (!G.shared) { try { G.shared = compact(capReq(JSON.parse(S.storeGet(SHARED_KEY)) || [])); } catch (e) { G.shared = []; } }
     return G.shared;
   }
   function SB() { return G.stashMode === 'shared' ? sharedBox() : G.hero.stash; }
@@ -48,13 +111,13 @@
   function compact(list) { var out = []; (list || []).forEach(function (it) { if (it) putItem(out, it, 1e9); }); return out; }
   S.stackKey = stackKey; S.putItem = putItem; S.canPut = canPut; S.takeOne = takeOne;
   var saveWarnT = -99;
-  function saveFail() { if ((G.time || 0) - saveWarnT > 30) { saveWarnT = G.time || 0; if (G.msg) G.msg('瀏覽器存檔空間不足，請清掉一些倉庫物品', '#ff8080'); } }
+  function saveFail() { if ((G.time || 0) - saveWarnT > 30) { saveWarnT = G.time || 0; if (G.msg) G.msg('存檔失敗：瀏覽器存檔空間不足' + (ST.ok ? '（請檢查磁碟空間）' : '，請清掉一些倉庫物品或刪除存檔'), '#ff8080'); } }
   G.save = function () {
-    if (G.shared) { try { localStorage.setItem(SHARED_KEY, JSON.stringify(G.shared)); } catch (e) { saveFail(); } }
+    if (G.shared) { try { S.storeSet(SHARED_KEY, JSON.stringify(G.shared)); } catch (e) { saveFail(); } }
     if (!G.hero || G.slot == null) return;
     var h = G.hero, keep = h._st;
     delete h._st;
-    try { localStorage.setItem(key(G.slot), JSON.stringify(h)); } catch (e) { saveFail(); }
+    try { S.storeSet(key(G.slot), JSON.stringify(h)); } catch (e) { saveFail(); }
     h._st = keep;
   };
 
@@ -75,11 +138,11 @@
       h += '<div class="slot' + (d ? '' : ' free') + '"><i class="no">' + (i + 1) + '</i>';
       if (d) {
         h += '<img src="' + iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls)) + '"><div class="info"><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
-             S.DIFFS[d.diff].name + '・最遠到 ' + areaName(d.wp[d.diff] || 1) + '</div><div class="act"><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button></div>';
+             S.DIFFS[d.diff].name + '・最遠到 ' + areaName(d.wp[d.diff] || 1) + '<br><small class="sz">存檔 ' + S.storeSize(key(i)) + ' KB</small></div><div class="act"><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button></div>';
       } else h += '<div class="info empty">空的存檔欄</div><div class="act"><button data-new="' + i + '">建立角色</button></div>';
       h += '</div>';
     }
-    h += '</div><div id="picker" hidden></div>';
+    h += '</div><p class="hint storehint">' + (ST.ok ? '存檔放在瀏覽器的 IndexedDB（空間很大，不會跟其他網頁遊戲搶 5MB 的 localStorage）' : '存檔放在 localStorage（約 5MB，跟同網域的其他遊戲共用）') + '</p><div id="picker" hidden></div>';
     $('title-body').innerHTML = h;
   }
   function showPicker(slot) {
@@ -102,7 +165,7 @@
       var di = +b.dataset.del, dd = S.loadSlot(di);
       var who = dd ? '「' + dd.name + '」（' + (S.CLASSES[dd.cls] ? S.CLASSES[dd.cls].name + ' ' : '') + dd.lvl + ' 級）' : '這個角色';
       if (confirm('確定要刪除存檔 ' + (di + 1) + '：' + who + '？') &&
-          confirm('再確認一次：刪除後無法復原。\n真的要刪除 ' + who + ' 嗎？')) { localStorage.removeItem(key(di)); showTitle(); }
+          confirm('再確認一次：刪除後無法復原。\n真的要刪除 ' + who + ' 嗎？')) { S.storeDel(key(di)); showTitle(); }
     }
     else if (b.dataset.cls) {
       var slot = +$('picker').dataset.slot, name = ($('hero-name').value || '').trim();
@@ -1284,6 +1347,6 @@
     G.save(); renderPanel();
   });
   $('btn-auto').addEventListener('click', function () { toggle('auto'); });
-  showTitle();
+  S.storeInit().then(showTitle);
   requestAnimationFrame(frame);
 })(window.Sango);

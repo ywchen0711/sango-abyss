@@ -16,7 +16,7 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 閃現帶召喚物：各種瞬間移動之後，召喚物都要在主角身邊
 await page.goto('http://local.test/'); await wait(400);
 async function hero(cls) {
-  await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); }); await page.reload(); await wait(400);
+  await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
   await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="' + cls + '"]'); await wait(400);
   return page.evaluate(() => { const S = Sango, G = S.G, h = G.hero; while (h.lvl < 30) S.gainXp(S.xpNeed(h.lvl) - h.xp + 1); G.refresh(); G.onHeroDeath = () => { G.me.dead = false; G.me.hp = G.me.maxHp; }; G.goFloor(4); return true; });
 }

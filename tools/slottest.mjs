@@ -14,14 +14,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage['removeItem']('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.reload(); await wait(400);
 for (const [s, c] of [[0, 'berserker'], [5, 'qinshi'], [11, 'jianxian']]) {
   await page.click('[data-new="' + s + '"]'); await wait(200);
   await page.click('[data-cls="' + c + '"]'); await wait(500);
   await page.evaluate(() => Sango.G.save()); await page.reload(); await wait(400);
 }
-const n = await page.evaluate(() => [document.querySelectorAll('.slot').length, document.querySelectorAll('[data-load]').length, Object.keys(localStorage).filter(k => k.startsWith('abyss-slot-')).sort().join(',')]);
+const n = await page.evaluate(() => [document.querySelectorAll('.slot').length, document.querySelectorAll('[data-load]').length, Sango.storeKeys().filter(k => k.startsWith('abyss-slot-')).sort().join(',')]);
 ok(n[0] === 12 && n[1] === 3, 'slots ' + JSON.stringify(n));
 await page.click('[data-load="11"]'); await wait(400);
 ok(await page.evaluate(() => Sango.G.slot === 11 && Sango.G.hero.cls === 'jianxian'), 'load slot 12');

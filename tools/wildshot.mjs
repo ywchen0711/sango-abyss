@@ -13,7 +13,7 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) localStorage.removeItem('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
 await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(500);
 await page.evaluate(() => { const G = Sango.G; G.hero.lvl = 30; G.goFloor(2, 0); const L = G.L; L.ents.forEach(e => { if (e.kind === 'mon') e.dead = true; }); L.spawns = []; L.evT = 999;
   for (let i = 0; i < L.w * L.h; i++) L.seen[i] = 1; G.refresh(); });
