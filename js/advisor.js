@@ -173,7 +173,15 @@
       var top = (scored[s] || []).filter(function (x) { return !S.SLOT_KEYS.some(function (o) { return o !== s && seed.equip[o] === x.p.it; }); })[0];
       if (top) seed.equip[s] = top.p.it;
     });
-    var r1 = climb(clone(h)), r2 = climb(seed), R = r2.best > r1.best * 1.0005 ? r2 : r1;
+    // 第三個起點：每部位挑價值最高的 (套裝、符文之語常常要一起穿才看得出好)
+    var seed3 = clone(h);
+    S.SLOT_KEYS.forEach(function (s) {
+      var best3 = null, bv3 = -1;
+      cand[s].forEach(function (p) { if (!p) return; var v = S.itemValue(p.it); if (v > bv3 && !S.SLOT_KEYS.some(function (o) { return o !== s && seed3.equip[o] === p.it; })) { bv3 = v; best3 = p.it; } });
+      if (best3) seed3.equip[s] = best3;
+    });
+    var R = climb(clone(h));
+    [seed, seed3].forEach(function (sd) { var r = climb(sd); if (r.best > R.best * 1.0005) R = r; });
     var cur = R.cur, best = R.best;
     var srcOf = function (it) { return pool.filter(function (p) { return p.it === it; })[0] || { src: 'equip' }; };
     var changes = S.SLOT_KEYS.filter(function (s) { return cur.equip[s] !== h.equip[s]; }).map(function (s) {

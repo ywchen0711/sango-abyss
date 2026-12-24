@@ -15,6 +15,7 @@
     if (!o || typeof o !== 'object') return o;
     if (Array.isArray(o)) { o.forEach(capReq); return o; }
     if (typeof o.req === 'number' && o.req > S.REQ_MAX && 'q' in o) o.req = S.REQ_MAX;
+    if ('q' in o && (o.q === 'runeword' || o.q === 'set') && S.upgradeItem) S.upgradeItem(o);
     for (var k in o) if (o[k] && typeof o[k] === 'object') capReq(o[k]);
     return o;
   }

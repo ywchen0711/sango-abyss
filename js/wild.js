@@ -185,14 +185,38 @@
       add: function (R, r) { if (!R.trail || r.pct > R.trail.pct) R.trail = r; } },
     bounce: { name: '彈射', parse: function (r, o) { o.count = Math.round(Math.max(1, Math.min(5, +r.count || 2))); },
       text: function (r) { return '箭矢與飛彈打中後再彈到 ' + r.count + ' 個敵人'; },
-      add: function (R, r) { R.bounce = (R.bounce || 0) + r.count; } }
+      add: function (R, r) { R.bounce = (R.bounce || 0) + r.count; } },
+    // ---- 符文之語 / 套裝的新能力 ----
+    thrift: { name: '省力', parse: function (r, o) { o.pct = Math.round(Math.max(10, Math.min(50, +r.pct || 25))); },
+      text: function (r) { return '技能消耗的法力 −' + r.pct + '%'; },
+      add: function (R, r) { R.thrift = Math.min(70, (R.thrift || 0) + r.pct); } },
+    haste: { name: '迅捷心法', parse: function (r, o) { o.pct = Math.round(Math.max(10, Math.min(40, +r.pct || 20))); },
+      text: function (r) { return '技能冷卻時間 −' + r.pct + '%'; },
+      add: function (R, r) { R.haste = Math.min(60, (R.haste || 0) + r.pct); } },
+    twin: { name: '雙發', parse: function (r, o) { o.pct = Math.round(Math.max(5, Math.min(35, +r.pct || 15))); },
+      text: function (r) { return '施放攻擊技能時 ' + r.pct + '% 機率免費再放一次'; },
+      add: function (R, r) { R.twin = Math.min(60, (R.twin || 0) + r.pct); } },
+    barrier: { name: '護體罡氣', parse: function (r, o) { o.pct = Math.round(Math.max(5, Math.min(35, +r.pct || 15))); },
+      text: function (r) { return '每 8 秒凝聚護體罡氣，吸收 ' + r.pct + '% 最大生命的傷害'; },
+      add: function (R, r) { R.barrier = Math.min(60, (R.barrier || 0) + r.pct); } }
   };
+  // 防具可以帶的規則 (跟武器無關的)
+  Lg.ARMOR_RULES = { thrift: 1, haste: 1, twin: 1, barrier: 1, trail: 1, slayer: 1, berserk: 1, glass: 1 };
   Object.keys(Lg.WILD_RULES).forEach(function (k) { Lg.RULES[k] = Lg.WILD_RULES[k].name; });
 
   // ---- 傷害規則：包裝 S.hit ----
   var oHit = S.hit;
   if (oHit) S.hit = function (src, t, pk, o) {
     var R = G.st && G.st.lg && G.st.lg.rules;
+    // 護體罡氣：主角受到的傷害先扣罡氣 (以未減免的傷害計)
+    if (t && t === G.me && W.bar > 0 && pk && src !== G.me) {
+      var raw = 0; for (var kb in pk) raw += pk[kb] || 0;
+      if (raw > 0) {
+        var ab = Math.min(W.bar, raw); W.bar -= ab;
+        var pb = {}; for (kb in pk) pb[kb] = pk[kb] * (1 - ab / raw); pk = pb;
+        if (W.bar <= 0) S.text(G.me, '罡氣破碎', '#a0a8b8');
+      }
+    }
     if (t && t.shrinkT > 0 && t.side !== 0) { var p0 = {}; for (var k0 in pk) p0[k0] = pk[k0] * 1.5; pk = p0; }
     if (R && src === G.me && t && t.side !== 0 && pk) {
       var mul = 1;
@@ -214,6 +238,30 @@
     return oShoot.call(this, src, x, y, o);
   };
 
+  // 省力、迅捷心法、雙發：包裝技能施放
+  var oCast = S.cast, twinning = false;
+  if (oCast) S.cast = function (id, tx, ty, target) {
+    var R = G.st && G.st.lg && G.st.lg.rules, me = G.me, sk = S.SKILLS[id];
+    if (!R || !me || !sk || (!R.thrift && !R.haste && !R.twin)) return oCast.apply(this, arguments);
+    var mp0 = me.mp, cd0 = me.cds[id] || 0;
+    var ok = oCast.apply(this, arguments);
+    if (!ok) return ok;
+    if (R.thrift && me.mp < mp0) me.mp += (mp0 - me.mp) * R.thrift / 100;
+    if (R.haste && sk.cd && me.cds[id] > cd0) me.cds[id] *= 1 - R.haste / 100;
+    var attack = ['melee', 'shot', 'spin', 'dash', 'bolt', 'nova', 'area'].indexOf(sk.type) >= 0;
+    if (R.twin && attack && !twinning && Math.random() * 100 < R.twin) {
+      var L0 = G.L, tg = target;
+      G.later(0.22, function () {
+        if (G.L !== L0 || me.dead) return;
+        var b = me.busy, mp = me.mp, cd = me.cds[id];
+        twinning = true; me.busy = 0; me.cds[id] = 0;
+        var x = tg && !tg.dead ? tg.x : tx, y = tg && !tg.dead ? tg.y : ty;
+        try { if (oCast(id, x, y, tg && !tg.dead ? tg : null)) S.text(me, '雙發', '#c8b070'); } finally { twinning = false; me.mp = mp; me.cds[id] = cd; me.busy = Math.max(b, me.busy * 0.5); }
+      });
+    }
+    return ok;
+  };
+
   // ---- 每幀 ----
   var histT = 0, trailT = 0, lastX = null, lastY = null;
   W.update = function (dt) {
@@ -226,6 +274,10 @@
       if (e.poly) { e.poly.t -= dt; if (e.poly.t <= 0 || e.side === 0) { var p = e.poly; e.sprite = p.sprite; e.pal = p.pal; e.scale = p.scale; e.name = p.name; e.dmg = p.dmg; e.speed = p.speed; e.ai = p.ai; e.poly = null; } }
       if (e.shrinkT > 0) { e.shrinkT -= dt; if (e.shrinkT <= 0 && e.shrunk) { e.scale = e.shrunk.scale; e.dmg = e.shrunk.dmg; e.shrunk = null; } }
     });
+    // 護體罡氣：每 8 秒補滿
+    var bp = st.lg.rules.barrier;
+    if (bp && !me.dead) { W.barT = (W.barT || 0) - dt; if (W.barT <= 0) { W.barT = 8; W.barMax = me.maxHp * bp / 100; W.bar = W.barMax; } }
+    else { W.bar = 0; W.barT = 0; }
     if (L.town || me.dead) { W.holes = []; W.orbits = []; W.trail = []; return; }
     // 時光倒流的紀錄 (3 秒前)
     histT -= dt;
@@ -312,7 +364,12 @@
       g.fillStyle = '#5a1a6a'; g.fillRect(X - s, Y - s, s * 2, s * 2);
       g.fillStyle = col(d.f.elem); g.fillRect(X - s * 0.5, Y - s * 0.5, s, s);
     });
+    if (W.bar > 0 && me && W.barMax) {                 // 護體罡氣：淡淡的一圈
+      var k = Math.min(1, W.bar / W.barMax), X0 = sx(me.x), Y0 = sy(me.y) - T * 0.35 * (me.scale || 1);
+      g.strokeStyle = 'rgba(176,160,112,' + (0.18 + 0.25 * k) + ')'; g.lineWidth = px;
+      g.beginPath(); g.ellipse(X0, Y0, T * 0.55 * (me.scale || 1), T * 0.7 * (me.scale || 1), 0, 0, 6.283); g.stroke();
+    }
     if (W.stopT > 0) { g.fillStyle = 'rgba(40,50,110,' + Math.min(0.22, W.stopT * 0.3) + ')'; g.fillRect(0, 0, Wd, Hd); }
   };
-  W.reset = function () { W.holes = []; W.orbits = []; W.dooms = []; W.trail = []; W.hist = []; W.giantT = 0; W.stopT = 0; };
+  W.reset = function () { W.bar = 0; W.barT = 0; W.holes = []; W.orbits = []; W.dooms = []; W.trail = []; W.hist = []; W.giantT = 0; W.stopT = 0; };
 })(window.Sango);

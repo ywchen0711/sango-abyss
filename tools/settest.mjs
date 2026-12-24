@@ -24,7 +24,7 @@ const u = await page.evaluate(() => { const S = Sango, bad = [];
 ok(u.n >= 20 && !u.bad.length, 'fixed uniques ' + u.n + ' ' + u.bad.join(' '));
 // 套裝：每件都做得出來；穿上整套有加成跟特效
 const s = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero, out = {};
-  S.SET_KEYS.forEach(id => { S.SETS[id].pieces.forEach((p, i) => { const it = S.makeSetItem(40, { set: id, piece: i }); if (!it || it.sname !== p.name || it.slot !== p.slot) out.bad = (out.bad || '') + id + i; }); });
+  S.SET_KEYS.forEach(id => { S.SETS[id].pieces.forEach((p, i) => { const it = S.makeSetItem(Math.max(40, S.SETS[id].min), { set: id, piece: i }); if (!it || it.sname !== p.name || it.slot !== p.slot) out.bad = (out.bad || '') + id + i; }); });
   const D = S.SETS.snowhunter; h.lvl = 60; G.refresh(); const before = Object.assign({}, G.st); const fx0 = G.st.lg.fx.length;
   D.pieces.forEach((p, i) => { h.equip[p.slot] = S.makeSetItem(40, { set: 'snowhunter', piece: i }); });
   const own = () => S.SLOT_KEYS.reduce((n, k) => n + (h.equip[k] && h.equip[k].q === 'set' && h.equip[k].lg ? h.equip[k].lg.fx.length : 0), 0);   // 單件自己的特殊能力
@@ -34,7 +34,7 @@ const s = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero, out 
   out.tt = S.itemTooltip(h.equip.helm, h).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
   delete h.equip.boots; G.refresh(); out.n3fx = G.st.lg.fx.length - fx0 - own(); out.n3multi = G.st.lg.rules.multishot - ownMulti();
   return out; });
-ok(!s.bad && s.n === 4 && s.fx === 1 && s.multi >= 2 && s.pierce && s.ias > 0 && s.cold > 0, 'full set bonuses ' + JSON.stringify(s).slice(0, 300));
+ok(!s.bad && s.n === 4 && s.fx >= 1 && s.multi >= 2 && s.pierce && s.ias > 0 && s.cold > 0, 'full set bonuses ' + JSON.stringify(s).slice(0, 300));
 ok(s.n3fx === 0 && !s.n3multi, '3 pieces: no full-set effect');
 // 掉落機率：傳奇是原本的 1/10
 const r = await page.evaluate(() => { const S = Sango, c = { normal: 0, magic: 0, rare: 0, set: 0, unique: 0 }, N = 400000; for (let i = 0; i < N; i++) c[S.rollQuality(0, 1)]++; return { u: c.unique / N, s: c.set / N, r: c.rare / N }; });

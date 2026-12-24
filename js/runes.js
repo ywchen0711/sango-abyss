@@ -96,6 +96,23 @@
     crit:   { stats: ['crit', 'wdmgPct', 'dex', 'ias', 'pierce'], armor: ['crit', 'dodge', 'dex', 'mf'], fx: [{ on: 'crit', do: 'chain', count: 4, power: 90 }, { on: 'crit', do: 'spiral', chance: 30, count: 3, power: 60, cd: 3 }, { on: 'crit', do: 'doom', chance: 35, radius: 2.5, power: 110, cd: 2 }], rules: [{ rule: 'slayer', pct: 120 }, { rule: 'execute', pct: 12 }] },
     chaos:  { stats: ['dmgPct', 'crit', 'skillsAll', 'mf', 'dodge'], armor: ['resAll', 'dodge', 'skillsAll', 'mf'], fx: [{ on: 'kill', do: 'chaos', chance: 15, cd: 3 }, { on: 'hit', do: 'polymorph', chance: 8, radius: 2.5, dur: 5 }, { on: 'lowhp', do: 'giant', dur: 8, cd: 30 }, { on: 'struck', do: 'timestop', chance: 8, dur: 3, cd: 12 }, { on: 'kill', do: 'blackhole', chance: 15, radius: 3, dur: 4, power: 50, cd: 6 }], rules: [{ rule: 'gamble' }, { rule: 'glass', pct: 100 }] }
   };
+  // 加強：每個主題多幾種規則、一個「招牌」瘋狂特效 (4 孔以上)、一條條件屬性 (3 孔以上)
+  var MORE = {
+    phys:   { rules: [{ rule: 'slayer', pct: 90 }, { rule: 'barrier', pct: 12 }], sig: [{ on: 'attack', do: 'leap', chance: 15, radius: 2.2, power: 150, cd: 3 }, { on: 'struck', do: 'quake', chance: 12, radius: 3, power: 140, cd: 5 }], cond: { when: 'crowd', k: 'dmgPct' } },
+    fire:   { rules: [{ rule: 'thrift', pct: 20 }], sig: [{ on: 'cast', do: 'rain', chance: 25, count: 3, dur: 3, power: 80, cd: 5 }, { on: 'kill', do: 'blackhole', chance: 15, radius: 3, dur: 3, power: 60, cd: 6 }], cond: { when: 'boss', k: 'firePct' } },
+    cold:   { rules: [{ rule: 'barrier', pct: 15 }, { rule: 'haste', pct: 15 }], sig: [{ on: 'struck', do: 'timestop', chance: 10, dur: 3, cd: 12 }, { on: 'hit', do: 'shrink', chance: 12, radius: 2.5, dur: 6 }], cond: { when: 'still', k: 'coldPct' } },
+    light:  { rules: [{ rule: 'haste', pct: 20 }, { rule: 'twin', pct: 12 }], sig: [{ on: 'tick', do: 'orbit', cd: 10, count: 4, dur: 6, power: 70 }, { on: 'crit', do: 'spiral', chance: 35, count: 3, power: 70, cd: 3 }], cond: { when: 'moving', k: 'ias' } },
+    poison: { rules: [{ rule: 'thrift', pct: 15 }], sig: [{ on: 'struck', do: 'fear', chance: 15, radius: 3.5, dur: 3, cd: 6 }, { on: 'kill', do: 'blackhole', chance: 15, radius: 3, dur: 4, power: 50, cd: 6 }], cond: { when: 'crowd', k: 'poisonPct' } },
+    magic:  { rules: [{ rule: 'thrift', pct: 30 }, { rule: 'twin', pct: 15 }, { rule: 'haste', pct: 20 }], sig: [{ on: 'crit', do: 'doom', chance: 40, radius: 2.5, power: 130, cd: 2 }, { on: 'cast', do: 'spiral', chance: 30, count: 3, power: 70, cd: 3 }], cond: { when: 'still', k: 'spellPct' } },
+    life:   { rules: [{ rule: 'barrier', pct: 20 }], sig: [{ on: 'lowhp', do: 'rewind', cd: 30 }, { on: 'lowhp', do: 'giant', dur: 8, cd: 30 }], cond: { when: 'lowhp', k: 'leech' } },
+    speed:  { rules: [{ rule: 'haste', pct: 25 }, { rule: 'twin', pct: 10 }], sig: [{ on: 'struck', do: 'swap', chance: 12, cd: 5 }, { on: 'tick', do: 'orbit', cd: 12, count: 3, dur: 6, power: 60 }], cond: { when: 'moving', k: 'dodge' } },
+    gold:   { rules: [{ rule: 'gamble' }], sig: [{ on: 'hit', do: 'midas', chance: 4 }], cond: { when: 'alone', k: 'mf' } },
+    summon: { rules: [{ rule: 'thrift', pct: 25 }, { rule: 'barrier', pct: 12 }], sig: [{ on: 'hit', do: 'charm', chance: 8, dur: 10, cd: 4 }, { on: 'kill', do: 'summon', chance: 25, minion: 'wolf', count: 2, dur: 15 }], cond: { when: 'crowd', k: 'minionPct' } },
+    guard:  { rules: [{ rule: 'barrier', pct: 25 }], sig: [{ on: 'struck', do: 'quake', chance: 12, radius: 3, power: 130, cd: 5 }, { on: 'lowhp', do: 'giant', dur: 8, cd: 30 }], cond: { when: 'crowd', k: 'defPct' } },
+    crit:   { rules: [{ rule: 'twin', pct: 15 }, { rule: 'slayer', pct: 100 }], sig: [{ on: 'crit', do: 'doom', chance: 40, radius: 2.5, power: 120, cd: 2 }, { on: 'crit', do: 'spiral', chance: 30, count: 3, power: 70, cd: 3 }], cond: { when: 'boss', k: 'crit' } },
+    chaos:  { rules: [{ rule: 'twin', pct: 20 }, { rule: 'haste', pct: 15 }], sig: [{ on: 'hit', do: 'polymorph', chance: 8, radius: 2.5, dur: 5 }, { on: 'kill', do: 'chaos', chance: 18, cd: 3 }], cond: { when: 'lowhp', k: 'dmgPct' } }
+  };
+  Object.keys(MORE).forEach(function (k) { var M = MORE[k]; TH[k].rules = TH[k].rules.concat(M.rules); TH[k].sig = M.sig; TH[k].cond = M.cond; });
   function seeded(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   var used = {};
   S.RW_THEMES = TH;
@@ -123,15 +140,27 @@
     used[key] = 1;
     var lvl = Math.max.apply(null, seq.map(function (x) { return S.RUNES[x].lvl; }));
     var armorLike = type === 'armor' || type === 'helm' || type === 'offhand';
+    // 屬性：4~6 條，每條是上限的 0.7~1.25 (孔越多越高)
     var pool = (armorLike ? th.armor : th.stats).slice(), stats = [];
-    var ns = 2 + Math.min(3, Math.floor(n / 2) + (rnd() < 0.5 ? 1 : 0));
-    while (stats.length < ns && pool.length) { var sk = pool.splice(Math.floor(rnd() * pool.length), 1)[0]; stats.push([sk, Math.round((0.35 + rnd() * 0.4 + n * 0.05) * 100) / 100]); }
-    var fx = [], rules = [];
-    var f = JSON.parse(JSON.stringify(th.fx[Math.floor(rnd() * th.fx.length)])); f.elem = f.elem || th.elem || 'phys'; fx.push(f);
-    if (n >= 5 && th.fx.length > 1) { var f2 = JSON.parse(JSON.stringify(th.fx[Math.floor(rnd() * th.fx.length)])); f2.elem = f2.elem || th.elem || 'phys'; if (f2.do !== f.do || f2.on !== f.on) fx.push(f2); }
-    if (!armorLike && th.rules.length && rnd() < 0.6) rules.push(JSON.parse(JSON.stringify(th.rules[Math.floor(rnd() * th.rules.length)])));
-    if (type === 'ranged' && rnd() < 0.5) rules.push(rnd() < 0.5 ? { rule: 'multishot', count: 1 + Math.floor(rnd() * 2) } : { rule: 'bounce', count: 2 });
-    return { id: i, name: N[0], type: type, n: n, theme: N[3], runes: seq, lvl: lvl, stats: stats, fx: fx, rules: rules };
+    var extraPool = armorLike ? ['life', 'resAll', 'lifePct', 'defPct'] : ['dmgPct', 'crit', 'ias', 'lifeOnKill'];
+    var ns = 3 + Math.min(2, Math.floor(n / 2)) + (rnd() < 0.5 ? 1 : 0);
+    while (stats.length < ns && (pool.length || extraPool.length)) {
+      var from = pool.length ? pool : extraPool, sk = from.splice(Math.floor(rnd() * from.length), 1)[0];
+      if (stats.some(function (x) { return x[0] === sk; })) continue;
+      stats.push([sk, Math.round((0.62 + rnd() * 0.3 + n * 0.065) * 100) / 100]);
+    }
+    // 特效：2 孔 1 個、3~4 孔 2 個、5 孔 3 個 (不重複)；4 孔以上多一個招牌瘋狂特效
+    var fx = [], rules = [], cond = [], fxPool = th.fx.slice();
+    var nfx = n >= 5 ? 3 : n >= 3 ? 2 : 1;
+    while (fx.length < nfx && fxPool.length) { var f = JSON.parse(JSON.stringify(fxPool.splice(Math.floor(rnd() * fxPool.length), 1)[0])); f.elem = f.elem || th.elem || 'phys'; fx.push(f); }
+    if (n >= 4 && th.sig) { var sg = JSON.parse(JSON.stringify(th.sig[Math.floor(rnd() * th.sig.length)])); sg.elem = sg.elem || th.elem || 'phys'; if (!fx.some(function (x) { return x.do === sg.do; })) fx.push(sg); }
+    // 規則：武器一定有 1 條，4 孔以上 2 條；防具 3 孔以上 1 條 (只挑跟武器無關的)
+    var rpool = th.rules.filter(function (r) { return !armorLike || (S.Legend.ARMOR_RULES || {})[r.rule]; }).map(function (r) { return JSON.parse(JSON.stringify(r)); });
+    var nr = armorLike ? (n >= 3 ? 1 : 0) : (n >= 4 ? 2 : 1);
+    while (rules.length < nr && rpool.length) rules.push(rpool.splice(Math.floor(rnd() * rpool.length), 1)[0]);
+    if (type === 'ranged' && rnd() < 0.6) rules.push(rnd() < 0.5 ? { rule: 'multishot', count: 1 + Math.floor(rnd() * 2) } : { rule: 'bounce', count: 2 });
+    if (n >= 3 && th.cond) cond.push({ when: th.cond.when, k: th.cond.k, v: Math.round((0.8 + rnd() * 0.4) * 100) / 100 });
+    return { id: i, name: N[0], type: type, n: n, theme: N[3], runes: seq, lvl: lvl, stats: stats, fx: fx, rules: rules, cond: cond };
   });
   S.RW_TYPES = { weapon: '任何武器', melee: '近戰武器', ranged: '弓、弩', caster: '法杖、短杖', armor: '鎧甲', helm: '頭盔', offhand: '盾' };
   S.rwTypeOk = typeOk;
@@ -156,6 +185,45 @@
     return a;
   }
 
+  // 符文之語成形：整組屬性、特效、規則、條件屬性；鑲進去的符石「共鳴」數值 ×1.5
+  function rwRaw(W, ilvl) {
+    var cap = S.Legend.cap;
+    return { name: W.name, stats: [],
+      effects: W.fx.map(function (f) { var o = JSON.parse(JSON.stringify(f)); if (o.val === 999) o.val = cap(o.stat, ilvl) * 0.7; return o; }),
+      rules: W.rules, cond: (W.cond || []).map(function (c) { return { when: c.when, k: c.k, v: cap(c.k, ilvl) * c.v }; }) };
+  }
+  function finishRW(it, W) {
+    var ilvl = Math.max(W.lvl, it.ilvl || 1), cap = S.Legend.cap;
+    it.q = 'runeword'; it.rw = W.id; it.rwv = 2;
+    it.aff.forEach(function (a) { if (a.g === 'rune' && !a.res) { a.res = 1; a.v = a.k === 'skillsAll' ? a.v : Math.abs(a.v) >= 10 || S.Legend.FLAT[a.k] ? Math.round(a.v * 1.5) : Math.round(a.v * 15) / 10; } });
+    W.stats.forEach(function (s) { var v = cap(s[0], ilvl) * s[1]; v = s[0] === 'skillsAll' ? Math.max(1, Math.round(v)) : Math.abs(v) >= 10 || S.Legend.FLAT[s[0]] ? Math.round(v) : Math.round(v * 10) / 10; it.aff.push({ k: s[0], v: v, g: 'rw' }); });
+    var out = S.Legend.sanitize(rwRaw(W, ilvl), { ilvl: ilvl, slot: it.slot, kind: it.kind, base: it.base, ctx: {} });
+    it.lg = { fx: out.fx, rules: out.rules, cond: out.cond, lore: '', by: 'rw' };
+    it.req = Math.min(S.REQ_MAX, Math.max(it.req, W.lvl));
+    // 跟傳奇一樣：整件威力等級 + 每條大範圍隨機 + 可能多一個特殊能力；極低機率「滅天」
+    var lv0 = it.ilvl; it.ilvl = ilvl; it.lk0 = it.lk;
+    S.Legend.luckify(it, S.Legend.power(ilvl, { p: 0.015 * (it.ap || 1) }), ['rw']);
+    it.ilvl = lv0;
+  }
+  // 舊存檔：照新的公式重做符文之語 (保留符石、滅天)；套裝每件的屬性跟著加強
+  S.upgradeItem = function (it) {
+    if (!it || typeof it !== 'object') return;
+    if (it.q === 'runeword' && it.rwv !== 2 && S.RUNEWORDS[it.rw]) {
+      var mie = it.mie;
+      it.aff = it.aff.filter(function (a) { return a.g !== 'rw'; });
+      delete it.lg; delete it.plv; delete it.pwDone;
+      if (mie) { it.ap = 200; }
+      finishRW(it, S.RUNEWORDS[it.rw]);
+      delete it.ap;
+    }
+    if (it.q === 'set' && it.setv !== 2 && S.SETS && S.SETS[it.set]) {
+      it.setv = 2;
+      it.aff.forEach(function (a) { if (a.g === 'set' && a.v > 0 && a.k !== 'skillsAll') a.v = Math.abs(a.v) >= 10 || S.Legend.FLAT[a.k] ? Math.round(a.v * 1.6) : Math.round(a.v * 16) / 10; });
+      var P = S.SETS[it.set].pieces[it.piece], C = S.SETS[it.set].common;
+      if (C && P && !it.aff.some(function (a) { return a.k === C[0] && a.g === 'set'; })) S.setPieceExtra(it, C);
+    }
+  };
+
   // 鑲嵌：成功回傳 true；鑲滿而且順序對就變成符文之語
   S.socketRune = function (it, runeItem) {
     if (!it || !it.sockets || it.q !== 'normal' || (it.runes || []).length >= it.sockets) return false;
@@ -164,19 +232,7 @@
     it.aff.push(runeAff(it, runeItem.rune));
     it.req = Math.min(S.REQ_MAX, Math.max(it.req || 1, S.RUNES[runeItem.rune].lvl));
     var W = S.runewordFor(it);
-    if (W) {
-      var ilvl = Math.max(W.lvl, it.ilvl || 1), cap = S.Legend.cap;
-      it.q = 'runeword'; it.rw = W.id;
-      W.stats.forEach(function (s) { var v = cap(s[0], ilvl) * s[1]; v = s[0] === 'skillsAll' ? Math.max(1, Math.round(v)) : Math.abs(v) >= 10 || S.Legend.FLAT[s[0]] ? Math.round(v) : Math.round(v * 10) / 10; it.aff.push({ k: s[0], v: v, g: 'rw' }); });
-      var raw = { name: W.name, stats: [], effects: W.fx.map(function (f) { var o = JSON.parse(JSON.stringify(f)); if (o.val === 999) o.val = cap(o.stat, ilvl) * 0.7; return o; }), rules: W.rules };
-      var out = S.Legend.sanitize(raw, { ilvl: ilvl, slot: it.slot, kind: it.kind, base: it.base, ctx: {} });
-      it.lg = { fx: out.fx, rules: out.rules, cond: out.cond, lore: '', by: 'rw' };
-      it.req = Math.min(S.REQ_MAX, Math.max(it.req, W.lvl));
-      // 跟傳奇一樣：整件威力等級 + 每條大範圍隨機 + 可能多一個特殊能力；極低機率「滅天」
-      var lv0 = it.ilvl; it.ilvl = ilvl; it.lk0 = it.lk;
-      S.Legend.luckify(it, S.Legend.power(ilvl, { p: 0.015 * (it.ap || 1) }), ['rw']);
-      it.ilvl = lv0;
-    }
+    if (W) finishRW(it, W);
     return true;
   };
   // 拆掉所有符石 (符石碎掉)，符文之語變回白裝
@@ -202,7 +258,7 @@
     if (it.rw != null) {
       var W = S.RUNEWORDS[it.rw];
       h += '<div class="tt-rw">『' + W.runes.map(function (r) { return S.RUNES[r].name; }).join('・') + '』</div>';
-      if (it.lg) { it.lg.fx.forEach(function (f) { h += '<div class="tt-fx">' + S.Legend.fxText(f, it) + '</div>'; }); it.lg.rules.forEach(function (r) { h += '<div class="tt-fx">' + S.Legend.ruleText(r) + '</div>'; }); }
+      if (it.lg) { it.lg.fx.forEach(function (f) { h += '<div class="tt-fx">' + S.Legend.fxText(f, it) + '</div>'; }); it.lg.rules.forEach(function (r) { h += '<div class="tt-fx">' + S.Legend.ruleText(r) + '</div>'; }); (it.lg.cond || []).forEach(function (c) { h += '<div class="tt-fx">' + S.Legend.condText(c) + '</div>'; }); }
     } else if (it.sockets) {
       h += '<div class="tt-sub">鑲孔 ' + (it.runes || []).length + ' / ' + it.sockets + (it.runes && it.runes.length ? '：' + it.runes.map(function (r) { return S.RUNES[r].name; }).join('・') : '') + '</div>';
     }
@@ -210,9 +266,9 @@
   };
   S.rwTooltip = function (W) {
     var ilvl = W.lvl, cap = S.Legend.cap, lines = W.stats.map(function (s) { var v = cap(s[0], ilvl) * s[1]; return S.statLine(s[0], s[0] === 'skillsAll' ? Math.max(1, Math.round(v)) : Math.round(v), {}); });
-    var raw = S.Legend.sanitize({ name: W.name, stats: [], effects: W.fx.map(function (f) { var o = JSON.parse(JSON.stringify(f)); if (o.val === 999) o.val = cap(o.stat, ilvl) * 0.7; return o; }), rules: W.rules }, { ilvl: ilvl, slot: 'weapon', base: '', ctx: {} });
-    raw.fx.forEach(function (f) { lines.push(S.Legend.fxText(f, {})); }); raw.rules.forEach(function (r) { lines.push(S.Legend.ruleText(r)); });
+    var raw = S.Legend.sanitize(rwRaw(W, ilvl), { ilvl: ilvl, slot: 'weapon', base: '', ctx: {} });
+    raw.fx.forEach(function (f) { lines.push(S.Legend.fxText(f, {})); }); raw.rules.forEach(function (r) { lines.push(S.Legend.ruleText(r)); }); raw.cond.forEach(function (c) { lines.push(S.Legend.condText(c)); });
     return '<div class="tt-name" style="color:' + S.QUALITY.runeword.color + '">' + W.name + '</div><div class="tt-sub">' + S.RW_TYPES[W.type] + '・' + W.n + ' 孔・需求等級 ' + W.lvl + '</div>' +
-      '<div class="tt-rw">『' + W.runes.map(function (r) { return S.RUNES[r].name; }).join('・') + '』</div>' + lines.map(function (l) { return '<div class="tt-aff">' + l + '</div>'; }).join('') + '<div class="tt-sub">（加上每顆符石本身的屬性）</div>';
+      '<div class="tt-rw">『' + W.runes.map(function (r) { return S.RUNES[r].name; }).join('・') + '』</div>' + lines.map(function (l) { return '<div class="tt-aff">' + l + '</div>'; }).join('') + '<div class="tt-sub">（加上每顆符石本身的屬性，成形時符石共鳴 ×1.5）</div>';
   };
 })(window.Sango);

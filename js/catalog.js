@@ -156,8 +156,9 @@
         { slot: 'gloves', name: '赤壁・借風手', stats: [['ias', 0.4], ['fireDmg', 0.5]] },
         { slot: 'amulet', name: '赤壁・東風符', stats: [['firePct', 0.5], ['fcr', 0.3]] }
       ],
-      bonus: [{ n: 2, stats: [['fireDmg', 0.6]] }, { n: 3, stats: [['firePct', 0.6], ['resFire', 0.5]] },
-              { n: 4, stats: [['skillsAll', 0.7]], effects: [{ on: 'hit', do: 'nova', chance: 15, radius: 2.5, power: 140, elem: 'fire' }], rules: [{ rule: 'convert', elem: 'fire', pct: 50 }] }] },
+      common: ['life', 0.4],
+      bonus: [{ n: 2, stats: [['fireDmg', 0.6], ['lifePct', 0.3]] }, { n: 3, stats: [['firePct', 0.6], ['resFire', 0.5]], rules: [{ rule: 'trail', elem: 'fire', pct: 70 }] },
+              { n: 4, stats: [['skillsAll', 0.7], ['dmgPct', 0.6]], effects: [{ on: 'hit', do: 'nova', chance: 15, radius: 2.5, power: 140, elem: 'fire' }, { on: 'cast', do: 'rain', chance: 25, count: 3, dur: 3, power: 90, cd: 5, elem: 'fire' }], rules: [{ rule: 'convert', elem: 'fire', pct: 50 }, { rule: 'thrift', pct: 20 }] }] },
     snowhunter: { name: '雪原獵人', min: 6, lore: '獵人說，雪地裡最安靜的那個才是獵物。',
       pieces: [
         { slot: 'weapon', kind: 'bow', name: '雪原・白羽弓', stats: [['coldDmg', 0.6], ['dex', 0.4]] },
@@ -165,8 +166,9 @@
         { slot: 'boots', name: '雪原・踏雪靴', stats: [['frw', 0.5], ['dodge', 0.3]] },
         { slot: 'ring1', name: '雪原・冰晶戒', stats: [['coldPct', 0.5], ['dex', 0.3]] }
       ],
-      bonus: [{ n: 2, stats: [['ias', 0.4]] }, { n: 3, stats: [['coldPct', 0.6], ['crit', 0.4]] },
-              { n: 4, stats: [['dex', 0.6]], effects: [{ on: 'crit', do: 'chain', count: 5, power: 90, elem: 'cold' }], rules: [{ rule: 'multishot', count: 2 }, { rule: 'pierce' }] }] },
+      common: ['dex', 0.4],
+      bonus: [{ n: 2, stats: [['ias', 0.4], ['coldDmg', 0.5]] }, { n: 3, stats: [['coldPct', 0.6], ['crit', 0.4]], cond: [{ when: 'still', k: 'crit', v: 0.8 }] },
+              { n: 4, stats: [['dex', 0.6], ['wdmgPct', 0.6]], effects: [{ on: 'crit', do: 'chain', count: 5, power: 90, elem: 'cold' }, { on: 'struck', do: 'timestop', chance: 10, dur: 3, cd: 12, elem: 'cold' }], rules: [{ rule: 'multishot', count: 2 }, { rule: 'pierce' }, { rule: 'haste', pct: 20 }] }] },
     ironwall: { name: '鐵壁營', min: 8, lore: '鐵壁營只剩一個人的那天，城還是沒破。',
       pieces: [
         { slot: 'offhand', name: '鐵壁・鎮營盾', stats: [['block', 0.6], ['defPct', 0.4]] },
@@ -175,8 +177,9 @@
         { slot: 'belt', name: '鐵壁・腰甲', stats: [['vit', 0.5], ['regen', 0.4]] },
         { slot: 'boots', name: '鐵壁・鐵脛', stats: [['def', 0.5], ['thorns', 0.5]] }
       ],
-      bonus: [{ n: 2, stats: [['defPct', 0.6]] }, { n: 3, stats: [['lifePct', 0.5], ['resAll', 0.4]] }, { n: 4, stats: [['block', 0.5]] },
-              { n: 5, stats: [['thorns', 1]], effects: [{ on: 'block', do: 'stun', chance: 100, radius: 2.5, dur: 1.5, cd: 2 }, { on: 'lowhp', do: 'heal', power: 40, cd: 20 }], cond: [{ when: 'crowd', k: 'defPct', v: 1 }] }] },
+      common: ['vit', 0.4],
+      bonus: [{ n: 2, stats: [['defPct', 0.6], ['life', 0.5]] }, { n: 3, stats: [['lifePct', 0.5], ['resAll', 0.4]] }, { n: 4, stats: [['block', 0.5]], rules: [{ rule: 'barrier', pct: 20 }] },
+              { n: 5, stats: [['thorns', 1], ['dmgPct', 0.5]], effects: [{ on: 'block', do: 'stun', chance: 100, radius: 2.5, dur: 1.5, cd: 2 }, { on: 'lowhp', do: 'heal', power: 40, cd: 20 }, { on: 'struck', do: 'quake', chance: 12, radius: 3, power: 140, cd: 5 }], cond: [{ when: 'crowd', k: 'defPct', v: 1 }] }] },
     netherpriest: { name: '幽冥祭司', min: 10, lore: '祭司的信徒都很聽話，因為他們已經死了。',
       pieces: [
         { slot: 'amulet', name: '幽冥・招魂鈴', stats: [['minionPct', 0.6], ['mana', 0.4]] },
@@ -184,8 +187,9 @@
         { slot: 'armor', name: '幽冥・屍布袍', stats: [['ene', 0.5], ['resPoison', 0.5]] },
         { slot: 'gloves', name: '幽冥・枯手', stats: [['spellPct', 0.4], ['fcr', 0.4]] }
       ],
-      bonus: [{ n: 2, stats: [['minionPct', 0.6]] }, { n: 3, stats: [['skillsAll', 0.7], ['mregen', 0.5]] },
-              { n: 4, stats: [['minionPct', 0.6]], effects: [{ on: 'kill', do: 'summon', chance: 30, minion: 'skeleton', count: 2, dur: 20 }, { on: 'kill', do: 'explode', chance: 25, radius: 2.5, power: 120, elem: 'magic' }] }] },
+      common: ['ene', 0.4],
+      bonus: [{ n: 2, stats: [['minionPct', 0.6], ['life', 0.4]] }, { n: 3, stats: [['skillsAll', 0.7], ['mregen', 0.5]], rules: [{ rule: 'thrift', pct: 30 }] },
+              { n: 4, stats: [['minionPct', 0.6], ['resAll', 0.5]], effects: [{ on: 'kill', do: 'summon', chance: 30, minion: 'skeleton', count: 2, dur: 20 }, { on: 'kill', do: 'explode', chance: 25, radius: 2.5, power: 120, elem: 'magic' }, { on: 'hit', do: 'charm', chance: 8, dur: 10, cd: 4 }] }] },
     thunderlord: { name: '驚雷', min: 14, lore: '穿著整套的人，下雨天最好不要出門。',
       pieces: [
         { slot: 'weapon', kind: 'spear', name: '驚雷・霹靂槍', stats: [['lightDmg', 0.6], ['ias', 0.3]] },
@@ -193,8 +197,9 @@
         { slot: 'boots', name: '驚雷・奔雷靴', stats: [['frw', 0.6], ['resLight', 0.5]] },
         { slot: 'belt', name: '驚雷・雷紋帶', stats: [['lightDmg', 0.4], ['life', 0.4]] }
       ],
-      bonus: [{ n: 2, stats: [['frw', 0.4]] }, { n: 3, stats: [['lightPct', 0.6], ['ias', 0.4]] },
-              { n: 4, stats: [['dmgPct', 0.5]], effects: [{ on: 'hit', do: 'chain', chance: 25, count: 4, power: 90, elem: 'light' }, { on: 'tick', do: 'storm', cd: 8, dur: 4, power: 70, elem: 'light' }], rules: [{ rule: 'convert', elem: 'light', pct: 40 }] }] },
+      common: ['ias', 0.3],
+      bonus: [{ n: 2, stats: [['frw', 0.4], ['lightDmg', 0.5]] }, { n: 3, stats: [['lightPct', 0.6], ['ias', 0.4]], rules: [{ rule: 'haste', pct: 20 }] },
+              { n: 4, stats: [['dmgPct', 0.7], ['crit', 0.5]], effects: [{ on: 'hit', do: 'chain', chance: 25, count: 4, power: 90, elem: 'light' }, { on: 'tick', do: 'storm', cd: 8, dur: 4, power: 70, elem: 'light' }, { on: 'tick', do: 'orbit', cd: 10, count: 4, dur: 6, power: 70, elem: 'light' }], rules: [{ rule: 'convert', elem: 'light', pct: 40 }] }] },
     miasma: { name: '毒沼行者', min: 18, lore: '他在沼澤裡住了二十年，沼澤也住進了他身體裡。',
       pieces: [
         { slot: 'helm', name: '毒沼・蛙皮面', stats: [['resPoison', 0.7], ['poisonPct', 0.3]] },
@@ -202,18 +207,99 @@
         { slot: 'belt', name: '毒沼・藥囊帶', stats: [['regen', 0.6], ['poisonPct', 0.4]] },
         { slot: 'ring1', name: '毒沼・蛇眼戒', stats: [['poisonDmg', 0.5], ['dodge', 0.3]] }
       ],
-      bonus: [{ n: 2, stats: [['poisonPct', 0.6]] }, { n: 3, stats: [['dodge', 0.5], ['frw', 0.3]] },
-              { n: 4, stats: [['poisonDmg', 0.8]], effects: [{ on: 'struck', do: 'curse', chance: 30, stat: 'slow', val: 40, radius: 3, dur: 4 }, { on: 'kill', do: 'explode', chance: 30, radius: 2.5, power: 130, elem: 'poison' }] }] },
+      common: ['resPoison', 0.4],
+      bonus: [{ n: 2, stats: [['poisonPct', 0.6], ['life', 0.4]] }, { n: 3, stats: [['dodge', 0.5], ['frw', 0.3]], rules: [{ rule: 'trail', elem: 'poison', pct: 80 }] },
+              { n: 4, stats: [['poisonDmg', 0.8], ['dmgPct', 0.5]], effects: [{ on: 'struck', do: 'curse', chance: 30, stat: 'slow', val: 40, radius: 3, dur: 4 }, { on: 'kill', do: 'explode', chance: 30, radius: 2.5, power: 130, elem: 'poison' }, { on: 'struck', do: 'fear', chance: 15, radius: 3.5, dur: 3, cd: 6 }] }] },
     wanderer: { name: '遊俠行裝', min: 1, lore: '樸素的行裝，但每一件都走過很遠的路。',
       pieces: [
         { slot: 'boots', name: '遊俠・草鞋', stats: [['frw', 0.5], ['vit', 0.3]] },
         { slot: 'belt', name: '遊俠・布腰帶', stats: [['life', 0.4], ['gf', 0.4]] },
         { slot: 'gloves', name: '遊俠・皮手套', stats: [['ias', 0.3], ['mf', 0.4]] }
       ],
+      common: ['life', 0.3],
       bonus: [{ n: 2, stats: [['mf', 0.5], ['xpPct', 0.5]] },
-              { n: 3, stats: [['resAll', 0.4], ['lifePct', 0.3]], effects: [{ on: 'kill', do: 'gold', chance: 20 }] }] }
+              { n: 3, stats: [['resAll', 0.4], ['lifePct', 0.3]], effects: [{ on: 'kill', do: 'gold', chance: 20 }], rules: [{ rule: 'barrier', pct: 12 }] }] },
+    // ---- 高等套裝 ----
+    longdan: { name: '龍膽', min: 24, lore: '一身是膽的人，穿什麼都像在衝鋒。',
+      pieces: [
+        { slot: 'weapon', kind: 'spear', name: '龍膽・亮銀槍', stats: [['wdmgPct', 0.6], ['crit', 0.4]] },
+        { slot: 'armor', name: '龍膽・白袍', stats: [['defPct', 0.5], ['lifePct', 0.3]] },
+        { slot: 'gloves', name: '龍膽・纏槍手', stats: [['ias', 0.5], ['str', 0.4]] },
+        { slot: 'boots', name: '龍膽・照夜靴', stats: [['frw', 0.6], ['dodge', 0.3]] },
+        { slot: 'ring1', name: '龍膽・護心環', stats: [['leech', 0.5], ['crit', 0.3]] }
+      ], common: ['str', 0.4],
+      bonus: [{ n: 2, stats: [['wdmgPct', 0.6], ['life', 0.5]] }, { n: 3, stats: [['crit', 0.6], ['ias', 0.4]], rules: [{ rule: 'cleave', radius: 2, pct: 70 }] },
+              { n: 4, stats: [['dmgPct', 0.6]], effects: [{ on: 'attack', do: 'leap', chance: 15, radius: 2.2, power: 150, cd: 3, elem: 'phys' }], rules: [{ rule: 'barrier', pct: 15 }] },
+              { n: 5, stats: [['skillsAll', 0.7], ['wdmgPct', 0.8]], effects: [{ on: 'crit', do: 'doom', chance: 40, radius: 2.5, power: 140, cd: 2, elem: 'phys' }], rules: [{ rule: 'execute', pct: 12 }, { rule: 'slayer', pct: 100 }] }] },
+    wolong: { name: '臥龍', min: 30, lore: '躺著的時候在想事情，站起來的時候事情就辦完了。',
+      pieces: [
+        { slot: 'weapon', kind: 'staff', name: '臥龍・羽扇杖', stats: [['spellPct', 0.6], ['fcr', 0.4]] },
+        { slot: 'helm', name: '臥龍・綸巾', stats: [['skillsAll', 0.7], ['mana', 0.4]] },
+        { slot: 'armor', name: '臥龍・鶴氅', stats: [['resAll', 0.5], ['ene', 0.4]] },
+        { slot: 'amulet', name: '臥龍・八卦墜', stats: [['spellPct', 0.5], ['mregen', 0.5]] },
+        { slot: 'ring1', name: '臥龍・七星戒', stats: [['fcr', 0.4], ['manaOnKill', 0.5]] }
+      ], common: ['life', 0.4],
+      bonus: [{ n: 2, stats: [['spellPct', 0.6], ['fcr', 0.3]] }, { n: 3, stats: [['skillsAll', 0.7], ['lifePct', 0.4]], rules: [{ rule: 'thrift', pct: 30 }] },
+              { n: 4, stats: [['spellPct', 0.6]], effects: [{ on: 'cast', do: 'meteor', chance: 25, radius: 2.5, power: 160, elem: 'fire' }], rules: [{ rule: 'haste', pct: 20 }] },
+              { n: 5, stats: [['skillsAll', 1], ['resAll', 0.6]], effects: [{ on: 'cast', do: 'spiral', chance: 30, count: 3, power: 80, cd: 3, elem: 'magic' }], rules: [{ rule: 'twin', pct: 20 }], cond: [{ when: 'still', k: 'spellPct', v: 1 }] }] },
+    yexing: { name: '夜行', min: 36, lore: '看見他的人都說是一陣風，風不會這樣回頭看你。',
+      pieces: [
+        { slot: 'weapon', kind: 'claw', name: '夜行・分影爪', stats: [['crit', 0.5], ['ias', 0.4]] },
+        { slot: 'helm', name: '夜行・遮面巾', stats: [['dodge', 0.5], ['dex', 0.4]] },
+        { slot: 'gloves', name: '夜行・無聲手', stats: [['crit', 0.4], ['wdmgPct', 0.5]] },
+        { slot: 'boots', name: '夜行・踏影靴', stats: [['frw', 0.7], ['dodge', 0.3]] },
+        { slot: 'belt', name: '夜行・暗器帶', stats: [['pierce', 0.5], ['life', 0.4]] }
+      ], common: ['dex', 0.4],
+      bonus: [{ n: 2, stats: [['crit', 0.5], ['dodge', 0.3]] }, { n: 3, stats: [['ias', 0.5], ['wdmgPct', 0.6]], rules: [{ rule: 'haste', pct: 25 }] },
+              { n: 4, stats: [['dmgPct', 0.6]], effects: [{ on: 'struck', do: 'timestop', chance: 10, dur: 3, cd: 12 }, { on: 'struck', do: 'blink', chance: 15, cd: 4 }] },
+              { n: 5, stats: [['crit', 0.8], ['skillsAll', 0.7]], effects: [{ on: 'crit', do: 'spiral', chance: 35, count: 3, power: 80, cd: 3, elem: 'poison' }], rules: [{ rule: 'twin', pct: 20 }], cond: [{ when: 'moving', k: 'dodge', v: 1 }] }] },
+    baishou: { name: '百獸', min: 42, lore: '山裡的野獸都認得這身皮毛，也都怕它。',
+      pieces: [
+        { slot: 'amulet', name: '百獸・獸王牙', stats: [['minionPct', 0.6], ['life', 0.4]] },
+        { slot: 'armor', name: '百獸・熊皮甲', stats: [['lifePct', 0.5], ['defPct', 0.4]] },
+        { slot: 'gloves', name: '百獸・鷹爪手', stats: [['minionPct', 0.4], ['ias', 0.4]] },
+        { slot: 'belt', name: '百獸・虎紋帶', stats: [['vit', 0.5], ['regen', 0.4]] },
+        { slot: 'ring1', name: '百獸・狼眼戒', stats: [['minionPct', 0.4], ['lifeOnKill', 0.5]] }
+      ], common: ['resAll', 0.3],
+      bonus: [{ n: 2, stats: [['minionPct', 0.6], ['life', 0.4]] }, { n: 3, stats: [['skillsAll', 0.7], ['lifePct', 0.4]], rules: [{ rule: 'barrier', pct: 15 }] },
+              { n: 4, stats: [['minionPct', 0.7]], effects: [{ on: 'kill', do: 'summon', chance: 25, minion: 'wolf', count: 2, dur: 15 }] },
+              { n: 5, stats: [['minionPct', 0.8], ['resAll', 0.6]], effects: [{ on: 'hit', do: 'charm', chance: 8, dur: 10, cd: 4 }, { on: 'struck', do: 'fear', chance: 15, radius: 3.5, dur: 3, cd: 6 }], rules: [{ rule: 'thrift', pct: 25 }], cond: [{ when: 'crowd', k: 'minionPct', v: 1 }] }] },
+    jiaowei: { name: '焦尾', min: 26, lore: '琴尾燒焦了一塊，聲音反而更好聽。',
+      pieces: [
+        { slot: 'weapon', kind: 'wand', name: '焦尾・桐木琴', stats: [['auraPct', 0.6], ['spellPct', 0.4]] },
+        { slot: 'helm', name: '焦尾・素冠', stats: [['skillsAll', 0.7], ['ene', 0.4]] },
+        { slot: 'armor', name: '焦尾・青衫', stats: [['resAll', 0.5], ['lifePct', 0.3]] },
+        { slot: 'amulet', name: '焦尾・玉軫', stats: [['auraPct', 0.5], ['fcr', 0.4]] }
+      ], common: ['mana', 0.4],
+      bonus: [{ n: 2, stats: [['auraPct', 0.6], ['life', 0.4]] }, { n: 3, stats: [['skillsAll', 0.7], ['fcr', 0.4]], rules: [{ rule: 'haste', pct: 20 }] },
+              { n: 4, stats: [['auraPct', 0.8], ['resAll', 0.5]], effects: [{ on: 'tick', do: 'storm', cd: 8, dur: 4, power: 80, elem: 'magic' }, { on: 'struck', do: 'fear', chance: 15, radius: 3.5, dur: 3, cd: 6 }], rules: [{ rule: 'barrier', pct: 15 }] }] },
+    wanjian: { name: '萬劍', min: 34, lore: '一把劍要練十年，一萬把劍只要一念。',
+      pieces: [
+        { slot: 'weapon', kind: 'sword', name: '萬劍・青冥劍', stats: [['wdmgPct', 0.6], ['crit', 0.4]] },
+        { slot: 'gloves', name: '萬劍・御劍訣', stats: [['ias', 0.5], ['pierce', 0.4]] },
+        { slot: 'boots', name: '萬劍・凌雲履', stats: [['frw', 0.6], ['dodge', 0.3]] },
+        { slot: 'ring1', name: '萬劍・劍心戒', stats: [['crit', 0.4], ['dex', 0.4]] },
+        { slot: 'amulet', name: '萬劍・劍匣墜', stats: [['skillsAll', 0.7], ['dmgPct', 0.4]] }
+      ], common: ['life', 0.4],
+      bonus: [{ n: 2, stats: [['wdmgPct', 0.6], ['pierce', 0.3]] }, { n: 3, stats: [['crit', 0.5], ['ias', 0.4]], rules: [{ rule: 'twin', pct: 15 }] },
+              { n: 4, stats: [['dmgPct', 0.6]], effects: [{ on: 'tick', do: 'orbit', cd: 10, count: 5, dur: 6, power: 70, elem: 'phys' }] },
+              { n: 5, stats: [['skillsAll', 0.7], ['wdmgPct', 0.8]], effects: [{ on: 'cast', do: 'rain', chance: 30, count: 4, dur: 3, power: 90, cd: 5, elem: 'phys' }], rules: [{ rule: 'haste', pct: 20 }, { rule: 'slayer', pct: 80 }] }] },
+    tianji: { name: '天機', min: 50, lore: '天機不可洩漏，所以它全穿在身上了。',
+      pieces: [
+        { slot: 'helm', name: '天機・觀星冠', stats: [['skillsAll', 0.7], ['resAll', 0.4]] },
+        { slot: 'armor', name: '天機・周天甲', stats: [['defPct', 0.6], ['lifePct', 0.4]] },
+        { slot: 'gloves', name: '天機・推演手', stats: [['ias', 0.4], ['fcr', 0.4]] },
+        { slot: 'boots', name: '天機・步罡靴', stats: [['frw', 0.6], ['resAll', 0.3]] },
+        { slot: 'belt', name: '天機・璇璣帶', stats: [['life', 0.6], ['regen', 0.4]] },
+        { slot: 'amulet', name: '天機・渾天儀', stats: [['skillsAll', 0.7], ['dmgPct', 0.5]] }
+      ], common: ['vit', 0.4],
+      bonus: [{ n: 2, stats: [['dmgPct', 0.5], ['life', 0.5]] }, { n: 3, stats: [['resAll', 0.5], ['skillsAll', 0.7]], rules: [{ rule: 'barrier', pct: 15 }] },
+              { n: 4, stats: [['lifePct', 0.5], ['crit', 0.4]], rules: [{ rule: 'haste', pct: 20 }, { rule: 'thrift', pct: 25 }] },
+              { n: 5, stats: [['dmgPct', 0.8]], effects: [{ on: 'tick', do: 'orbit', cd: 10, count: 4, dur: 6, power: 80, elem: 'magic' }, { on: 'lowhp', do: 'rewind', cd: 30 }] },
+              { n: 6, stats: [['skillsAll', 1], ['resAll', 0.6]], effects: [{ on: 'crit', do: 'doom', chance: 40, radius: 2.5, power: 140, cd: 2, elem: 'magic' }], rules: [{ rule: 'twin', pct: 20 }], cond: [{ when: 'boss', k: 'dmgPct', v: 1 }] }] }
   };
   S.SET_KEYS = Object.keys(S.SETS);
+  var SET_MUL = 1.9;                // 套裝加成的屬性：上限 × 比例 × 1.9 × 套裝強度
   S.QUALITY.set = { name: '套裝', color: '#4cb84c' };
 
   S.makeSetItem = function (ilvl, opts) {
@@ -230,7 +316,8 @@
     it.req = Math.min(S.REQ_MAX, Math.max(1, Math.floor(ilvl * 0.8)));
     if (it.dmg) it.dmg = [Math.round(it.dmg[0] * 1.2), Math.round(it.dmg[1] * 1.2)];
     if (it.def) it.def = Math.round(it.def * 1.2);
-    it.aff = statAff(P.stats, ilvl, 'set');
+    it.aff = statAff(P.stats, ilvl, 'set', 1.6); it.setv = 2;
+    if (S.SETS[c[0]].common) S.setPieceExtra(it, S.SETS[c[0]].common, ilvl);
     it.lg = { fx: [], rules: [], cond: [] }; it.gen = 1;      // 套裝也有自己的特殊能力 (Legend.luckify 會加)
     var PW = S.Legend.power(ilvl, opts.area !== undefined ? opts.area : S.dropArea());
     S.Legend.luckify(it, PW, ['set']);
@@ -249,6 +336,16 @@
     });
   }
 
+  // 套裝特效補上預設值 (機率、冷卻、半徑…)，瘋狂特效照它自己的上限修正
+  function setFx(f, ilvl) {
+    if (f.chance == null) f.chance = 100;
+    if (f.cd == null) f.cd = f.on === 'tick' ? 4 : f.on === 'lowhp' ? 20 : 0;
+    if (f.radius == null) f.radius = 2.5; if (f.count == null) f.count = f.do === 'summon' ? 1 : 3; if (f.dur == null) f.dur = 5;
+    var WD = S.Legend.WILD && S.Legend.WILD[f.do]; if (WD && WD.fix) WD.fix(f, {}, ilvl);
+    return f;
+  }
+  // 每件套裝都多一條這個套裝共通的屬性
+  S.setPieceExtra = function (it, C, ilvl) { if (it.aff.some(function (a) { return a.k === C[0]; })) return; it.aff.push(statAff([C], ilvl || it.ilvl || 1, 'set', 1.6)[0]); };
   // 身上每個套裝穿了幾件 (同一件不重複算)
   S.setCounts = function (h) {
     var out = {};
@@ -267,9 +364,9 @@
       var c = C[id];
       S.SETS[id].bonus.forEach(function (b, bi) {
         if (c.n < b.n) return;
-        statAff(b.stats || [], c.ilvl, 'set', 1.25 * (c.sb || 1)).forEach(function (a) { var o = {}; o[a.k] = a.v; add(st, o); });
+        statAff(b.stats || [], c.ilvl, 'set', SET_MUL * (c.sb || 1)).forEach(function (a) { var o = {}; o[a.k] = a.v; add(st, o); });
         var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules, cond: b.cond }, c.ilvl);
-        raw.effects.forEach(function (f) { if (f.power && f.do !== 'heal' && f.do !== 'mana') f.power = Math.round(f.power * (c.sb || 1)); });
+        raw.effects.forEach(function (f) { setFx(f, c.ilvl); if (f.power && f.do !== 'heal' && f.do !== 'mana') f.power = Math.round(f.power * (c.sb || 1)); });
         raw.effects.forEach(function (f, i) { fx.push({ fx: f, key: 'set:' + id + ':' + bi + ':' + i, ilvl: c.ilvl, it: c.it }); });
         rules = rules.concat(raw.rules); cond = cond.concat(raw.cond);
       });
@@ -286,10 +383,11 @@
     D.pieces.forEach(function (p, i) { h += '<div class="' + (have[i] ? 'tt-set' : 'tt-sub') + '">　' + p.name + '</div>'; });
     D.bonus.forEach(function (b) {
       var on = n >= b.n, cls = on ? 'tt-set' : 'tt-sub', lines = [];
-      statAff(b.stats || [], C ? C.ilvl : Math.max(it.ilvl, it.plv || 0), 'set', 1.25 * SB).forEach(function (a) { lines.push(S.statLine(a.k, a.v, a)); });
-      var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules }, C ? C.ilvl : Math.max(it.ilvl, it.plv || 0));
-      raw.effects.forEach(function (f) { if (f.power && f.do !== 'heal' && f.do !== 'mana') f.power = Math.round(f.power * SB); lines.push(S.Legend.fxText(f, it)); });
+      statAff(b.stats || [], C ? C.ilvl : Math.max(it.ilvl, it.plv || 0), 'set', SET_MUL * SB).forEach(function (a) { lines.push(S.statLine(a.k, a.v, a)); });
+      var raw = toRaw({ name: '', stats: [], effects: b.effects, rules: b.rules, cond: b.cond }, C ? C.ilvl : Math.max(it.ilvl, it.plv || 0));
+      raw.effects.forEach(function (f) { setFx(f, C ? C.ilvl : it.ilvl); if (f.power && f.do !== 'heal' && f.do !== 'mana') f.power = Math.round(f.power * SB); lines.push(S.Legend.fxText(f, it)); });
       raw.rules.forEach(function (r) { lines.push(S.Legend.ruleText(r)); });
+      raw.cond.forEach(function (c) { lines.push(S.Legend.condText(c)); });
       h += '<div class="' + cls + '">' + (b.n === D.pieces.length ? '整套' : b.n + ' 件') + '：' + lines.join('；') + '</div>';
     });
     h += '<div class="tt-lore">「' + D.lore + '」</div>';

@@ -309,7 +309,7 @@
     var TH = S.RW_THEMES; if (!TH) return null;
     var keys = Object.keys(TH), th = TH[pick(keys)];
     if (elem) { var m = keys.filter(function (k) { return TH[k].elem === elem; }); if (m.length) th = TH[pick(m)]; }
-    var rules = th.rules.filter(function (r) { return r.rule !== 'multishot' || (S.WEAPONS[it.kind] || {}).ranged; });
+    var rules = th.rules.filter(function (r) { return (r.rule !== 'multishot' || (S.WEAPONS[it.kind] || {}).ranged) && (it.slot === 'weapon' || !Lg.ARMOR_RULES || Lg.ARMOR_RULES[r.rule]); });
     var raw = wantRule && rules.length ? { rules: [JSON.parse(JSON.stringify(pick(rules)))] } : { effects: [JSON.parse(JSON.stringify(pick(th.fx)))] };
     if (raw.effects) { var f = raw.effects[0]; f.elem = f.elem || th.elem || elem || 'phys'; if (f.val === 999) f.val = Lg.cap(f.stat, it.ilvl) * 0.7; }
     var out = Lg.sanitize({ name: '-', stats: [{ k: 'dmgPct', v: 1 }], effects: raw.effects || [], rules: raw.rules || [] }, { ilvl: it.ilvl, slot: it.slot, kind: it.kind, base: it.base, ctx: it.ctx || {} });
@@ -335,7 +335,7 @@
       });
     }
     // 額外特殊能力：傳奇 35%、套裝 50%、符文之語 45%；滅天一定多一個特效 + 一個規則
-    var ch = { leg: 0.35, set: 0.5, rw: 0.45 }[gs[0]] || 0.3, elem = it.ctx && it.ctx.elem;
+    var ch = { leg: 0.35, set: 0.75, rw: 0.75 }[gs[0]] || 0.3, elem = it.ctx && it.ctx.elem;
     if (P.mie) { Lg.addExtra(it, Lg.extra(it, elem, false)); Lg.addExtra(it, Lg.extra(it, elem, true)); }
     else if (S.rand() < ch) Lg.addExtra(it, Lg.extra(it, elem, S.rand() < 0.3));
     if (it.lg) it.lg.fx.forEach(function (f) { if (f.extra && !f.lucked) { f.lucked = 1; Lg.fxLuck(f, it.ilvl, P); } });
