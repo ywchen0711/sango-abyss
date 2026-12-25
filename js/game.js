@@ -471,11 +471,28 @@
     if (Math.random() < ep) { dropItem(L, t.x, t.y, S.makeElixir(Math.random() < 0.5 ? 'skill' : 'stat')); sound('loot_set', G.me); }
     if (Math.random() < 0.1) dropItem(L, t.x, t.y, { id: S.newId(), potion: Math.random() < 0.6 ? 'hp' : 'mp', aff: [], q: 'normal' });
   }
+  // 掉落位置：跟掉落點同一層高度、中間沒有牆或峭壁 (不然會掉到走不到的高台上)；找不到就放在原地或最近的空地
+  function clearLine(L, x0, y0, x1, y1) {
+    var n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
+    for (var i = 1; i <= n; i++) if (L.solid(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+    return true;
+  }
   function dropItem(L, x, y, it) {
-    for (var t = 0; t < 12; t++) {
-      var px = x + rnd(-1.2, 1.2), py = y + rnd(-1.2, 1.2);
-      if (!L.solid(px, py)) { L.items.push({ it: it, x: px, y: py }); break; }
+    var hg = L.hgt, hAt = function (px, py) { return hg ? hg[Math.floor(py) * L.w + Math.floor(px)] : 0; }, spot = null;
+    if (L.solid(x, y)) {                                   // 掉落點本身在牆裡 (飛行怪、大型怪)：找最近的空地
+      for (var r = 1; r <= 6 && !spot; r++) for (var dy = -r; dy <= r && !spot; dy++) for (var dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (!L.solid(x + dx, y + dy)) { spot = { x: Math.floor(x + dx) + 0.5, y: Math.floor(y + dy) + 0.5 }; break; }
+      }
+      if (spot) { x = spot.x; y = spot.y; spot = null; }
     }
+    var h0 = hAt(x, y);
+    for (var t = 0; t < 16; t++) {
+      var px = x + rnd(-1.2, 1.2), py = y + rnd(-1.2, 1.2);
+      if (!L.solid(px, py) && hAt(px, py) === h0 && clearLine(L, x, y, px, py)) { spot = { x: px, y: py }; break; }
+    }
+    if (!spot) spot = { x: x, y: y };
+    L.items.push({ it: it, x: spot.x, y: spot.y });
     if (!it.potion && it.q !== 'normal') sound('loot_' + it.q, G.me);
   }
   function dropGold(L, x, y, n) { L.items.push({ gold: n, x: x + rnd(-0.8, 0.8), y: y + rnd(-0.8, 0.8) }); }

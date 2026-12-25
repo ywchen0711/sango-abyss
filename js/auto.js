@@ -187,8 +187,11 @@
     return A.ft;
   }
 
+  // 珍貴的東西 (符石、靈藥、有孔、傳奇/套裝/符文之語)：找更遠、繞路也去，放棄只是暫時的
+  function precious(g) { var it = g.it; return !!it && (it.rune != null || it.elixir || it.sockets || it.q === 'unique' || it.q === 'set' || it.q === 'runeword'); }
+  function giveUp(g) { if (precious(g) && (g.tries = (g.tries || 0) + 1) < 4) g.skipT = (G.time || 0) + 12; else g.skip = 1; }
   function wantItem(g) {
-    if (g.skip) return false;
+    if (g.skip || g.skipT > (G.time || 0)) return false;
     if (g.gold) return true;
     if (g.it.potion) return G.hero.pots[g.it.potion] < 30;
     if (g.it.elixir || g.it.rune != null || g.it.sockets) return G.api.canPut(G.hero.inv, g.it, G.api.INV_MAX);
@@ -363,16 +366,16 @@
     if (G.pending && G.pending.target && !G.pending.target.dead && dist(me, G.pending.target) < 12) return;
     if (G.pending && (G.pending.item || G.pending.obj)) {
       A.pickT = (A.pickT || 0) + dt;
-      if (A.pickT > (A.pickLim || 6)) { var P = G.pending; if (P.item) P.item.skip = 1; if (P.obj) P.obj.autoSkip = 1; G.pending = null; me.path = null; A.pickT = 0; }
+      if (A.pickT > (A.pickLim || 6)) { var P = G.pending; if (P.item) giveUp(P.item); if (P.obj) P.obj.autoSkip = 1; G.pending = null; me.path = null; A.pickT = 0; }
       else { stuckCheck(dt, me); return; }
     }
     A.pickT = 0;
     G.pending = null;
 
     // 撿寶
-    var best = null, bd = 14;
-    L.items.forEach(function (g) { if (seen(L, g) && wantItem(g)) { var dd = dist(me, g); if (dd < bd) { bd = dd; best = g; } } });
-    if (best) { A.state = '撿東西'; G.pending = { item: best }; if (!goNear(best.x, best.y, 3)) { G.pending = null; best.skip = 1; L.items = L.items.filter(function (x) { return x !== best; }).concat([best]); } return; }
+    var best = null, bd = 1e9;
+    L.items.forEach(function (g) { if (seen(L, g) && wantItem(g)) { var dd = dist(me, g); if (dd < (precious(g) ? 45 : 14) && dd < bd) { bd = dd; best = g; } } });
+    if (best) { A.state = '撿東西'; G.pending = { item: best }; if (!goNear(best.x, best.y, precious(best) ? 4 : 3)) { G.pending = null; giveUp(best); L.items = L.items.filter(function (x) { return x !== best; }).concat([best]); } return; }
     // 寶箱、神殿
     var obj = null; bd = 16;
     L.objs.forEach(function (o) { if (((o.kind === 'chest' && !o.open) || (o.kind === 'shrine' && !o.used)) && !o.autoSkip && seen(L, o)) { var dd = dist(me, o); if (dd < bd) { bd = dd; obj = o; } } });
@@ -385,6 +388,10 @@
     if (me.path && me.path.length && A.pathT > 0) { stuckCheck(dt, me); return; }
     A.pathT = 1.5;
     if (awake) { if (goNear(awake.x, awake.y)) { A.state = '追擊'; return; } awake.autoNoReach = A.clock + 10; }
+    // 離開這層之前：看過、還沒撿的符石 / 靈藥 / 傳奇等，不管多遠都回去撿
+    var lost = null; bd = 1e9;
+    L.items.forEach(function (g) { if (precious(g) && seen(L, g) && wantItem(g)) { var dd = dist(me, g); if (dd < bd) { bd = dd; lost = g; } } });
+    if (lost) { A.state = '回頭撿' + (lost.it.rune != null ? '符石' : '寶物'); G.pending = { item: lost }; if (!go(lost.x, lost.y)) { G.pending = null; lost.skip = 1; } return; }
 
     // 支線區域：清到區域之主倒下 (或探索完)，就走回野外
     if (L.side) {
@@ -454,7 +461,7 @@
     var moved = Math.hypot(me.x - (A.sx || 0), me.y - (A.sy || 0));
     A.sx = me.x; A.sy = me.y;
     A.stuck = moved < 0.002 ? (A.stuck || 0) + dt : 0;
-    if (A.stuck > 3) { A.stuck = 0; me.path = null; if (G.pending && G.pending.item) G.pending.item.skip = 1; if (G.pending && G.pending.obj) G.pending.obj.autoSkip = 1; G.pending = null; }
+    if (A.stuck > 3) { A.stuck = 0; me.path = null; if (G.pending && G.pending.item) giveUp(G.pending.item); if (G.pending && G.pending.obj) G.pending.obj.autoSkip = 1; G.pending = null; }
   }
 
   // 倒下：記錄，太常死就停
