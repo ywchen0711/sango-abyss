@@ -817,7 +817,7 @@
     viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-inv="' + i + '"'); });
     if (viewPlain('inv')) for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';
     html += '</div>';
-    if (G.L.town) html += '<div class="sellrow"><button data-sellq="normal">賣掉所有白色</button><button data-sellq="magic">賣掉所有藍色</button><button data-sellq="rare">賣掉所有黃色</button><button data-sellq="sock">賣掉所有有孔的</button></div>' +
+    if (G.L.town) html += sellRow('inv') +
       '<div class="sellrow"><span class="hint">藍、黃裝有特殊數值的不賣：</span><select data-aset="keep">' + S.KEEP_LEVELS.map(function (o) { return '<option value="' + o[0] + '"' + (S.Auto.cfg().keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
     return html;
   }
@@ -947,6 +947,23 @@
     (G.stock || []).forEach(function (it, i) { html += itemCell(it, 'data-buy="' + i + '"'); });
     return html + '</div>';
   }
+  // 快速賣出：依品質一鍵賣，或賣掉目前篩選 (種類 / 品質 / 職業) 的全部
+  function sellRow(kind) {
+    var p = kind === 'inv' ? '' : kind + ':', list = listOf(kind), F = vf(kind), n = 0, val = 0;
+    if (!viewPlain(kind)) viewIdx(list, kind).forEach(function (i) { var it = list[i]; if (!it.pending) { n++; val += S.itemValue(it) * (it.n || 1); } });
+    return '<div class="sellrow"><button data-sellq="' + p + 'normal">賣掉所有白色</button><button data-sellq="' + p + 'magic">賣掉所有藍色</button><button data-sellq="' + p + 'rare">賣掉所有黃色</button><button data-sellq="' + p + 'sock">賣掉所有有孔的</button>' +
+      (viewPlain(kind) ? '<span class="hint">用上面的種類 / 品質 / 職業篩選，就能整批賣掉同一種東西</span>' : '<button data-sellview="' + kind + '"' + (n ? '' : ' disabled') + '>賣掉目前篩選的全部（' + n + ' 件，' + val + ' 金）</button>') + '</div>';
+  }
+  function sellWhere(list, test) {
+    var gain = 0, nn = 0, keep = [];
+    list.forEach(function (it) { if (!it.pending && test(it)) { gain += S.itemValue(it) * (it.n || 1); nn++; } else keep.push(it); });
+    list.length = 0; keep.forEach(function (it) { list.push(it); });
+    G.hero.gold += gain;
+    if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); if (list !== G.hero.inv && G.stashMode === 'shared' && S.saveShared) S.saveShared(); G.save(); }
+    else G.msg('沒有可以賣的東西', '#c0b090');
+    return nn;
+  }
+  S.sellWhere = sellWhere;
   function stashPanel(h) {
     var F = viewPlain('stash') ? 'all' : 'f', idx = viewIdx(SB(), 'stash');
     var pages = Math.max(1, Math.ceil(Math.max(idx.length, F === 'all' ? (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX) : 1) / STASH_PAGE));
@@ -959,7 +976,10 @@
     html += '</div><div class="bag">';
     idx.slice(G.stashPage * STASH_PAGE, (G.stashPage + 1) * STASH_PAGE).forEach(function (i) { html += pickCell(SB(), i, 'stash', 'data-unstash="' + i + '"'); });
     if (F === 'all') for (var k = Math.max(0, Math.min(STASH_PAGE, SB().length - G.stashPage * STASH_PAGE)); k < STASH_PAGE && G.stashPage * STASH_PAGE + k < (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX); k++) html += '<div class="cell empty"></div>';
-    html += '</div><h3>背包　<small><button data-open="runes">符文鑲嵌台</button></small></h3>' + viewBar('inv', h.inv).replace(/<button data-msel="mode"[^<]*<\/button>/, '') + '<div class="bag">';
+    html += '</div>';
+    if (G.L.town) html += '<div class="sellbox"><b>快速賣出' + (sh ? '（共用寶箱）' : '（倉庫）') + '</b>' + sellRow('stash') +
+      '<div class="sellrow"><span class="hint">藍、黃裝有特殊數值的不賣：</span><select data-aset="keep">' + S.KEEP_LEVELS.map(function (o) { return '<option value="' + o[0] + '"' + (S.Auto.cfg().keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>';
+    html += '<h3>背包　<small><button data-open="runes">符文鑲嵌台</button></small></h3>' + viewBar('inv', h.inv).replace(/<button data-msel="mode"[^<]*<\/button>/, '') + '<div class="bag">';
     viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-stash="' + i + '"'); });
     return html + '</div>';
   }
@@ -1045,7 +1065,7 @@
 
   // ---- 面板點擊 ----
   $('panel').addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-para],[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp],[data-maze],[data-mazeopen],[data-pick],[data-msel],[data-vsort],[data-open],[data-rsi],[data-rput],[data-rwfill]');
+    var t = ev.target.closest('[data-para],[data-adv],[data-advmode],[data-note],[data-aion],[data-aimodel],[data-smode],[data-sfilter],[data-spage],[data-ssort],[data-close],[data-autogo],[data-tree],[data-attr],[data-inv],[data-uneq],[data-skill],[data-buy],[data-buypot],[data-sellq],[data-sellview],[data-stash],[data-unstash],[data-reforge],[data-unsock],[data-gamble],[data-wp],[data-wwp],[data-maze],[data-mazeopen],[data-pick],[data-msel],[data-vsort],[data-open],[data-rsi],[data-rput],[data-rwfill]');
     if (!t) return;
     var h = G.hero, d = t.dataset;
     if (d.close != null) { close(); return; }
@@ -1081,7 +1101,15 @@
     else if (d.skill) learn(d.skill);
     else if (d.buy != null) { var it = G.stock[+d.buy], price = S.itemValue(it) * 3; if (h.gold < price) G.msg('金幣不夠（要 ' + price + '）', '#ff8080'); else if (!canPut(h.inv, it, INV_MAX)) G.msg('背包已滿', '#ff8080'); else { h.gold -= price; putItem(h.inv, it, INV_MAX); G.stock.splice(+d.buy, 1); S.sound('coin'); } }
     else if (d.buypot) { var kind = d.buypot.slice(0, 2), cnt = d.buypot.length > 2 ? 5 : 1, pp = potPrice() * cnt; if (h.gold < pp) G.msg('金幣不夠', '#ff8080'); else { h.gold -= pp; h.pots[kind] += cnt; S.sound('coin'); } }
-    else if (d.sellq) { var gain = 0, nn = 0; h.inv = h.inv.filter(function (it) { if (d.sellq === 'sock' ? it.sockets && it.q === 'normal' && !(it.runes || []).length : it.q === d.sellq && it.rune == null && !it.elixir && !it.sockets && !S.keepSpecial(it, S.Auto.cfg().keep)) { gain += S.itemValue(it); nn++; return false; } return true; }); h.gold += gain; if (nn) { S.sound('coin'); G.msg('賣掉 ' + nn + ' 件，得到 ' + gain + ' 金', '#f8d838'); } }
+    else if (d.sellq) {
+      var sq = d.sellq.split(':'), sk = sq.length > 1 ? sq[0] : 'inv', q = sq[sq.length - 1];
+      if (G.L.town) sellWhere(listOf(sk), function (it) { return q === 'sock' ? it.sockets && it.q === 'normal' && !(it.runes || []).length : it.q === q && it.rune == null && !it.elixir && !it.sockets && !S.keepSpecial(it, S.Auto.cfg().keep); });
+    }
+    else if (d.sellview) {
+      var vk = d.sellview, vl = listOf(vk), pick = new Set(viewIdx(vl, vk).map(function (i) { return vl[i]; }));
+      var rare = 0; pick.forEach(function (it) { if (it.rune != null || it.q === 'set' || it.q === 'unique' || it.q === 'runeword' || it.elixir) rare++; });
+      if (G.L.town && pick.size && confirm('賣掉目前篩選的 ' + pick.size + ' 件' + (rare ? '（其中 ' + rare + ' 件是符石 / 靈藥 / 套裝 / 暗金 / 符文之語）' : '') + '？')) sellWhere(vl, function (it) { return pick.has(it); });
+    }
     else if (d.stash != null) { if (!putItem(SB(), h.inv[+d.stash], G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX)) G.msg('倉庫已滿', '#ff8080'); else h.inv.splice(+d.stash, 1); }
     else if (d.unstash != null) { var got = SB()[+d.unstash]; if (!canPut(h.inv, got, INV_MAX)) G.msg('背包已滿', '#ff8080'); else { SB().splice(+d.unstash, 1); if (G.stashMode === 'shared') got.id = S.newId(); putItem(h.inv, got, INV_MAX); } }
     else if (d.reforge) reforge(d.reforge);

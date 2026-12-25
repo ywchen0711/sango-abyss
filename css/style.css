@@ -265,3 +265,4 @@ p.trait { color: #d8b870; margin: 4px 0; }
 .rscol { min-width: 0; }
 .rscol.mid .rwlist, .rscol.mid .rw { display: block; width: 100%; box-sizing: border-box; text-align: left; }
 .storehint { text-align: center; opacity: .7; } .slot .sz { opacity: .6; }
+.sellbox { margin: 6px 0 4px; padding: 6px 8px; border: 1px solid rgba(176,160,112,.25); background: rgba(0,0,0,.15); }
