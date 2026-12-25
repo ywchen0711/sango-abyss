@@ -1,0 +1,64 @@
+// 瀏覽器測試：選角、進地城、戰鬥、打開各面板、截圖。node tools/browsertest.mjs [截圖資料夾]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+// 背包 / 倉庫：依職業篩選裝備、說明裡的「適合」。node tools/fittest.mjs [截圖資料夾]
+await page.goto('http://local.test/'); await wait(500);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.reload(); await wait(500);
+await page.click('[data-new="0"]'); await wait(300);
+await page.click('[data-cls="ranger"]'); await wait(600);
+const r = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero, out = {};
+  const mk = (slot, kind, aff) => { const it = S.makeItem(30, 'magic', { slot, kind, plain: 1 }); it.aff = aff; return it; };
+  const A = (k, v, cls) => ({ k, v, cls });
+  const bow = mk('weapon', 'bow', [A('dex', 10), A('ias', 10)]), staff = mk('weapon', 'staff', [A('spellPct', 20)]), axe = mk('weapon', 'axe', [A('str', 10)]);
+  const helmLife = mk('helm', null, [A('life', 30), A('resAll', 10)]), ampSpell = mk('amulet', null, [A('spellPct', 15), A('fcr', 10)]);
+  const glovesNec = mk('gloves', null, [A('skillsClass', 2, 'necro')]), ringMinion = mk('ring1', null, [A('minionPct', 20), A('life', 10)]);
+  out.bow = S.fitClasses(bow).map(c => S.CLASSES[c].name); out.staff = S.fitClasses(staff).map(c => S.CLASSES[c].name);
+  out.axe = S.fitClasses(axe).map(c => S.CLASSES[c].name); out.helm = S.fitClasses(helmLife).length;
+  out.amu = S.fitClasses(ampSpell).map(c => S.CLASSES[c].name); out.gloves = S.fitClasses(glovesNec).map(c => S.CLASSES[c].name);
+  out.ring = S.fitClasses(ringMinion).map(c => S.CLASSES[c].name);
+  out.rune = S.fitClasses(S.makeRune(3)).length;
+  out.tip = S.itemTooltip(bow, h).match(/適合：[^<]*(<b[^>]*>[^<]*<\/b>[^<]*)*/)[0].replace(/<[^>]+>/g, '');
+  out.tipAll = /適合：所有職業/.test(S.itemTooltip(helmLife, h));
+  h.inv = [bow, staff, axe, helmLife, ampSpell, glovesNec, ringMinion, S.makeRune(3)];
+  // 隨機 3000 件：每個職業平均適合幾 %
+  let tot = {}; for (let i = 0; i < 3000; i++) { const it = S.makeItem(40, i % 2 ? 'rare' : 'magic'); S.fitClasses(it).forEach(c => tot[c] = (tot[c] || 0) + 1); }
+  out.share = S.CLASS_KEYS.map(c => S.CLASSES[c].name + Math.round(tot[c] / 30) + '%').join(' ');
+  return out; });
+console.log(JSON.stringify(r, null, 1));
+ok(r.bow.includes('遊俠') && r.bow.includes('機關師') && !r.bow.includes('方士') && !r.bow.includes('狂戰士'), '弓（敏捷、攻速）：' + r.bow.join('、'));
+ok(r.staff.includes('方士') && r.staff.includes('鬼師') && !r.staff.includes('遊俠'), '法杖（法術傷害）：' + r.staff.join('、'));
+ok(r.axe.includes('狂戰士') && !r.axe.includes('刺客') && !r.axe.includes('方士'), '斧（力量）：' + r.axe.join('、'));
+ok(r.helm === 12 && r.tipAll, '只有生命抗性的頭盔：所有職業');
+ok(r.amu.includes('方士') && !r.amu.includes('狂戰士'), '法術護身符：' + r.amu.join('、'));
+ok(r.gloves.length === 1 && r.gloves[0] === '鬼師', '鬼師技能手套只適合鬼師');
+ok(r.ring.includes('鬼師') && r.ring.includes('獸王') && !r.ring.includes('方士'), '召喚戒指：' + r.ring.join('、'));
+ok(r.rune === 0, '符石不算裝備');
+ok(/遊俠/.test(r.tip), '說明：' + r.tip);
+console.log('隨機裝備適合比例', r.share);
+// 背包介面：選「方士的裝備」
+await page.keyboard.press('i'); await wait(300);
+const sel = await page.$('select[data-vf="inv:cls"]'); ok(!!sel, '背包有職業選單');
+const count = async () => page.evaluate(() => document.querySelectorAll('#panel .cell[data-inv], #panel .cell[data-i], #panel [data-inv]').length);
+const n0 = await count();
+await page.select('select[data-vf="inv:cls"]', 'elementalist'); await wait(300);
+const n1 = await count();
+await shot('fit-inv');
+await page.select('select[data-vf="inv:cls"]', 'ranger'); await wait(300);
+const n2 = await count();
+console.log('cells all/elementalist/ranger', n0, n1, n2);
+ok(n1 > 0 && n1 < n0 && n2 > 0 && n2 < n0, '選職業後只顯示適合的裝備');
+ok(!errs.length, '沒有錯誤 ' + errs.join(' | '));
+await b.close();

@@ -337,12 +337,37 @@
     if (it.gen && S.Legend) h += S.Legend.tooltip(it);
     if (it.sockets && S.socketTooltip) h += S.socketTooltip(it);
     if (it.q === 'set' && S.setTooltip) h += S.setTooltip(it, hero);
+    if (S.fitClasses) {                                   // 適合哪些職業
+      var fc = S.fitClasses(it), my = hero && hero.cls;
+      h += '<div class="tt-sub">適合：' + (fc.length === S.CLASS_KEYS.length ? '所有職業' : fc.length ? fc.map(function (c) { return c === my ? '<b style="color:#d8c890">' + S.CLASSES[c].name + '</b>' : S.CLASSES[c].name; }).join('、') : '沒有職業特別適合') + '</div>';
+    }
     it.req = Math.min(S.REQ_MAX, it.req || 1);
     var low = hero && hero.lvl < it.req;
     h += '<div class="' + (low ? 'tt-bad' : 'tt-sub') + '">需求等級 ' + it.req + '</div>';
     h += '<div class="tt-sub">價值 ' + S.itemValue(it) + ' 金</div>';
     return h;
   };
+  // ---- 每個職業適合的裝備 ----
+  // 武器：跟職業本來的武器同一類 (近戰 / 遠程 / 法杖)；詞綴：職業專屬的屬性 (力量/敏捷、武器/法術、召喚、光環) 用得到的比用不到的多
+  var FIT = { str: 'STR', dex: 'DEX', wdmgPct: 'PHYS', ias: 'PHYS', minDmg: 'PHYS', maxDmg: 'PHYS', leech: 'PHYS', pierce: 'PIERCE',
+    spellPct: 'SPELL', fcr: 'SPELL', ene: 'SPELL', mana: 'SPELL', manaPct: 'SPELL', mregen: 'SPELL', manaShield: 'SPELL', mleech: 'SPELL',
+    minionPct: 'MINION', auraPct: 'AURA' };
+  S.CLASS_FIT = { berserker: 'STR PHYS', guardian: 'STR PHYS AURA', ranger: 'DEX PHYS PIERCE', elementalist: 'SPELL', necro: 'SPELL MINION',
+    assassin: 'DEX PHYS', beastmaster: 'STR PHYS MINION SPELL', monk: 'DEX PHYS AURA', lancer: 'STR PHYS MINION AURA PIERCE',
+    engineer: 'DEX PHYS PIERCE MINION', qinshi: 'SPELL AURA MINION', jianxian: 'DEX PHYS SPELL' };
+  function wcat(kind) { var W = S.WEAPONS[kind] || {}; return W.ranged ? 'r' : W.caster ? 'c' : 'm'; }
+  S.classFit = function (it, cls) {
+    if (!it || it.potion || it.elixir || it.rune != null || !S.CLASSES[cls]) return false;
+    if (it.slot === 'weapon' && it.kind && wcat(it.kind) !== wcat(S.CLASSES[cls].weapon)) return false;
+    var want = S.CLASS_FIT[cls] || '', good = 0, bad = 0, mine = false;
+    (it.aff || []).forEach(function (a) {
+      if (a.k === 'skillsClass') { if (a.cls === cls) mine = true; else bad += 3; return; }
+      var tag = FIT[a.k]; if (!tag || a.v <= 0) return;
+      if (want.indexOf(tag) >= 0) good++; else bad++;
+    });
+    return mine || good >= bad;
+  };
+  S.fitClasses = function (it) { return S.CLASS_KEYS.filter(function (c) { return S.classFit(it, c); }); };
 
   // 掉落品質：mf 越高越容易出稀有 (遞減)
   S.rollQuality = function (mf, bonus) {

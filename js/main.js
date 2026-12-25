@@ -623,7 +623,7 @@
   var VQ = [['all', '全部品質'], ['normal', '白色'], ['magic', '藍色'], ['rare', '黃色'], ['set', '套裝'], ['unique', '暗金'], ['runeword', '符文之語'], ['special', '特殊數值']];
   var VSORT = [['none', '原本順序'], ['q', '品質'], ['slot', '部位'], ['ilvl', '物品等級'], ['req', '需求等級'], ['val', '賣價'], ['name', '名稱']];
   var QR = { unique: 0, runeword: 0.5, set: 1, rare: 2, magic: 3, normal: 4 };
-  function vf(kind) { G.vf = G.vf || {}; return G.vf[kind] || (G.vf[kind] = { cat: 'all', q: 'all', sort: 'none' }); }
+  function vf(kind) { G.vf = G.vf || {}; return G.vf[kind] || (G.vf[kind] = { cat: 'all', q: 'all', sort: 'none', cls: 'all' }); }
   function isGear(it) { return !it.potion && !it.elixir && it.rune == null; }
   function passCat(it, c) {
     if (c === 'all') return true;
@@ -652,12 +652,12 @@
   }
   function viewIdx(list, kind) {
     var F = vf(kind), idx = [];
-    list.forEach(function (it, i) { if (it && passCat(it, F.cat) && passQ(it, F.q)) idx.push(i); });
+    list.forEach(function (it, i) { if (it && passCat(it, F.cat) && passQ(it, F.q) && (!F.cls || F.cls === 'all' || S.classFit(it, F.cls))) idx.push(i); });
     if (F.sort === 'name') idx.sort(function (a, b) { return S.itemName(list[a]).localeCompare(S.itemName(list[b]), 'zh-Hant') || a - b; });
     else if (F.sort !== 'none') idx.sort(function (a, b) { return sortKey(list[a], F.sort) - sortKey(list[b], F.sort) || sortKey(list[a], 'q') - sortKey(list[b], 'q') || a - b; });
     return idx;
   }
-  function viewPlain(kind) { var F = vf(kind); return F.cat === 'all' && F.q === 'all' && F.sort === 'none'; }
+  function viewPlain(kind) { var F = vf(kind); return F.cat === 'all' && F.q === 'all' && F.sort === 'none' && (!F.cls || F.cls === 'all'); }
   // 多選：用物品本身當 key (重畫後還在)
   function msel(kind) { G.msel = G.msel || {}; return G.msel[kind] || (G.msel[kind] = new Set()); }
   function mselOn() { return !!G.mselOn; }
@@ -665,7 +665,8 @@
   function viewBar(kind, list) {
     var F = vf(kind), set = msel(kind), n = 0, val = 0;
     list.forEach(function (it) { if (set.has(it)) { n++; val += S.itemValue(it) * (it.n || 1); } });
-    var html = '<div class="viewbar">' + selOpt('data-vf="' + kind + ':cat"', VCAT, F.cat) + selOpt('data-vf="' + kind + ':q"', VQ, F.q) + '<span>排序</span>' + selOpt('data-vf="' + kind + ':sort"', VSORT, F.sort) +
+    var html = '<div class="viewbar">' + selOpt('data-vf="' + kind + ':cat"', VCAT, F.cat) + selOpt('data-vf="' + kind + ':q"', VQ, F.q) +
+               selOpt('data-vf="' + kind + ':cls" title="只顯示這個職業適合的裝備"', [['all', '全部職業']].concat(S.CLASS_KEYS.map(function (c) { return [c, S.CLASSES[c].name + '的裝備' + (c === G.hero.cls ? '（目前）' : '')]; })), F.cls || 'all') + '<span>排序</span>' + selOpt('data-vf="' + kind + ':sort"', VSORT, F.sort) +
                '<button data-vsort="' + kind + '" title="照目前的排序方式真的把東西重新排好">整理</button>' +
                '<span class="sp"></span><button data-msel="mode"' + (mselOn() ? ' class="on"' : '') + '>' + (mselOn() ? '✔ 多選中' : '多選') + '</button></div>';
     if (mselOn()) {
