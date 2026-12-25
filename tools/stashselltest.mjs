@@ -58,5 +58,11 @@ await page.select('select[data-vf="inv:cat"]', 'armor'); await wait(200);
 await page.click('[data-sellview="inv"]'); await wait(200);
 const inv = await page.evaluate(() => Sango.G.hero.inv.map(i => i.rune != null ? 'rune' : i.slot));
 ok(inv.length === 1 && inv[0] === 'rune', '背包依篩選賣掉防具，符石留著');
+// 倉庫很滿時，賣出按鈕還是一打開就看得到 (不用往下捲)
+const vis = await page.evaluate(() => { const S = Sango, G = S.G; G.stashMode = 'own'; G.hero.stash = []; for (let i = 0; i < 300; i++) G.hero.stash.push(S.makeItem(20, 'magic')); G.open('stash');
+  const P = document.getElementById('panel').getBoundingClientRect(), r = id => { const e = document.querySelector(id); if (!e) return null; const b = e.getBoundingClientRect(); return b.bottom <= P.bottom && b.top >= P.top; };
+  return { stash: r('[data-sellq="stash:magic"]'), inv: (G.open('inv'), r('[data-sellq="magic"]')) }; });
+await page.evaluate(() => Sango.G.open('stash')); await wait(200); await shot('stash-sell-full');
+ok(vis.stash && vis.inv, '倉庫 300 件時，倉庫和背包的賣出按鈕一打開就看得到');
 ok(!errs.length, '沒有錯誤 ' + errs.join(' | '));
 await b.close();

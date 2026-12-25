@@ -813,12 +813,10 @@
       html += '<div class="eslot"><small>' + S.SLOTS[s] + '</small>' + (it ? itemCell(it, 'data-uneq="' + s + '"') : '<div class="cell empty"></div>') + '</div>';
     });
     html += '</div></div><div class="belt">生命藥水 ×' + h.pots.hp + '（Q）　法力藥水 ×' + h.pots.mp + '（E）</div>';
-    html += '<p class="hint">' + (mselOn() ? '多選中：點物品＝選取／取消，再用上面的按鈕一起處理。' : '點背包裡的物品＝裝備' + (G.L.town ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。') + '　<button data-open="runes">符文鑲嵌台</button></p>' + viewBar('inv', h.inv) + '<div class="bag">';
+    html += '<p class="hint">' + (mselOn() ? '多選中：點物品＝選取／取消，再用上面的按鈕一起處理。' : '點背包裡的物品＝裝備' + (G.L.town ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。') + '　<button data-open="runes">符文鑲嵌台</button></p>' + viewBar('inv', h.inv) + sellBox('inv', '（背包）') + '<div class="bag">';
     viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-inv="' + i + '"'); });
     if (viewPlain('inv')) for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';
     html += '</div>';
-    if (G.L.town) html += sellRow('inv') +
-      '<div class="sellrow"><span class="hint">藍、黃裝有特殊數值的不賣：</span><select data-aset="keep">' + S.KEEP_LEVELS.map(function (o) { return '<option value="' + o[0] + '"' + (S.Auto.cfg().keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
     return html;
   }
 
@@ -954,6 +952,10 @@
     return '<div class="sellrow"><button data-sellq="' + p + 'normal">賣掉所有白色</button><button data-sellq="' + p + 'magic">賣掉所有藍色</button><button data-sellq="' + p + 'rare">賣掉所有黃色</button><button data-sellq="' + p + 'sock">賣掉所有有孔的</button>' +
       (viewPlain(kind) ? '<span class="hint">用上面的種類 / 品質 / 職業篩選，就能整批賣掉同一種東西</span>' : '<button data-sellview="' + kind + '"' + (n ? '' : ' disabled') + '>賣掉目前篩選的全部（' + n + ' 件，' + val + ' 金）</button>') + '</div>';
   }
+  function sellBox(kind, title) {
+    if (!G.L.town) return '';
+    return '<div class="sellbox"><b>快速賣出' + title + '</b>' + sellRow(kind) + '<div class="sellrow"><span class="hint">藍、黃裝有特殊數值的不賣：</span><select data-aset="keep">' + S.KEEP_LEVELS.map(function (o) { return '<option value="' + o[0] + '"' + (S.Auto.cfg().keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' + '</div>';
+  }
   function sellWhere(list, test) {
     var gain = 0, nn = 0, keep = [];
     list.forEach(function (it) { if (!it.pending && test(it)) { gain += S.itemValue(it) * (it.n || 1); nn++; } else keep.push(it); });
@@ -971,14 +973,12 @@
     var sh = G.stashMode === 'shared', MAX = sh ? SHARED_MAX : STASH_MAX;
     var html = '<div class="stashbar"><button data-smode="own"' + (sh ? '' : ' class="on"') + '>個人倉庫</button><button data-smode="shared"' + (sh ? ' class="on"' : '') + '>共用寶箱</button></div>' +
                '<h2>' + (sh ? '共用寶箱' : '倉庫') + '　<small>' + SB().length + ' / ' + MAX + '</small></h2><p class="hint">' + (sh ? '共用寶箱裡的東西所有存檔（所有角色）都拿得到：把裝備放進來，換別的角色就能拿出來用。' : '點倉庫的物品＝拿回背包；點下面背包的物品＝存入。') + '</p>';
-    html += viewBar('stash', SB()) + '<div class="stashpages">';
+    html += viewBar('stash', SB()) + sellBox('stash', sh ? '（共用寶箱）' : '（倉庫）') + '<div class="stashpages">';
     for (var p = 0; p < pages; p++) html += '<button data-spage="' + p + '"' + (p === G.stashPage ? ' class="on"' : '') + '>' + (p + 1) + '</button>';
     html += '</div><div class="bag">';
     idx.slice(G.stashPage * STASH_PAGE, (G.stashPage + 1) * STASH_PAGE).forEach(function (i) { html += pickCell(SB(), i, 'stash', 'data-unstash="' + i + '"'); });
     if (F === 'all') for (var k = Math.max(0, Math.min(STASH_PAGE, SB().length - G.stashPage * STASH_PAGE)); k < STASH_PAGE && G.stashPage * STASH_PAGE + k < (G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX); k++) html += '<div class="cell empty"></div>';
     html += '</div>';
-    if (G.L.town) html += '<div class="sellbox"><b>快速賣出' + (sh ? '（共用寶箱）' : '（倉庫）') + '</b>' + sellRow('stash') +
-      '<div class="sellrow"><span class="hint">藍、黃裝有特殊數值的不賣：</span><select data-aset="keep">' + S.KEEP_LEVELS.map(function (o) { return '<option value="' + o[0] + '"' + (S.Auto.cfg().keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>';
     html += '<h3>背包　<small><button data-open="runes">符文鑲嵌台</button></small></h3>' + viewBar('inv', h.inv).replace(/<button data-msel="mode"[^<]*<\/button>/, '') + '<div class="bag">';
     viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-stash="' + i + '"'); });
     return html + '</div>';
