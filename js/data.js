@@ -32,7 +32,7 @@ window.Abyss = window.Sango = window.Sango || {};
     frw: '移動速度 %', crit: '致命一擊 %', leech: '生命吸取 %', mleech: '法力吸取 %', regen: '每秒回復生命', mregen: '法力回復 %',
     resAll: '所有抗性 %', resFire: '火焰抗性 %', resCold: '冰冷抗性 %', resLight: '閃電抗性 %', resPoison: '毒素抗性 %',
     block: '格擋 %', thorns: '反傷', dodge: '閃避 %', minionPct: '召喚物強度 %', mf: '找到魔法物品 %', gf: '金幣掉落 %',
-    skillsAll: '所有技能等級', skillsClass: '職業技能等級', lifeOnKill: '殺敵回復生命', manaOnKill: '殺敵回復法力', xpPct: '經驗 %',
+    skillsAll: '所有技能等級', skillsClass: '職業技能等級', lifeOnKill: '殺敵回復生命', manaOnKill: '殺敵回復法力', xpPct: '經驗 %', revive: '復活回復生命 %', reviveCdr: '復活冷卻縮短 %',
     minDmg: '最小傷害', maxDmg: '最大傷害', fireDmg: '附加火焰傷害', coldDmg: '附加冰冷傷害', lightDmg: '附加閃電傷害',
     poisonDmg: '附加毒素傷害', auraPct: '光環效果 %', pierce: '穿透 %', manaShield: '法力護盾 %'
   };

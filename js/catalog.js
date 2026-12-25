@@ -179,7 +179,7 @@
       ],
       common: ['vit', 0.4],
       bonus: [{ n: 2, stats: [['defPct', 0.6], ['life', 0.5]] }, { n: 3, stats: [['lifePct', 0.5], ['resAll', 0.4]] }, { n: 4, stats: [['block', 0.5]], rules: [{ rule: 'barrier', pct: 20 }] },
-              { n: 5, stats: [['thorns', 1], ['dmgPct', 0.5]], effects: [{ on: 'block', do: 'stun', chance: 100, radius: 2.5, dur: 1.5, cd: 2 }, { on: 'lowhp', do: 'heal', power: 40, cd: 20 }, { on: 'struck', do: 'quake', chance: 12, radius: 3, power: 140, cd: 5 }], cond: [{ when: 'crowd', k: 'defPct', v: 1 }] }] },
+              { n: 5, stats: [['thorns', 1], ['dmgPct', 0.5]], effects: [{ on: 'block', do: 'stun', chance: 100, radius: 2.5, dur: 1.5, cd: 2 }, { on: 'lowhp', do: 'heal', power: 40, cd: 20 }, { on: 'struck', do: 'quake', chance: 12, radius: 3, power: 140, cd: 5 }], rules: [{ rule: 'rebirth', pct: 30 }], cond: [{ when: 'crowd', k: 'defPct', v: 1 }] }] },
     netherpriest: { name: '幽冥祭司', min: 10, lore: '祭司的信徒都很聽話，因為他們已經死了。',
       pieces: [
         { slot: 'amulet', name: '幽冥・招魂鈴', stats: [['minionPct', 0.6], ['mana', 0.4]] },
@@ -189,7 +189,7 @@
       ],
       common: ['ene', 0.4],
       bonus: [{ n: 2, stats: [['minionPct', 0.6], ['life', 0.4]] }, { n: 3, stats: [['skillsAll', 0.7], ['mregen', 0.5]], rules: [{ rule: 'thrift', pct: 30 }] },
-              { n: 4, stats: [['minionPct', 0.6], ['resAll', 0.5]], effects: [{ on: 'kill', do: 'summon', chance: 30, minion: 'skeleton', count: 2, dur: 20 }, { on: 'kill', do: 'explode', chance: 25, radius: 2.5, power: 120, elem: 'magic' }, { on: 'hit', do: 'charm', chance: 8, dur: 10, cd: 4 }] }] },
+              { n: 4, stats: [['minionPct', 0.6], ['resAll', 0.5]], effects: [{ on: 'kill', do: 'summon', chance: 30, minion: 'skeleton', count: 2, dur: 20 }, { on: 'kill', do: 'explode', chance: 25, radius: 2.5, power: 120, elem: 'magic' }, { on: 'hit', do: 'charm', chance: 8, dur: 10, cd: 4 }], rules: [{ rule: 'rebirth', pct: 30 }] }] },
     thunderlord: { name: '驚雷', min: 14, lore: '穿著整套的人，下雨天最好不要出門。',
       pieces: [
         { slot: 'weapon', kind: 'spear', name: '驚雷・霹靂槍', stats: [['lightDmg', 0.6], ['ias', 0.3]] },
@@ -241,7 +241,7 @@
       ], common: ['life', 0.4],
       bonus: [{ n: 2, stats: [['spellPct', 0.6], ['fcr', 0.3]] }, { n: 3, stats: [['skillsAll', 0.7], ['lifePct', 0.4]], rules: [{ rule: 'thrift', pct: 30 }] },
               { n: 4, stats: [['spellPct', 0.6]], effects: [{ on: 'cast', do: 'meteor', chance: 25, radius: 2.5, power: 160, elem: 'fire' }], rules: [{ rule: 'haste', pct: 20 }] },
-              { n: 5, stats: [['skillsAll', 1], ['resAll', 0.6]], effects: [{ on: 'cast', do: 'spiral', chance: 30, count: 3, power: 80, cd: 3, elem: 'magic' }], rules: [{ rule: 'twin', pct: 20 }], cond: [{ when: 'still', k: 'spellPct', v: 1 }] }] },
+              { n: 5, stats: [['skillsAll', 1], ['resAll', 0.6]], effects: [{ on: 'cast', do: 'spiral', chance: 30, count: 3, power: 80, cd: 3, elem: 'magic' }], rules: [{ rule: 'twin', pct: 20 }, { rule: 'rebirth', pct: 40 }], cond: [{ when: 'still', k: 'spellPct', v: 1 }] }] },
     yexing: { name: '夜行', min: 36, lore: '看見他的人都說是一陣風，風不會這樣回頭看你。',
       pieces: [
         { slot: 'weapon', kind: 'claw', name: '夜行・分影爪', stats: [['crit', 0.5], ['ias', 0.4]] },
@@ -263,7 +263,7 @@
       ], common: ['resAll', 0.3],
       bonus: [{ n: 2, stats: [['minionPct', 0.6], ['life', 0.4]] }, { n: 3, stats: [['skillsAll', 0.7], ['lifePct', 0.4]], rules: [{ rule: 'barrier', pct: 15 }] },
               { n: 4, stats: [['minionPct', 0.7]], effects: [{ on: 'kill', do: 'summon', chance: 25, minion: 'wolf', count: 2, dur: 15 }] },
-              { n: 5, stats: [['minionPct', 0.8], ['resAll', 0.6]], effects: [{ on: 'hit', do: 'charm', chance: 8, dur: 10, cd: 4 }, { on: 'struck', do: 'fear', chance: 15, radius: 3.5, dur: 3, cd: 6 }], rules: [{ rule: 'thrift', pct: 25 }], cond: [{ when: 'crowd', k: 'minionPct', v: 1 }] }] },
+              { n: 5, stats: [['minionPct', 0.8], ['resAll', 0.6]], effects: [{ on: 'hit', do: 'charm', chance: 8, dur: 10, cd: 4 }, { on: 'struck', do: 'fear', chance: 15, radius: 3.5, dur: 3, cd: 6 }], rules: [{ rule: 'thrift', pct: 25 }, { rule: 'rebirth', pct: 35 }], cond: [{ when: 'crowd', k: 'minionPct', v: 1 }] }] },
     jiaowei: { name: '焦尾', min: 26, lore: '琴尾燒焦了一塊，聲音反而更好聽。',
       pieces: [
         { slot: 'weapon', kind: 'wand', name: '焦尾・桐木琴', stats: [['auraPct', 0.6], ['spellPct', 0.4]] },
@@ -296,7 +296,7 @@
       bonus: [{ n: 2, stats: [['dmgPct', 0.5], ['life', 0.5]] }, { n: 3, stats: [['resAll', 0.5], ['skillsAll', 0.7]], rules: [{ rule: 'barrier', pct: 15 }] },
               { n: 4, stats: [['lifePct', 0.5], ['crit', 0.4]], rules: [{ rule: 'haste', pct: 20 }, { rule: 'thrift', pct: 25 }] },
               { n: 5, stats: [['dmgPct', 0.8]], effects: [{ on: 'tick', do: 'orbit', cd: 10, count: 4, dur: 6, power: 80, elem: 'magic' }, { on: 'lowhp', do: 'rewind', cd: 30 }] },
-              { n: 6, stats: [['skillsAll', 1], ['resAll', 0.6]], effects: [{ on: 'crit', do: 'doom', chance: 40, radius: 2.5, power: 140, cd: 2, elem: 'magic' }], rules: [{ rule: 'twin', pct: 20 }], cond: [{ when: 'boss', k: 'dmgPct', v: 1 }] }] }
+              { n: 6, stats: [['skillsAll', 1], ['resAll', 0.6]], effects: [{ on: 'crit', do: 'doom', chance: 40, radius: 2.5, power: 140, cd: 2, elem: 'magic' }], rules: [{ rule: 'twin', pct: 20 }, { rule: 'rebirth', pct: 60 }], cond: [{ when: 'boss', k: 'dmgPct', v: 1 }] }] }
   };
   S.SET_KEYS = Object.keys(S.SETS);
   var SET_MUL = 1.9;                // 套裝加成的屬性：上限 × 比例 × 1.9 × 套裝強度

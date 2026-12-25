@@ -75,7 +75,7 @@
                def: 0, defPct: 0, ias: 0, fcr: 0, frw: 0, crit: 0, leech: 0, mleech: 0, regen: 0, mregen: 0,
                resFire: 0, resCold: 0, resLight: 0, resPoison: 0, block: 0, thorns: 0, dodge: 0, minionPct: 0, mf: 0, gf: 0,
                skillsAll: 0, skillsCls: 0, lifeOnKill: 0, manaOnKill: 0, xpPct: 0, minDmg: 0, maxDmg: 0,
-               fireDmg: 0, coldDmg: 0, lightDmg: 0, poisonDmg: 0, auraPct: 0, pierce: 0, manaShield: 0 };
+               fireDmg: 0, coldDmg: 0, lightDmg: 0, poisonDmg: 0, auraPct: 0, pierce: 0, manaShield: 0, revive: 0, reviveCdr: 0 };
     var wpn = h.equip.weapon, baseDef = 0;
     S.SLOT_KEYS.forEach(function (slot) {
       var it = h.equip[slot];
@@ -94,6 +94,7 @@
     S.CLASS_SKILLS[h.cls].forEach(function (id) {
       var sk = S.SKILLS[id], lv = S.slvl(h, id, st);
       if (lv && sk.type === 'passive') addStats(st, sk.stats, lv);
+      if (lv && sk.revive) { st.revive += S.reviveSkill(lv).pct; st.reviveCdr += S.reviveSkill(lv).cdr; }   // 職業的復活技能
     });
     // 身上的增益、光環
     if (ent) ent.buffs.forEach(function (b) { if (b.stats) addStats(st, b.stats); });
@@ -414,9 +415,11 @@
       if (me.hp >= 1) { S.text(me, '絕處逢生', '#60ff90', true); return true; }
     }
     me.hp = 0;
+    if (S.tryRevive && S.tryRevive(me)) return true;   // 涅槃：裝備、套裝、職業技能的復活
     return false;
   }
   S.lastChance = lastChance;
+  S.reviveSkill = function (lv) { return { pct: 14 + 2 * lv, cdr: Math.min(25, lv) }; };
   function kill(t, src) {
     if (t.dead) return;
     if (t === G.me) { if (lastChance(t)) return; t.hp = 0; t.dead = true; G.onHeroDeath(); return; }

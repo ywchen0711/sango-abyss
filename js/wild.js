@@ -198,16 +198,20 @@
       add: function (R, r) { R.twin = Math.min(60, (R.twin || 0) + r.pct); } },
     barrier: { name: '護體罡氣', parse: function (r, o) { o.pct = Math.round(Math.max(5, Math.min(35, +r.pct || 15))); },
       text: function (r) { return '每 8 秒凝聚護體罡氣，吸收 ' + r.pct + '% 最大生命的傷害'; },
-      add: function (R, r) { R.barrier = Math.min(60, (R.barrier || 0) + r.pct); } }
+      add: function (R, r) { R.barrier = Math.min(60, (R.barrier || 0) + r.pct); } },
+    rebirth: { name: '涅槃', parse: function (r, o) { o.pct = Math.round(Math.max(20, Math.min(60, +r.pct || 30))); },
+      text: function (r) { return '涅槃：倒下時原地復活，回復 ' + r.pct + '% 生命（冷卻 ' + W.REVIVE_CD + ' 秒，多個來源疊加冷卻更短）'; },
+      add: function (R, r) { R.rebirth = Math.min(100, (R.rebirth || 0) + r.pct); R.rebirthN = (R.rebirthN || 0) + 1; } }
   };
   // 防具可以帶的規則 (跟武器無關的)
-  Lg.ARMOR_RULES = { thrift: 1, haste: 1, twin: 1, barrier: 1, trail: 1, slayer: 1, berserk: 1, glass: 1 };
+  Lg.ARMOR_RULES = { thrift: 1, haste: 1, twin: 1, barrier: 1, rebirth: 1, trail: 1, slayer: 1, berserk: 1, glass: 1 };
   Object.keys(Lg.WILD_RULES).forEach(function (k) { Lg.RULES[k] = Lg.WILD_RULES[k].name; });
 
   // ---- 傷害規則：包裝 S.hit ----
   var oHit = S.hit;
   if (oHit) S.hit = function (src, t, pk, o) {
     var R = G.st && G.st.lg && G.st.lg.rules;
+    if (t && t === G.me && W.invT > 0 && src !== G.me) return 0;   // 剛復活的無敵時間
     // 護體罡氣：主角受到的傷害先扣罡氣 (以未減免的傷害計)
     if (t && t === G.me && W.bar > 0 && pk && src !== G.me) {
       var raw = 0; for (var kb in pk) raw += pk[kb] || 0;
@@ -274,6 +278,8 @@
       if (e.poly) { e.poly.t -= dt; if (e.poly.t <= 0 || e.side === 0) { var p = e.poly; e.sprite = p.sprite; e.pal = p.pal; e.scale = p.scale; e.name = p.name; e.dmg = p.dmg; e.speed = p.speed; e.ai = p.ai; e.poly = null; } }
       if (e.shrinkT > 0) { e.shrinkT -= dt; if (e.shrinkT <= 0 && e.shrunk) { e.scale = e.shrunk.scale; e.dmg = e.shrunk.dmg; e.shrunk = null; } }
     });
+    if (W.invT > 0) W.invT -= dt;
+    if (W.reviveAt && (G.time || 0) >= W.reviveAt && !me.dead) { W.reviveAt = 0; if (S.reviveInfo().pct > 0) G.msg('涅槃之力恢復了，可以再復活一次。', '#c8b070'); }
     // 護體罡氣：每 8 秒補滿
     var bp = st.lg.rules.barrier;
     if (bp && !me.dead) { W.barT = (W.barT || 0) - dt; if (W.barT <= 0) { W.barT = 8; W.barMax = me.maxHp * bp / 100; W.bar = W.barMax; } }
@@ -369,7 +375,40 @@
       g.strokeStyle = 'rgba(176,160,112,' + (0.18 + 0.25 * k) + ')'; g.lineWidth = px;
       g.beginPath(); g.ellipse(X0, Y0, T * 0.55 * (me.scale || 1), T * 0.7 * (me.scale || 1), 0, 0, 6.283); g.stroke();
     }
+    if (W.invT > 0 && me) {                            // 剛復活：淡金色的光柱慢慢散去
+      var a2 = Math.min(1, W.invT / 2.5), X1 = sx(me.x), Y1 = sy(me.y);
+      g.fillStyle = 'rgba(170,150,100,' + (0.16 * a2) + ')'; g.fillRect(X1 - T * 0.45, Y1 - T * 2.4, T * 0.9, T * 2.4);
+      g.strokeStyle = 'rgba(176,160,112,' + (0.4 * a2) + ')'; g.lineWidth = px;
+      g.beginPath(); g.ellipse(X1, Y1, T * (0.6 + (1 - a2) * 0.8), T * (0.3 + (1 - a2) * 0.4), 0, 0, 6.283); g.stroke();
+    }
     if (W.stopT > 0) { g.fillStyle = 'rgba(40,50,110,' + Math.min(0.22, W.stopT * 0.3) + ')'; g.fillRect(0, 0, Wd, Hd); }
+  };
+  // ---- 死而復生：裝備 (涅槃)、套裝、職業技能 ----
+  W.REVIVE_CD = 120;
+  S.reviveInfo = function () {
+    var st = G.st || {}, R = (st.lg && st.lg.rules) || {}, n = (R.rebirthN || 0) + (st.revive > 0 ? 1 : 0);
+    var pct = Math.min(100, Math.round((R.rebirth || 0) + (st.revive || 0)));
+    var cd = Math.max(40, Math.round(W.REVIVE_CD * (1 - Math.min(50, st.reviveCdr || 0) / 100) - 15 * Math.max(0, n - 1)));
+    return { pct: pct, cd: cd, left: W.reviveAt ? Math.max(0, Math.ceil(W.reviveAt - (G.time || 0))) : 0 };
+  };
+  S.tryRevive = function (me) {
+    var I = S.reviveInfo();
+    if (!(I.pct > 0) || I.left > 0 || !G.L) return false;
+    me.hp = Math.max(1, Math.round(me.maxHp * I.pct / 100));
+    me.mp = Math.max(me.mp, Math.round(me.maxMp * 0.4));
+    W.reviveAt = (G.time || 0) + I.cd; W.invT = 2.5;
+    S.text(me, '涅槃重生', '#d8c890', true);
+    G.msg('涅槃重生！回復 ' + I.pct + '% 生命，' + I.cd + ' 秒後才能再復活。', '#d8c890');
+    S.fx({ kind: 'ring', x: me.x, y: me.y, r: 3.5, color: '#b0a070', dur: 0.6, fill: 1 });
+    G.L.ents.forEach(function (e) {                    // 復活時把身邊的敵人震開
+      if (e.dead || e.kind !== 'mon' || e.side === 0) return;
+      var d = Math.hypot(e.x - me.x, e.y - me.y); if (d > 3.5 || d < 0.01 || big(e)) return;
+      var nx = e.x + (e.x - me.x) / d * 1.5, ny = e.y + (e.y - me.y) / d * 1.5;
+      if (!G.L.solid(nx, ny)) { e.x = nx; e.y = ny; }
+      if (S.addBuff) S.addBuff(e, { kind: 'stun', t: 1 });
+    });
+    if (S.sound) S.sound('levelup');
+    return true;
   };
   W.reset = function () { W.bar = 0; W.barT = 0; W.holes = []; W.orbits = []; W.dooms = []; W.trail = []; W.hist = []; W.giantT = 0; W.stopT = 0; };
 })(window.Sango);

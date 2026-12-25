@@ -83,6 +83,12 @@
     }
     function score(id) {
       var sk = S.SKILLS[id], has = h.skills[id] || 0, onBar = h.bar.indexOf(id) >= 0, nTrees = Object.keys(barTrees).length;
+      // 復活技能：30 級起把那棵樹點通，學會後點到 10 級
+      var rv = S.REVIVE_SKILLS && S.REVIVE_SKILLS[h.cls];
+      if (rv && h.lvl >= 30) {
+        if (id === rv && has < 10) return 900 - has;
+        if (!has) for (var q = S.SKILLS[rv].pre; q; q = S.SKILLS[q].pre) if (q === id && !h.skills[rv]) return 850 - sk.tier;
+      }
       // 1) 主力樹裡剛解鎖的新招先學 1 點  2) 升級快捷列上需求等級最高的攻擊技能  3) 最多開 3 棵樹
       if (!has && barTrees[sk.tree]) return 1000 + sk.req;
       if (!has && nTrees < 3 && (TB[sk.type] || 0) >= 3) return 500 + (TB[sk.type] || 0) * 10 - sk.req;

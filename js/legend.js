@@ -444,7 +444,7 @@
       if (Lg.WILD_RULES) rl.push({ rule: 'gamble' }, { rule: 'glass', pct: 100 }, W.ranged ? { rule: 'bounce', count: 2 } : { rule: 'slayer', pct: 120 });
       rules.push(pick(rl));
     }
-    if (Lg.WILD_RULES && Math.random() < 0.15) rules.push(pick([{ rule: 'slayer', pct: 100 }, { rule: 'trail', elem: elem, pct: 60 }, { rule: 'glass', pct: 80 }, { rule: 'gamble' }]));
+    if (Lg.WILD_RULES && Math.random() < 0.15) rules.push(pick([{ rule: 'slayer', pct: 100 }, { rule: 'trail', elem: elem, pct: 60 }, { rule: 'glass', pct: 80 }, { rule: 'gamble' }, { rule: 'rebirth', pct: 25 }]));
     if (c.boss || Math.random() < 0.06) rules.push({ rule: 'size', scale: Math.random() < 0.7 ? r01(1.2, 1.5) : r01(0.65, 0.85) });
     if (Math.random() < 0.35) cond.push({ when: pick(Object.keys(Lg.CONDS)), k: pick(['dmgPct', 'ias', 'frw', 'crit', 'leech', 'defPct', 'regen']), v: 999 });
     cond.forEach(function (cc) { cc.v = Lg.cap(cc.k, ilvl) * r01(0.8, 1.4); });

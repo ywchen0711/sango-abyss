@@ -161,6 +161,12 @@
       var C = S.CLASSES[k], g = S.CLASS_SIG[k];
       if (C) add(C.name + '的絕學', C.name + ' 絕學 ' + g.name + ' 量表 資源 爆發', C.name + '的職業絕學「' + g.name + '」(畫面下方的量表)：' + g.desc + ' 全部自動觸發，自動練功也會用到。');
     });
+    if (S.REVIVE_SKILLS) add('復活', '復活 涅槃 死亡 倒下 重生 不死 復活技能',
+      '倒下時可以原地復活 (涅槃重生)：回復一定比例的生命，周圍的敵人被震開暈 1 秒，2.5 秒無敵。來源有三種：' +
+      '一、裝備上的「涅槃」能力 (傳奇、符文之語的生命主題、隨機特殊能力)，每件 20~60%；' +
+      '二、套裝：鐵壁營 5 件、幽冥祭司 4 件、臥龍 5 件、百獸 5 件、天機 6 件；' +
+      '三、職業技能 (學會就有效，每級 +2% 生命、冷卻 -1%)：' + Object.keys(S.REVIVE_SKILLS).map(function (k) { return S.CLASSES[k].name + '「' + S.SKILLS[S.REVIVE_SKILLS[k]].name + '」'; }).join('、') + '。' +
+      '回復量全部相加 (最多 100%)；基本冷卻 120 秒，每多一個來源 -15 秒，最短 40 秒。角色面板看得到復活的狀態與剩餘冷卻。');
     if (S.Maze) add('死亡迷宮', '死亡迷宮 迷宮 亡靈 不死 冥門 100 層 冥咒 冥王 檢查點',
       '營地西邊的「冥門」(傳送點面板也能開) 進入死亡迷宮，共 100 層，全部都是亡靈 (' + S.Maze.pool(100).map(function (k) { return S.MONSTERS[k].name; }).join('、') + ')。' +
       '每層是一座迷宮，找到往下的階梯；每 10 層是首領層：' + S.Maze.BOSSES.map(function (B, i) { return (i + 1) * 10 + ' 層 ' + B.name; }).join('、') + '。' +

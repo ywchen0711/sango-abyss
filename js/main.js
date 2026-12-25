@@ -606,6 +606,7 @@
       ['移動速度', st.speed.toFixed(1) + ' 格/秒'], ['生命 / 法力吸取', st.leech + '% / ' + st.mleech + '%'], ['找到魔法物品', st.mf + '%'], ['金幣掉落', st.gf + '%']
     ];
     if (st.skillsAll || st.skillsCls) rows.push(['技能等級加成', '+' + (st.skillsAll + st.skillsCls)]);
+    var RV = S.reviveInfo && S.reviveInfo(); if (RV && RV.pct > 0) rows.push(['涅槃復活', '回復 ' + RV.pct + '% 生命・冷卻 ' + RV.cd + ' 秒' + (RV.left ? '（還要 ' + RV.left + ' 秒）' : '（可用）')]);
     if (S.DIFFS[h.diff].res) rows.push(['難度抗性懲罰', S.DIFFS[h.diff].res + '%']);
     html += '<table class="stats">' + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>';
     return html;
@@ -886,6 +887,7 @@
     if (sk.dps) Object.keys(sk.dps).forEach(function (k) { out.push('周圍 ' + sk.radius + ' 格的敵人每秒受到 ' + Math.round(sk.dps[k] * S.spellPower(h.lvl) * (1 + 0.16 * (lv - 1))) + ' ' + S.ELEMS[k] + '傷害'); });
     if (sk.type === 'aura') out.push('光環同時只能開一個，再按一次關閉');
     if (sk.type === 'buff' || sk.type === 'curse') out.push('持續 ' + (sk.dur + (sk.type === 'curse' ? lv * 0.5 : 0)) + ' 秒' + (sk.party ? '（含召喚物）' : ''));
+    if (sk.revive) { var rv = S.reviveSkill(Math.max(1, lv)); out.push('學會後：倒下時原地復活，回復 ' + rv.pct + '% 生命'); out.push('復活冷卻縮短 ' + rv.cdr + '%（基本 120 秒）'); }
     if (sk.type === 'passive') Object.keys(sk.stats).forEach(function (k) { out.push(S.statLine(k, Math.round(sk.stats[k] * lv * 10) / 10)); });
     if (sk.type === 'summon') {
       var M = S.MINIONS[sk.minion], mul = 1 + st.minionPct / 100;

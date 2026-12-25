@@ -484,6 +484,14 @@
       });
     });
   });
+  // 每個職業一個復活技能 (學會就有效：倒下時原地復活)
+  S.REVIVE_SKILLS = { berserker: '不屈', guardian: '復甦之光', ranger: '強身', elementalist: '長生', necro: '不死身', assassin: '鬼隱術',
+    beastmaster: '生機', monk: '龜息', lancer: '無雙', engineer: '堅固', qinshi: '長歌', jianxian: '歸元' };
+  Object.keys(S.REVIVE_SKILLS).forEach(function (cls) {
+    var id = S.CLASS_SKILLS[cls].filter(function (i) { return S.SKILLS[i].name === S.REVIVE_SKILLS[cls]; })[0];
+    if (!id) throw new Error('revive skill ' + cls);
+    S.SKILLS[id].revive = 1; S.REVIVE_SKILLS[cls] = id;
+  });
   // 用名字找技能 (測試、說明用)
   S.findSkill = function (cls, name) {
     return S.CLASS_SKILLS[cls].filter(function (id) { return S.SKILLS[id].name === name; })[0] || null;
