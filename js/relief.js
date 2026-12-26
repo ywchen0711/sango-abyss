@@ -452,6 +452,7 @@
       return (cache[key] = c);
     };
   }
+  R.LM = LM;
   R.lmImg = function (kind, v) {
     var k = 'lm' + kind + (v || 0); if (tcache[k]) return tcache[k];
     var D = LM[kind], c = canvas(Math.round(D.w * 16), Math.round(D.ih * 16)); D.draw(c.getContext('2d'), v || 0);

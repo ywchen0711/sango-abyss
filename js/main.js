@@ -149,7 +149,7 @@
     var h = '<h2>選擇職業</h2><div class="classes">';
     S.CLASS_KEYS.forEach(function (k) {
       var C = S.CLASSES[k];
-      h += '<button class="cls" data-cls="' + k + '"><img src="' + iconURL(C.sprite, heroPal(k), 64) + '"><b>' + C.name + '</b><small>' + C.desc +
+      h += '<button class="cls" data-cls="' + k + '"><img src="' + iconURL(C.sprite, heroPal(k), 64) + '"><b>' + (C.general ? C.general + '・' : '') + C.name + '</b><small>' + C.desc +
            '</small>' + (S.CLASS_TRAITS[k] ? '<em class="trait">天性「' + S.CLASS_TRAITS[k].name + '」：' + S.CLASS_TRAITS[k].desc + '</em>' : '') + '<span>' + C.trees.slice(0, 6).join('・') + '…共 20 棵技能樹</span></button>';
     });
     h += '</div><label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>';
@@ -169,7 +169,7 @@
     }
     else if (b.dataset.cls) {
       var slot = +$('picker').dataset.slot, name = ($('hero-name').value || '').trim();
-      var hero = S.newHero(b.dataset.cls, name || S.CLASSES[b.dataset.cls].name);
+      var hero = S.newHero(b.dataset.cls, name || S.CLASSES[b.dataset.cls].general || S.CLASSES[b.dataset.cls].name);
       startGame(slot, hero);
     }
   });
@@ -1298,7 +1298,7 @@
   function updateTopbar() {
     var L = G.L, h = G.hero;
     if (L.maze) { $('where').textContent = L.areaName + (L.bossFloor ? '（首領）' : ''); return; }
-    if (L.relief) { $('where').textContent = (h.diff ? S.DIFFS[h.diff].name + '・' : '') + '天下行・' + L.areaName; return; }
+    if (L.relief) { $('where').textContent = (h.diff ? S.DIFFS[h.diff].name + '・' : '') + (L.city ? '天下爭霸・' : '天下行・') + L.areaName; return; }
     $('where').textContent = L.town ? '營地' : (h.diff ? S.DIFFS[h.diff].name + '・' : '') + L.theme.name + '・' + (L.side ? L.areaName : areaName(L.floor)) + (L.bossFloor ? '（首領）' : '');
   }
   var hudT = 0;
