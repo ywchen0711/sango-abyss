@@ -407,13 +407,6 @@
     if (L.relief) {                                    // 天下行：探索完就往東走到下一區
       var rft = A.floorT < 300 ? nextFrontier(L, me) : null;
       if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
-      if (L.city && S.Conq) {                        // 天下爭霸：先打守將攻城，攻下後往相鄰的敵城推進
-        var cq = S.Conq.ensure(h);
-        if (cq.own[L.city] !== cq.fac && L.sideBossAt) { A.state = '攻打守將'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 1.5); return; }
-        var croad = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq.own[o.to] !== cq.fac; })[0];
-        if (c.mode === 'push' && croad) { A.state = '進軍' + S.Conq.cityName(croad.to); go(croad.x, croad.y); if (dist(me, croad) < 1.5) { A.floorT = 0; S.Relief.travel(croad); } return; }
-        A.state = '重刷本城'; A.floorT = 0; S.Conq.go(L.city, null, true); return;
-      }
       var road = L.objs.filter(function (o) { return o.kind === 'road' && o.to === L.region + 1; })[0];
       if (c.mode === 'push' && road) {
         A.state = '前往' + S.Relief.WORLD[road.to].name; go(road.x - 0.5, road.y);

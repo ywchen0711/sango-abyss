@@ -266,18 +266,3 @@ p.trait { color: #d8b870; margin: 4px 0; }
 .rscol.mid .rwlist, .rscol.mid .rw { display: block; width: 100%; box-sizing: border-box; text-align: left; }
 .storehint { text-align: center; opacity: .7; } .slot .sz { opacity: .6; }
 .sellbox { margin: 6px 0 4px; padding: 6px 8px; border: 1px solid rgba(176,160,112,.25); background: rgba(0,0,0,.15); }
-
-#conqhud { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); background: rgba(20,16,12,.8); border: 1px solid rgba(176,160,112,.4); color: #e0d4b0; padding: 3px 12px; font-size: 13px; border-radius: 4px; cursor: pointer; z-index: 30; }
-#conqmap { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 60; display: flex; align-items: center; justify-content: center; }
-.conqbox { background: #1e1a15; border: 2px solid #7a6a48; border-radius: 6px; padding: 12px 16px; width: min(900px, 94vw); color: #e0d4b0; }
-.conqbox h3 { margin: 0 0 6px; display: flex; justify-content: space-between; color: #d8c890; }
-.conqbox .x { background: none; border: 0; color: #c0b090; font-size: 18px; cursor: pointer; }
-.conqsvg { width: 100%; height: auto; max-height: 70vh; background: radial-gradient(#3a3428, #24201a); border-radius: 4px; }
-.conqsvg line { stroke: rgba(200,180,130,.28); stroke-width: .5; }
-.conqsvg text { font-size: 2.6px; fill: #d8ccb0; text-anchor: middle; paint-order: stroke; stroke: #1a1612; stroke-width: .5px; pointer-events: none; }
-.conqsvg .city { cursor: default; } .conqsvg .city.mine { cursor: pointer; }
-.conqsvg .city.can circle { stroke: rgba(230,210,150,.55); stroke-width: .45; }
-.conqsvg .city.mine circle { stroke: #e8d8a0; stroke-width: .7; }
-.cfacs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 2px; font-size: 13px; }
-.cfacs i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
-.cfacs .me { color: #ffe090; font-weight: 700; }

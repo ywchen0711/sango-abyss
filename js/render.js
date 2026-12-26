@@ -87,8 +87,8 @@
       var qq = T / 16;
       g.fillStyle = '#4a3020'; g.fillRect(X - qq, Y - T * 0.9, qq * 2, T * 0.95);
       g.fillStyle = '#8a6a40'; g.fillRect(X - T * 0.45, Y - T * 0.85, T * 0.9, T * 0.3); g.fillStyle = '#5a4028'; g.fillRect(X - T * 0.45, Y - T * 0.58, T * 0.9, qq);
-      var tgt = o.to === 'town' ? '營地' : o.city && S.Conq ? S.Conq.cityName(o.to) + (G.hero && G.hero.conq && G.hero.conq.own[o.to] !== G.hero.conq.fac ? '（' + S.Conq.facName(G.hero.conq.own[o.to]) + '）' : '（我軍）') : (o.conq || o.town) && S.Conq ? '我軍城池' : (S.Relief.WORLD[o.to] || {}).name;
-      label(g, (o.to === 'town' ? '回 ' : '往 ') + tgt + (o.to !== 'town' && o.town ? '（天下爭霸）' : ''), X, Y - T * 1.0, '#f0d080');
+      var tgt = o.to === 'town' ? '營地' : S.Relief.WORLD[o.to].name;
+      label(g, (o.to === 'town' ? '回 ' : '往 ') + tgt + (o.to !== 'town' && o.town ? '（天下行）' : ''), X, Y - T * 1.0, '#f0d080');
     } else if (o.kind === 'exit' || o.kind === 'up') {
       icon('exit', { m: '#5a4a3a', M: '#8a7058', d: '#2a2018' }, 1.1, 1.1, 0.5);
       label(g, o.kind === 'up' && o.side ? '離開：回到' + S.areaName(o.to) : o.kind === 'up' ? '往上：' + S.areaName(o.to) : o.next ? '前往下一個地區：' + S.areaName(o.to) : '往下：' + S.areaName(o.to || 0), X, Y - T * 0.7, '#f0d080');

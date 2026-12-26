@@ -153,7 +153,6 @@
   // 掉落區域：決定物品等級以外的「數值分布」(越難的區域越容易爆，特殊區域更容易)
   S.dropArea = function () {
     var L = S.G && S.G.L; if (!L || L.town) return null;
-    if (L.city && S.Conq) return { key: 'c' + L.city, name: S.Conq.cityName(L.city), p: LUCK_P * [1, 1.6, 2.4][L.diff || 0] * (1 + (L.mlvl || 1) / 80) };
     var key = L.maze ? 'maze' : L.relief ? 'w' + L.region : L.themeIdx != null ? 't' + L.themeIdx : null;
     var name = L.relief ? S.Relief.WORLD[L.region].name : L.theme && L.theme.name;
     var p = LUCK_P * [1, 1.6, 2.4][L.diff || 0] * (L.relief && L.region >= 6 ? 1.3 : 1) * (L.maze ? 1 + L.maze / 40 : 1);   // 死亡迷宮：越深越好
